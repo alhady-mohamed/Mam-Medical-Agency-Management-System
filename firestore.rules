@@ -1,0 +1,137 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    match /test/{docId} {
+      allow read, write: if true;
+    }
+
+    match /patients/{patientId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(patientId);
+    }
+    match /doctors/{doctorId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(doctorId);
+    }
+    match /translators/{translatorId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(translatorId);
+    }
+    match /appointments/{appointmentId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(appointmentId);
+    }
+    match /diagnosticReports/{reportId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(reportId);
+    }
+    match /students/{studentId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(studentId);
+    }
+    match /instructors/{instructorId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(instructorId);
+    }
+    match /courses/{courseId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(courseId);
+    }
+    match /systemUsers/{userId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(userId);
+    }
+    match /exams/{examId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(examId);
+    }
+    match /examResults/{resultId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(resultId);
+    }
+    match /attendance/{attId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(attId);
+    }
+    match /behaviorRecords/{recId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(recId);
+    }
+    match /transactions/{txId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(txId);
+    }
+    match /accountingPeriods/{periodId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(periodId);
+    }
+    match /faculties/{facId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(facId);
+    }
+    match /rooms/{roomId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(roomId);
+    }
+    match /shifts/{shiftId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(shiftId);
+    }
+    match /classes/{classId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(classId);
+    }
+    match /roleDefinitions/{roleId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(roleId);
+    }
+    match /auditLogs/{logId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(logId);
+    }
+    match /notifications/{notifId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(notifId);
+    }
+    match /deletionRequests/{reqId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(reqId);
+    }
+    match /leaveRequests/{reqId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(reqId);
+    }
+    match /jobVacancies/{vacId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(vacId);
+    }
+    match /financeSettings/{settingId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(settingId);
+    }
+    match /settings/{settingId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(settingId);
+    }
+    match /certificates/{certId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(certId);
+    }
+    match /certificateTemplates/{tplId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(tplId);
+    }
+  }
+}

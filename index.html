@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Medi-Bridge Enterprise</title>
+    <meta name="description" content="Enterprise Medical Management & Patient Facilitation System featuring Patient Triage, Appointments & Clinical SOAP Consultations, Specialist Doctors, Certified Medical Interpreters, Lab & Radiology Diagnostic Results, Finance, HR, and RBAC Security." />
+    <meta property="og:title" content="Medi-Bridge Enterprise" />
+    <meta property="og:description" content="Enterprise Medical Management & Patient Facilitation System featuring Patient Triage, Appointments & Clinical SOAP Consultations, Specialist Doctors, Certified Medical Interpreters, Lab & Radiology Diagnostic Results, Finance, HR, and RBAC Security." />
+    <meta name="theme-color" content="#1e40af" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Medi-Bridge" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+      (function() {
+        try {
+          var mode = localStorage.getItem('theme_mode') || 'system';
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (mode === 'dark' || (mode === 'system' && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+          var lang = localStorage.getItem('app_language') || 'en';
+          if (lang === 'ar') {
+            document.documentElement.setAttribute('dir', 'rtl');
+            document.documentElement.classList.add('font-arabic');
+          }
+          var primary = localStorage.getItem('theme_primary_color') || '#1e40af';
+          document.documentElement.style.setProperty('--color-primary', primary);
+          var cleanHex = primary.replace('#', '');
+          var r = 30, g = 64, b = 175;
+          if (cleanHex.length === 6) {
+            r = parseInt(cleanHex.substring(0, 2), 16);
+            g = parseInt(cleanHex.substring(2, 4), 16);
+            b = parseInt(cleanHex.substring(4, 6), 16);
+          }
+          var darkHex = '#' + Math.max(0, Math.floor(r * 0.8)).toString(16).padStart(2, '0') +
+                              Math.max(0, Math.floor(g * 0.8)).toString(16).padStart(2, '0') +
+                              Math.max(0, Math.floor(b * 0.8)).toString(16).padStart(2, '0');
+          document.documentElement.style.setProperty('--color-primary-rgb', r + ', ' + g + ', ' + b);
+          document.documentElement.style.setProperty('--color-primary-hover', darkHex);
+          document.documentElement.style.setProperty('--color-primary-dark', darkHex);
+          document.documentElement.style.setProperty('--color-primary-glow', 'rgba(' + r + ', ' + g + ', ' + b + ', 0.35)');
+          document.documentElement.style.setProperty('--color-primary-50', 'rgba(' + r + ', ' + g + ', ' + b + ', 0.08)');
+          document.documentElement.style.setProperty('--color-primary-100', 'rgba(' + r + ', ' + g + ', ' + b + ', 0.16)');
+        } catch (e) {}
+      })();
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              primary: {
+                DEFAULT: 'var(--color-primary, #1e40af)',
+                hover: 'var(--color-primary-hover, #1e3a8a)',
+                dark: 'var(--color-primary-hover, #1e3a8a)',
+                light: 'var(--color-primary-50, rgba(30, 64, 175, 0.08))',
+                glow: 'var(--color-primary-glow, rgba(30, 64, 175, 0.35))',
+                50: 'var(--color-primary-50, rgba(30, 64, 175, 0.08))',
+                100: 'var(--color-primary-100, rgba(30, 64, 175, 0.15))',
+                500: 'var(--color-primary, #1e40af)',
+                600: 'var(--color-primary, #1e40af)',
+                700: 'var(--color-primary-hover, #1e3a8a)',
+              },
+              'primary-dark': 'var(--color-primary-dark, #1e3a8a)',
+              secondary: '#64748b',
+            },
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              arabic: ['Cairo', 'Noto Sans Arabic', 'sans-serif'],
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+       html {
+         scroll-behavior: smooth;
+       }
+       /* Custom scrollbar for better aesthetics */
+       ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent; 
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #cbd5e1; 
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8; 
+      }
+      .dark ::-webkit-scrollbar-thumb {
+        background: #475569; 
+      }
+      .dark ::-webkit-scrollbar-thumb:hover {
+        background: #64748b; 
+      }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.3.1",
+    "react-dom": "https://esm.sh/react-dom@18.3.1",
+    "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
+    "lucide-react": "https://esm.sh/lucide-react@0.378.0?external=react",
+    "recharts": "https://esm.sh/recharts@2.12.7?external=react,react-dom",
+    "jspdf": "https://esm.sh/jspdf@2.5.1",
+    "jspdf-autotable": "https://esm.sh/jspdf-autotable@3.8.2",
+    "framer-motion": "https://esm.sh/framer-motion@10.16.4?external=react,react-dom",
+    "react/": "https://esm.sh/react@^19.2.4/",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.4/"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+  <body class="bg-white text-gray-900 dark:bg-slate-950 dark:text-gray-100 transition-colors duration-200">
+    <div id="root">
+      <div id="pre-splash" style="position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;z-index:999999;user-select:none;overflow:hidden;">
+        <div style="height:48px;"></div>
+        <div style="display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 24px;max-width:448px;width:100%;position:relative;z-index:10;">
+          <div style="position:relative;margin-bottom:24px;display:flex;align-items:center;justify-content:center;">
+            <div class="pre-splash-glow" style="position:absolute;width:96px;height:96px;border-radius:9999px;filter:blur(24px);"></div>
+            <div class="pre-splash-badge" style="position:relative;width:88px;height:88px;border-radius:9999px;background:linear-gradient(135deg, #1e40af, #2563eb);display:flex;align-items:center;justify-content:center;box-shadow:0 0 35px rgba(37,99,235,0.6), 0 10px 20px rgba(0,0,0,0.4);border:1px solid rgba(96,165,250,0.35);">
+              <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+                <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+              </svg>
+            </div>
+          </div>
+          <div class="pre-splash-track" style="width:240px;max-width:80vw;height:5px;border-radius:9999px;overflow:hidden;margin-bottom:20px;position:relative;">
+            <div style="height:100%;width:35%;background:linear-gradient(90deg, #1e40af, #2563eb, #3b82f6);border-radius:9999px;animation:preloader_bar 1.4s infinite ease-in-out;"></div>
+          </div>
+          <div class="pre-splash-title" style="font-size:32px;font-weight:900;letter-spacing:-0.03em;line-height:1.1;">Medi-Bridge Enterprise</div>
+          <div class="pre-splash-subtitle" style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;margin-top:8px;">✧ CLINICAL TRIAGE • DIAGNOSTICS • MEDICAL FACILITATION ✧</div>
+        </div>
+        <div class="pre-splash-footer" style="width:100%;padding:20px 24px;display:flex;justify-content:space-between;align-items:center;font-size:11px;box-sizing:border-box;">
+          <div>Medi-Bridge Enterprise Cloud · PHI Secured</div>
+          <div>Initializing clinical systems...</div>
+        </div>
+      </div>
+      <style>
+        /* Dark mode default */
+        .dark #pre-splash, #pre-splash {
+          background: #070B14;
+          color: #ffffff;
+        }
+        .dark .pre-splash-glow, .pre-splash-glow {
+          background: rgba(37, 99, 235, 0.45);
+        }
+        .dark .pre-splash-track, .pre-splash-track {
+          background: #1e293b;
+        }
+        .dark .pre-splash-title, .pre-splash-title {
+          color: #ffffff;
+        }
+        .dark .pre-splash-subtitle, .pre-splash-subtitle {
+          color: #60a5fa;
+        }
+        .dark .pre-splash-footer, .pre-splash-footer {
+          color: #64748b;
+        }
+
+        /* Light mode support */
+        html:not(.dark) #pre-splash {
+          background: #F8FAFC !important;
+          color: #0f172a !important;
+        }
+        html:not(.dark) .pre-splash-glow {
+          background: rgba(37, 99, 235, 0.25) !important;
+        }
+        html:not(.dark) .pre-splash-track {
+          background: #e2e8f0 !important;
+        }
+        html:not(.dark) .pre-splash-title {
+          color: #0f172a !important;
+        }
+        html:not(.dark) .pre-splash-subtitle {
+          color: #1d4ed8 !important;
+        }
+        html:not(.dark) .pre-splash-footer {
+          color: #64748b !important;
+        }
+
+        @keyframes preloader_bar {
+          0% { transform: translateX(-100%); width: 25%; }
+          50% { width: 60%; }
+          100% { transform: translateX(350%); width: 25%; }
+        }
+      </style>
+    </div>
+  <script type="module" src="/index.tsx"></script>
+</body>
+</html>

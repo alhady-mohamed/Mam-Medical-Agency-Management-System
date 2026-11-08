@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "patient": {
+      "title": "Patient",
+      "description": "A medical patient registered in Medi-Bridge",
+      "type": "object",
+      "properties": {
+        "patientCode": { "type": "string", "maxLength": 50 },
+        "firstName": { "type": "string", "maxLength": 100 },
+        "lastName": { "type": "string", "maxLength": 100 },
+        "age": { "type": "number" },
+        "gender": { "type": "string", "enum": ["Male", "Female"] },
+        "bloodGroup": { "type": "string", "maxLength": 10 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "email": { "type": "string", "maxLength": 150 },
+        "primaryCondition": { "type": "string", "maxLength": 500 },
+        "specialtyRequired": { "type": "string", "maxLength": 150 },
+        "languagePairRequired": { "type": "string", "maxLength": 100 },
+        "caseStatus": { "type": "string", "enum": ["Pending Triage", "Assigned", "In Translation", "Under Medical Review", "Consultation Scheduled", "Completed", "Archived"] }
+      },
+      "required": ["patientCode", "firstName", "lastName", "caseStatus"]
+    },
+    "doctor": {
+      "title": "Medical Doctor",
+      "description": "A specialist doctor in the medical network",
+      "type": "object",
+      "properties": {
+        "doctorCode": { "type": "string", "maxLength": 50 },
+        "firstName": { "type": "string", "maxLength": 100 },
+        "lastName": { "type": "string", "maxLength": 100 },
+        "specialty": { "type": "string", "maxLength": 150 },
+        "hospitalAffiliation": { "type": "string", "maxLength": 200 },
+        "email": { "type": "string", "maxLength": 150 },
+        "status": { "type": "string", "enum": ["Active", "On Leave", "In Surgery / Busy"] }
+      },
+      "required": ["doctorCode", "firstName", "lastName", "specialty", "status"]
+    },
+    "translator": {
+      "title": "Medical Translator",
+      "description": "A certified medical interpreter and clinical translator",
+      "type": "object",
+      "properties": {
+        "translatorCode": { "type": "string", "maxLength": 50 },
+        "firstName": { "type": "string", "maxLength": 100 },
+        "lastName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 150 },
+        "status": { "type": "string", "enum": ["Available", "In Live Consult", "Translating Dossier", "On Leave"] }
+      },
+      "required": ["translatorCode", "firstName", "lastName", "status"]
+    },
+    "appointment": {
+      "title": "Appointment",
+      "description": "A clinical consultation appointment with SOAP notes and prescriptions",
+      "type": "object",
+      "properties": {
+        "appointmentCode": { "type": "string", "maxLength": 50 },
+        "patientId": { "type": "string", "maxLength": 100 },
+        "doctorId": { "type": "string", "maxLength": 100 },
+        "date": { "type": "string", "maxLength": 50 },
+        "status": { "type": "string", "enum": ["Scheduled", "Checked-In", "In Consultation", "Completed", "Cancelled"] }
+      },
+      "required": ["appointmentCode", "patientId", "doctorId", "date", "status"]
+    },
+    "diagnosticReport": {
+      "title": "Diagnostic Report",
+      "description": "Patient lab, radiology, and diagnostic test results with bilingual translation",
+      "type": "object",
+      "properties": {
+        "reportCode": { "type": "string", "maxLength": 50 },
+        "patientId": { "type": "string", "maxLength": 100 },
+        "testTitle": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["Pending Sample", "In Analysis", "Completed", "Critical Alert", "Translated & Verified"] }
+      },
+      "required": ["reportCode", "patientId", "testTitle", "status"]
+    }
+  },
+  "firestore": {
+    "patients": { "schema": { "$ref": "#/entities/patient" }, "description": "Stores patient records and triage status" },
+    "doctors": { "schema": { "$ref": "#/entities/doctor" }, "description": "Stores specialist doctors" },
+    "translators": { "schema": { "$ref": "#/entities/translator" }, "description": "Stores medical translators" },
+    "appointments": { "schema": { "$ref": "#/entities/appointment" }, "description": "Stores clinical appointments and SOAP notes" },
+    "diagnosticReports": { "schema": { "$ref": "#/entities/diagnosticReport" }, "description": "Stores patient diagnostic and lab results" },
+    "students": { "schema": "any", "description": "Legacy students compatibility" },
+    "instructors": { "schema": "any", "description": "Staff & clinical personnel" },
+    "courses": { "schema": "any", "description": "Clinical packages" },
+    "systemUsers": { "schema": "any", "description": "Stores system users" },
+    "exams": { "schema": "any", "description": "Assessments" },
+    "examResults": { "schema": "any", "description": "Results" },
+    "attendance": { "schema": "any", "description": "Attendance" },
+    "behaviorRecords": { "schema": "any", "description": "Clinical conduct records" },
+    "transactions": { "schema": "any", "description": "Financial transactions" },
+    "accountingPeriods": { "schema": "any", "description": "Accounting periods" },
+    "faculties": { "schema": "any", "description": "Medical departments" },
+    "rooms": { "schema": "any", "description": "Clinic rooms" },
+    "shifts": { "schema": "any", "description": "Clinical shifts" },
+    "classes": { "schema": "any", "description": "Cohorts" },
+    "roleDefinitions": { "schema": "any", "description": "Role definitions" },
+    "auditLogs": { "schema": "any", "description": "Audit logs" },
+    "notifications": { "schema": "any", "description": "Notifications" },
+    "deletionRequests": { "schema": "any", "description": "Deletion requests" },
+    "leaveRequests": { "schema": "any", "description": "Leave requests" },
+    "jobVacancies": { "schema": "any", "description": "Job vacancies" },
+    "financeSettings": { "schema": "any", "description": "Finance settings" },
+    "certificates": { "schema": "any", "description": "Medical certificates" },
+    "certificateTemplates": { "schema": "any", "description": "Certificate templates" }
+  }
+}

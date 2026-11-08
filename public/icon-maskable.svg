@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgMask" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e40af" />
+      <stop offset="60%" stop-color="#1e3a8a" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="goldMask" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+  </defs>
+
+  <!-- Full bleed background for maskable safe-zone compliance -->
+  <rect width="512" height="512" fill="url(#bgMask)" />
+
+  <!-- Scaled inside safe zone (approx 72% scale centered at 256, 256) -->
+  <g transform="translate(72, 72) scale(0.72)">
+    <circle cx="256" cy="256" r="215" fill="none" stroke="#ffffff" stroke-opacity="0.15" stroke-width="5" stroke-dasharray="10 10" />
+
+    <!-- Academic Crest -->
+    <path d="M256 120 L420 195 L256 270 L92 195 Z" fill="#ffffff" />
+    <path d="M148 221 V295 C148 335 196 360 256 360 C316 360 364 335 364 295 V221 L256 270 Z" fill="#e2e8f0" />
+    
+    <!-- Tassel and Golden Button -->
+    <circle cx="256" cy="195" r="14" fill="url(#goldMask)" />
+    <path d="M256 195 Q380 210 395 285" fill="none" stroke="url(#goldMask)" stroke-width="9" stroke-linecap="round" />
+    <polygon points="390,280 405,285 395,335 385,335" fill="url(#goldMask)" />
+
+    <!-- Open Knowledge Book -->
+    <path d="M160 380 Q256 365 256 395 Q256 365 352 380 L346 415 Q256 400 256 425 Q256 400 166 415 Z" fill="#ffffff" opacity="0.95" />
+    
+    <!-- Star -->
+    <g transform="translate(256, 75)">
+      <polygon points="0,-18 6,-6 18,-5 9,5 11,18 0,11 -11,18 -9,5 -18,-5 -6,-6" fill="url(#goldMask)" />
+    </g>
+  </g>
+</svg>

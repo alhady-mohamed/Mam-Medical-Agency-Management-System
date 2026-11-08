@@ -1,0 +1,657 @@
+export type Role = 'patient' | 'doctor' | 'interpreter' | 'admin';
+
+export type SystemRole = string;
+
+export type TabAction = 'read' | 'write' | 'update' | 'import' | 'export';
+
+export interface TabActionPermissions {
+  read?: boolean;
+  write?: boolean;
+  update?: boolean;
+  import?: boolean;
+  export?: boolean;
+}
+
+export interface RoleDefinition {
+  id: string;
+  name: string;
+  capabilities: Record<string, string[]>; // pageId -> [enabledTabIds]
+  permissions?: Record<string, TabActionPermissions>; // key: `${pageId}:${tabId}` -> granular action flags
+  isLocked?: boolean;
+}
+
+export interface PaymentIntegration {
+  id: string;
+  providerName: string;
+  type: 'Mobile Money' | 'Bank' | 'Card' | 'Other';
+  accountName: string;
+  accountNumber: string;
+  apiKey?: string;
+  apiSecret?: string;
+  merchantId?: string;
+  customCode?: string;
+  status: 'Active' | 'Inactive';
+}
+
+export interface FinanceSettings {
+  currencySymbol: string;
+  currencyCode: string;
+  schoolName: string;
+  taxName: string;
+  taxRate: number;
+  receiptFooter: string;
+  contactPhone: string;
+  contactEmail: string;
+  paymentIntegrations: PaymentIntegration[];
+}
+
+export interface Notification {
+  id: string;
+  title: string;
+  message: string;
+  type: 'info' | 'success' | 'warning' | 'error';
+  timestamp: string;
+  isRead: boolean;
+}
+
+export interface DeletionRequest {
+  id: string;
+  entityType: 'Patient' | 'Doctor' | 'Translator' | 'Appointment' | 'DiagnosticReport' | 'Student' | 'Instructor' | 'Finance' | 'Course' | 'Class' | 'Room' | 'Shift' | 'Exam' | 'Attendance' | 'ExamResult' | 'Faculty' | 'LeaveRequest' | 'JobVacancy' | 'Certificate';
+  entityName: string;
+  entityId: string;
+  requestedBy: string;
+  reason: string;
+  timestamp: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+}
+
+export interface AuditLog {
+  id: string;
+  userId: string;
+  username: string;
+  action: 'CREATE' | 'UPDATE' | 'DELETE' | 'LOGIN' | 'LOGOUT' | 'PERMISSION_CHANGE' | 'SECURITY_EVENT' | 'ACCOUNT_LOCK';
+  entity: string;
+  details: string;
+  affectedNode?: string; // e.g. "Finance -> Ledger"
+  ipAddress?: string;
+  macAddress?: string;
+  device?: string;
+  timestamp: string;
+  status?: 'Success' | 'Failed' | 'Warning' | 'Flagged';
+}
+
+export interface SystemUser {
+  id: string;
+  username: string;
+  fullName: string;
+  email: string;
+  password: string;
+  role: SystemRole;
+  status: 'Active' | 'Locked' | 'Disabled';
+  avatarUrl?: string;
+  assignedFacultyId?: string;
+  preferences?: {
+    mode?: 'light' | 'dark' | 'system';
+    primaryColor?: string;
+    language?: 'en' | 'so' | 'ar' | 'am';
+  };
+}
+
+export interface UserProfile {
+  name: string;
+  email: string;
+  role: string;
+  avatarUrl: string;
+}
+
+export interface UniversityInfo {
+  name: string;
+  nameEn?: string;
+  nameAr?: string;
+  nameSo?: string;
+  nameAm?: string;
+  email: string;
+  phone: string;
+  address: string;
+  website: string;
+  logoUrl: string;
+  headerText: string;
+  footerText: string;
+  headerImageUrl?: string;
+  footerImageUrl?: string;
+}
+
+export const getUniversityDisplayName = (universityInfo?: Partial<UniversityInfo> | null, language?: string): string => {
+  const rawName = universityInfo?.name?.trim() || '';
+  const isLegacyOrDefault =
+    !rawName ||
+    rawName === 'University Name' ||
+    rawName.toLowerCase().includes('edubahsan') ||
+    rawName.toLowerCase() === 'medi-bridge enterprise';
+  const defaultName = isLegacyOrDefault ? 'Medi-Bridge Enterprise' : rawName;
+
+  if (language === 'ar') {
+    if (universityInfo?.nameAr && universityInfo.nameAr.trim() !== '' && !universityInfo.nameAr.includes('إيدوباحساني')) {
+      return universityInfo.nameAr.trim();
+    }
+    if (isLegacyOrDefault || defaultName.toLowerCase().includes('medi-bridge')) {
+      return 'ميدي-بريدج للرعاية الطبية';
+    }
+    return defaultName;
+  }
+
+  if (language === 'so') {
+    if (universityInfo?.nameSo && universityInfo.nameSo.trim() !== '' && !universityInfo.nameSo.toLowerCase().includes('edubahsan')) {
+      return universityInfo.nameSo.trim();
+    }
+    if (isLegacyOrDefault || defaultName.toLowerCase().includes('medi-bridge')) {
+      return 'Xarunta Caafimaadka Medi-Bridge';
+    }
+    return defaultName;
+  }
+
+  if (language === 'am') {
+    if (universityInfo?.nameAm && universityInfo.nameAm.trim() !== '') {
+      return universityInfo.nameAm.trim();
+    }
+    if (isLegacyOrDefault || defaultName.toLowerCase().includes('medi-bridge')) {
+      return 'ሜዲ-ብሪጅ የህክምና ማዕከል';
+    }
+    return defaultName;
+  }
+
+  if (universityInfo?.nameEn && universityInfo.nameEn.trim() !== '' && !universityInfo.nameEn.toLowerCase().includes('edubahsan')) {
+    return universityInfo.nameEn.trim();
+  }
+
+  return defaultName;
+};
+
+// ==========================================
+// MEDI-BRIDGE CORE MEDICAL DOMAIN ENTITIES
+// ==========================================
+
+export type CaseStatus = 
+  | 'Pending Triage' 
+  | 'Assigned' 
+  | 'In Translation' 
+  | 'Under Medical Review' 
+  | 'Consultation Scheduled' 
+  | 'Completed' 
+  | 'Archived';
+
+export type TriagePriority = 'Routine' | 'Priority' | 'Urgent' | 'Critical / Emergency' | 'Emergency';
+
+export interface Patient {
+  id: string;
+  patientCode: string; // e.g. "MB-PAT-2026-001"
+  firstName?: string;
+  lastName?: string;
+  fullName?: string;
+  age: number;
+  gender: 'Male' | 'Female';
+  bloodGroup: string;
+  phone: string;
+  email?: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  countryCity?: string;
+  nationality?: string;
+  city?: string;
+  passportNumber?: string;
+  primaryLanguage?: string;
+  destinationCountry?: string;
+  destinationHospital?: string;
+  primaryCondition?: string;
+  chiefComplaint?: string;
+  clinicalSummary?: string;
+  vitalSignsSummary?: string;
+  chronicConditions?: string;
+  specialtyRequired?: string;
+  requiredSpecialty?: string;
+  languagePairRequired?: string;
+  requiredLanguagePair?: string;
+  assignedDoctorId?: string;
+  assignedTranslatorId?: string;
+  caseStatus: CaseStatus;
+  triagePriority?: TriagePriority;
+  priority?: TriagePriority;
+  registrationDate?: string;
+  registeredDate?: string;
+  medicalHistoryNotes?: string;
+  allergies?: string;
+  consultationFee?: number;
+  translationFee?: number;
+  agencyFee?: number;
+  totalBilled?: number;
+  totalPaid?: number;
+  avatarUrl?: string;
+}
+
+export interface MedicalDoctor {
+  id: string;
+  doctorCode: string; // e.g., "MB-DOC-101"
+  firstName?: string;
+  lastName?: string;
+  fullName?: string;
+  title?: string;
+  specialty: string;
+  subSpecialty?: string;
+  department?: string;
+  hospitalAffiliation: string;
+  country: string;
+  email: string;
+  phone: string;
+  licenseNumber: string;
+  consultationFee: number;
+  experienceYears?: number;
+  languages: string[];
+  availability: string;
+  status: 'Active' | 'Available' | 'On Leave' | 'In Surgery / Busy' | 'In Consultation';
+  activeCasesCount?: number;
+  rating?: number;
+  avatarUrl?: string;
+  digitalStampCode?: string;
+}
+
+export interface MedicalTranslator {
+  id: string;
+  translatorCode: string; // e.g., "MB-TRN-201"
+  firstName?: string;
+  lastName?: string;
+  fullName?: string;
+  email: string;
+  phone: string;
+  languagePairs: string[];
+  medicalDomains?: string[];
+  certificationNumber?: string;
+  certificationLevel?: 'Certified Medical Interpreter (CMI)' | 'Senior Clinical Translator' | 'Sworn Medical Translator' | string;
+  ratePerWord: number;
+  ratePerConsult?: number;
+  consultationRate?: number;
+  completedCases?: number;
+  completedTranslations?: number;
+  status: 'Available' | 'In Live Consult' | 'Translating Dossier' | 'On Leave' | 'In Consultation';
+  avatarUrl?: string;
+}
+
+export interface PrescriptionItem {
+  id?: string;
+  medicationName: string;
+  dosage: string;
+  route: 'Oral' | 'Oral (PO)' | 'IV' | 'Intravenous (IV)' | 'IM' | 'Intramuscular (IM)' | 'Subcutaneous' | 'Subcutaneous (SC)' | 'Topical' | 'Inhalation';
+  frequency: string;
+  duration: string;
+  instructions?: string;
+}
+
+export interface Appointment {
+  id: string;
+  appointmentCode: string;
+  patientId: string;
+  patientName: string;
+  doctorId: string;
+  doctorName: string;
+  specialty: string;
+  translatorId?: string;
+  translatorName?: string;
+  languagePair?: string;
+  date: string;
+  time: string;
+  durationMinutes?: number;
+  type: 'In-Person Clinic' | 'Telemedicine Video Consult' | 'Tele-Medicine Video' | 'International Referral Review' | 'International Board Review' | 'Follow-up Checkup' | 'Follow-Up';
+  status: 'Scheduled' | 'Checked-In' | 'In Consultation' | 'Completed' | 'Cancelled';
+  roomOrLink: string;
+  soapSubjective?: string;
+  soapObjective?: string;
+  soapAssessment?: string;
+  soapPlan?: string;
+  icd10Code?: string;
+  prescriptions?: PrescriptionItem[];
+  doctorStampVerified?: boolean;
+  doctorDigitalStamp?: string;
+  consultationFee?: number;
+  notes?: string;
+}
+
+export interface LabParameter {
+  parameter?: string;
+  parameterName?: string;
+  resultValue: string;
+  unit: string;
+  referenceRange: string;
+  flag: 'Normal' | 'High' | 'Low' | 'Critical';
+}
+
+export interface DiagnosticReport {
+  id: string;
+  reportCode: string;
+  patientId: string;
+  patientName: string;
+  patientCode: string;
+  orderingDoctorId: string;
+  orderingDoctorName: string;
+  category: string;
+  testTitle: string;
+  sampleOrExamDate?: string;
+  sampleDate?: string;
+  resultDate: string;
+  status: 'Pending Sample' | 'In Analysis' | 'Completed' | 'Critical Alert' | 'Translated & Verified';
+  clinicalSummary?: string;
+  clinicalIndication?: string;
+  radiologyFindings?: string;
+  conclusionDiagnosis: string;
+  parameters: LabParameter[];
+  originalLanguage?: string;
+  translatedLanguage?: string;
+  translatedSummary?: string;
+  translatedSummarySo?: string;
+  translatorId?: string;
+  translatorName?: string;
+  verifiedByDoctor?: boolean;
+  doctorDigitalSignature?: string;
+  verifiedByStamp?: string;
+}
+
+export interface SpecialistPayout {
+  id: string;
+  payoutCode: string;
+  beneficiaryId: string;
+  beneficiaryName: string;
+  role: 'Doctor' | 'Interpreter';
+  calculationBasis: string; // e.g., "8 Consultations @ $80" or "4,500 Words @ $0.08/word"
+  amount: number;
+  period: string;
+  status: 'Pending Review' | 'Authorized' | 'Disbursed';
+  paymentGateway: 'Zaad Service' | 'e-Dahab' | 'M-Pesa' | 'International Wire (SWIFT)' | 'Bank Transfer';
+  accountNumber: string;
+  updatedAt: string;
+}
+
+// Legacy compatibility types for existing shared components
+export interface Student {
+  id: string;
+  studentId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  grade: string; 
+  faculty: string;
+  program: string; 
+  year: number;
+  semester: number;
+  enrollmentYear: string;
+  enrollmentDate: string;
+  status: 'Active' | 'Suspended' | 'Dismissed' | 'On Academic Leave' | 'Completed' | 'Graduated';
+  tuitionFee?: number;
+}
+
+export interface Instructor {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  subject: string;
+  faculty: string;
+  program: string;
+  phone: string;
+  status: 'Active' | 'On Leave' | 'Terminated';
+  salary?: number;
+  joinDate?: string;
+  avatarUrl?: string;
+}
+
+export interface Program {
+  name: string;
+  durationYears: number;
+  semestersPerYear: number;
+}
+
+export interface Course {
+  id: string;
+  name: string;
+  code: string;
+  faculty: string;
+  program: string;
+  isGeneral?: boolean;
+  credits: number;
+  description: string;
+  year: number;
+  semester: number;
+  instructorIds: string[];
+  roomIds: string[];
+}
+
+export interface Exam {
+  id: string;
+  courseId: string;
+  classId?: string;
+  subject: string;
+  date: string;
+  durationMinutes: number;
+  totalMarks: number;
+  instructorId: string;
+  faculty: string;
+  program: string;
+  year: number;
+  semester: number;
+  shiftId?: string;
+}
+
+export interface ExamResult {
+  id: string;
+  examId: string;
+  studentId: string;
+  score: number;
+  date: string;
+}
+
+export interface AttendanceRecord {
+  id: string;
+  date: string;
+  studentId: string;
+  status: 'Present' | 'Absent' | 'Late' | 'Excused';
+}
+
+export interface BehaviorRecord {
+  id: string;
+  studentId: string;
+  date: string;
+  time?: string;
+  type: 'Positive' | 'Negative';
+  description: string;
+  reporter: string;
+}
+
+export interface Transaction {
+  id: string;
+  date: string;
+  description: string;
+  amount: number;
+  totalAmount?: number;
+  balance?: number;
+  type: 'Income' | 'Expense' | 'Payroll';
+  category: string;
+  relatedName?: string;
+  personId?: string;
+  accountingClassification?: 'Accounts Receivable' | 'Accounts Payable' | 'Payroll Payable';
+  period?: string;
+  periodId?: string; 
+  isArchived?: boolean; 
+  paymentMethod?: 'Cash' | 'Bank Transfer' | 'Credit Card' | 'Cheque' | 'Zaad' | 'e-Dahab' | 'M-Pesa';
+  reference?: string;
+  status?: 'Settled' | 'Pending' | 'Flagged';
+  // Itemized Medical Invoice Fields
+  agencyIntakeFee?: number;
+  doctorReviewFee?: number;
+  translationFee?: number;
+  adminOverheadFee?: number;
+}
+
+export interface AccountingPeriod {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  totalIncome: number;
+  totalExpense: number;
+  netBalance: number;
+  closedAt: string;
+  closedBy: string;
+  status: 'Closed';
+}
+
+export interface AppTheme {
+  mode: 'light' | 'dark' | 'system';
+  primaryColor: string;
+  language: 'en' | 'so' | 'ar' | 'am';
+}
+
+export interface Faculty {
+  id: string;
+  name: string;
+  code: string;
+  dean: string;
+  budget?: number;
+  programs: Program[]; 
+}
+
+export interface Room {
+  id: string;
+  name: string;
+  capacity: number;
+  type: 'Classroom' | 'Lab' | 'Lecture Hall' | 'Office' | 'Common Area';
+  building: string;
+}
+
+export interface Shift {
+  id: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface SchoolClass {
+  id: string;
+  name: string;
+  faculty: string;
+  program: string;
+  year: number;
+  semester: number;
+  startDate: string;
+  instructorId: string;
+  courseIds: string[]; 
+  shiftId: string;
+  roomId: string;
+  studentIds: string[]; 
+  examIds: string[]; 
+  status?: 'Active' | 'Completed' | 'Graduated';
+}
+
+export interface DashboardStats {
+  totalStudents: number;
+  totalInstructors: number;
+  totalRevenue: number;
+  upcomingExams: number;
+}
+
+export interface LeaveRequest {
+  id: string;
+  employeeId: string;
+  type: 'Sick' | 'Annual' | 'Casual' | 'Maternity' | 'Paternity' | 'Study' | 'Unpaid';
+  startDate: string;
+  endDate: string;
+  days: number;
+  reason: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  appliedOn: string;
+  approvedBy?: string;
+}
+
+export interface JobVacancy {
+  id: string;
+  title: string;
+  department: string;
+  type: 'Full-time' | 'Part-time' | 'Contract' | 'Temporary';
+  location: string;
+  status: 'Open' | 'Closed' | 'Draft';
+  postedDate: string;
+  closingDate: string;
+  applicantsCount: number;
+  description: string;
+}
+
+export interface PerformanceReview {
+  id: string;
+  employeeId: string;
+  period: string;
+  score: number;
+  comments: string;
+  reviewer: string;
+  date: string;
+}
+
+export type CertificateType = 
+  | 'doctorate' 
+  | 'master' 
+  | 'bachelor' 
+  | 'diploma' 
+  | 'course' 
+  | 'honorary';
+
+export type RecipientType = 'student' | 'instructor' | 'other';
+
+export type CertificateStatus = 'Valid' | 'Pending' | 'Revoked';
+
+export interface CertificateSignatory {
+  name: string;
+  title: string;
+  signatureImage?: string;
+}
+
+export interface Certificate {
+  id: string;
+  serialNumber: string;
+  certificateType: CertificateType;
+  recipientType: RecipientType;
+  recipientId?: string;
+  recipientName: string;
+  recipientEmail?: string;
+  recipientNationalId?: string;
+  titleOrDegree: string;
+  majorOrField?: string;
+  faculty?: string;
+  program?: string;
+  honorsOrGrade?: string;
+  dissertationOrThesis?: string;
+  courseCode?: string;
+  citation: string;
+  issueDate: string;
+  graduationDate?: string;
+  expiryDate?: string;
+  institutionName: string;
+  signatories: CertificateSignatory[];
+  sealStyle?: 'gold' | 'royal-blue' | 'emerald' | 'crimson';
+  templateTheme?: 'classic-gold' | 'modern-executive' | 'academic-emerald' | 'distinguished-crimson';
+  verificationCode: string;
+  status: CertificateStatus;
+  revocationReason?: string;
+  revokedAt?: string;
+  templateId?: string;
+  createdAt: string;
+  createdBy: string;
+  updatedAt?: string;
+}
+
+export interface CertificateTemplate {
+  id: string;
+  name: string;
+  description: string;
+  category: CertificateType | 'general';
+  htmlContent: string;
+  cssStyles: string;
+  isDefault?: boolean;
+  paperOrientation: 'landscape' | 'portrait';
+  createdAt: string;
+  updatedAt?: string;
+}

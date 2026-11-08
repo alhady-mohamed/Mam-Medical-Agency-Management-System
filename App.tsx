@@ -1,0 +1,691 @@
+import React, { useState, useMemo, useEffect, useTransition, useRef } from 'react';
+import { 
+  LayoutDashboard, 
+  Users, 
+  Stethoscope, 
+  CalendarDays, 
+  FlaskConical, 
+  Settings as SettingsIcon,
+  Menu,
+  X,
+  LogOut,
+  ShieldAlert,
+  Bell,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  Briefcase,
+  Wallet,
+  HeartPulse
+} from 'lucide-react';
+import { DataProvider, useData } from './services/dataService';
+import { getInitialsAvatar } from './constants';
+import { Dashboard } from './pages/Dashboard';
+import { Patients } from './pages/Patients';
+import { Appointments } from './pages/Appointments';
+import { DoctorsTranslators } from './pages/DoctorsTranslators';
+import { Diagnostics } from './pages/Diagnostics';
+import { Finance } from './pages/Finance';
+import { Settings } from './pages/Settings';
+import { Login } from './pages/Login';
+import { Management } from './pages/Management';
+import { Landing } from './pages/Landing';
+import { PublicAcademics } from './pages/PublicAcademics';
+import { Notifications } from './pages/Notifications';
+import { OfflineStatusBanner } from './components/OfflineStatusBanner';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { LanguageSelector } from './components/LanguageSelector';
+import { ThemeDropdown } from './components/ThemeDropdown';
+import { HR } from './pages/HR';
+import { Button } from './components/ui';
+import { SplashScreen } from './components/SplashScreen';
+import { useInactivityTimeout } from './hooks/useInactivityTimeout';
+import { getUniversityDisplayName } from './types';
+
+type View =
+  | 'dashboard'
+  | 'patients'
+  | 'appointments'
+  | 'doctors-translators'
+  | 'diagnostics'
+  | 'finance'
+  | 'settings'
+  | 'management'
+  | 'notifications'
+  | 'hr';
+
+const LayoutContent = () => {
+  const { 
+    userProfile, isAuthenticated, logout, canAccessPage, 
+    notifications, currentUser, t, theme, isLandingPageEnabled, 
+    universityInfo, addNotification, logAction,
+    patients, doctors, translators, appointments, diagnosticReports
+  } = useData();
+
+  // Monitor user inactivity and automatically trigger logout after 15 minutes
+  useInactivityTimeout({
+    timeoutMs: 15 * 60 * 1000,
+    enabled: isAuthenticated,
+    onTimeout: () => {
+      if (currentUser) {
+        logAction('SECURITY_EVENT', 'Authentication', `Automatic session logout after 15 minutes of inactivity for ${currentUser.fullName}.`);
+      }
+      addNotification({
+        title: 'Session Timeout',
+        message: 'You have been automatically logged out due to 15 minutes of inactivity for PHI security compliance.',
+        type: 'warning'
+      });
+      logout();
+    }
+  });
+  
+  const [showLogin, setShowLogin] = useState(false);
+  const [showPublicAcademics, setShowPublicAcademics] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+  
+  const [isPending, startTransition] = useTransition();
+  const [activeTab, setActiveTab] = useState<View | null>(null);
+  
+  const [currentView, setCurrentView] = useState<View>(() => {
+    const defaultPages: View[] = ['dashboard', 'patients', 'appointments', 'doctors-translators', 'diagnostics', 'finance', 'hr', 'management'];
+    for (const page of defaultPages) {
+      if (canAccessPage(page)) return page;
+    }
+    return 'dashboard';
+  });
+
+  const displayedView = activeTab || currentView;
+
+  // Watch for login events to ensure user is on an allowed page
+  useEffect(() => {
+    if (isAuthenticated && currentUser) {
+      if (!canAccessPage(currentView) && currentView !== 'settings' && currentView !== 'notifications') {
+        const defaultPages: View[] = ['dashboard', 'patients', 'appointments', 'doctors-translators', 'diagnostics', 'finance', 'hr', 'management'];
+        const firstAllowed = defaultPages.find(p => canAccessPage(p)) || 'settings';
+        setCurrentView(firstAllowed);
+        setActiveTab(null);
+      }
+    }
+  }, [isAuthenticated, currentUser?.id, currentView, canAccessPage]);
+  
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [sidebarSearch, setSidebarSearch] = useState('');
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
+        setIsSearchOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        setIsSearchOpen(true);
+      } else if (event.key === 'Escape') {
+        setIsSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  const unreadNotifications = notifications.filter(n => !n.isRead).length;
+
+  const navItems = [
+    { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard, category: t('overview') },
+    { id: 'patients', label: t('patients'), icon: Users, category: t('academic') },
+    { id: 'appointments', label: t('appointments'), icon: CalendarDays, category: t('academic') },
+    { id: 'doctors-translators', label: t('doctors-translators'), icon: Stethoscope, category: t('academic') },
+    { id: 'diagnostics', label: t('diagnostics'), icon: FlaskConical, category: t('operations') },
+    { id: 'finance', label: t('finance'), icon: Wallet, category: t('operations') },
+    { id: 'hr', label: t('hr'), icon: Briefcase, category: t('operations') },
+    { id: 'management', label: t('management'), icon: ShieldAlert, category: t('system') },
+    { id: 'settings', label: t('settings'), icon: SettingsIcon, category: t('system') },
+  ];
+
+  const visibleNavItems = navItems.filter(item => {
+    if (sidebarSearch && !item.label.toLowerCase().includes(sidebarSearch.toLowerCase())) return false;
+    if (item.id === 'settings' || item.id === 'notifications') return true;
+    return canAccessPage(item.id);
+  });
+
+  // Group items for display if expanded and no search
+  const groupedItems = useMemo(() => {
+    if (sidebarSearch || isSidebarCollapsed) return { 'All': visibleNavItems };
+    return visibleNavItems.reduce((acc, item) => {
+      const cat = item.category;
+      if (!acc[cat]) acc[cat] = [];
+      acc[cat].push(item);
+      return acc;
+    }, {} as Record<string, typeof navItems>);
+  }, [visibleNavItems, sidebarSearch, isSidebarCollapsed]);
+
+  const globalSearchPlaceholder =
+    theme.language === 'so'
+      ? 'Raadi bukaan, dhakhtar, ballan, jawaab shaybaar ama qayb...'
+      : theme.language === 'ar'
+      ? 'ابحث عن مريض، طبيب، موعد، تقرير مختبر أو قسم...'
+      : theme.language === 'am'
+      ? 'ታካሚ፣ ሐኪም፣ ቀጠሮ፣ የላብራቶሪ ውጤት ወይም ክፍል ይፈልጉ...'
+      : 'Search patients, doctors, appointments, lab reports, or modules...';
+
+  const globalSearchResults = useMemo(() => {
+    const q = globalSearch.trim().toLowerCase();
+    if (!q) return [];
+    const results: Array<{
+      id: string;
+      title: string;
+      subtitle: string;
+      badge: string;
+      view: View;
+      icon: React.ElementType;
+    }> = [];
+
+    // 1. Patients
+    if (canAccessPage('patients')) {
+      patients
+        .filter(
+          p =>
+            (p.fullName || '').toLowerCase().includes(q) ||
+            (p.patientId || '').toLowerCase().includes(q) ||
+            (p.phone || '').toLowerCase().includes(q) ||
+            (p.primaryDiagnosis || '').toLowerCase().includes(q) ||
+            (p.requiredSpecialty || '').toLowerCase().includes(q)
+        )
+        .slice(0, 4)
+        .forEach(p => {
+          results.push({
+            id: `pt-${p.id}`,
+            title: p.fullName || `${p.firstName} ${p.lastName}`,
+            subtitle: `${p.patientId} • ${p.primaryDiagnosis || p.requiredSpecialty || ''}`,
+            badge: t('patients'),
+            view: 'patients',
+            icon: Users
+          });
+        });
+    }
+
+    // 2. Appointments
+    if (canAccessPage('appointments')) {
+      appointments
+        .filter(
+          a =>
+            (a.patientName || '').toLowerCase().includes(q) ||
+            (a.doctorName || '').toLowerCase().includes(q) ||
+            (a.appointmentId || '').toLowerCase().includes(q) ||
+            (a.specialty || '').toLowerCase().includes(q) ||
+            (a.soapNotes?.icd10Code || '').toLowerCase().includes(q)
+        )
+        .slice(0, 3)
+        .forEach(a => {
+          results.push({
+            id: `apt-${a.id}`,
+            title: `${a.patientName} — ${a.doctorName}`,
+            subtitle: `${a.appointmentId} • ${a.date} (${a.time})`,
+            badge: t('appointments'),
+            view: 'appointments',
+            icon: CalendarDays
+          });
+        });
+    }
+
+    // 3. Doctors & Translators
+    if (canAccessPage('doctors-translators')) {
+      doctors
+        .filter(
+          d =>
+            (d.fullName || '').toLowerCase().includes(q) ||
+            (d.doctorId || '').toLowerCase().includes(q) ||
+            (d.specialty || '').toLowerCase().includes(q) ||
+            (d.hospitalAffiliation || '').toLowerCase().includes(q)
+        )
+        .slice(0, 3)
+        .forEach(d => {
+          results.push({
+            id: `doc-${d.id}`,
+            title: d.fullName,
+            subtitle: `${d.doctorId} • ${d.specialty} (${d.hospitalAffiliation || ''})`,
+            badge: t('doctors-translators'),
+            view: 'doctors-translators',
+            icon: Stethoscope
+          });
+        });
+
+      translators
+        .filter(
+          tr =>
+            (tr.fullName || '').toLowerCase().includes(q) ||
+            (tr.translatorId || '').toLowerCase().includes(q) ||
+            (tr.languagePairs || []).some(lp => lp.toLowerCase().includes(q))
+        )
+        .slice(0, 2)
+        .forEach(tr => {
+          results.push({
+            id: `tr-${tr.id}`,
+            title: tr.fullName,
+            subtitle: `${tr.translatorId} • ${(tr.languagePairs || []).join(', ')}`,
+            badge: t('doctors-translators'),
+            view: 'doctors-translators',
+            icon: Stethoscope
+          });
+        });
+    }
+
+    // 4. Diagnostic & Lab Results
+    if (canAccessPage('diagnostics')) {
+      diagnosticReports
+        .filter(
+          r =>
+            (r.testName || '').toLowerCase().includes(q) ||
+            (r.patientName || '').toLowerCase().includes(q) ||
+            (r.reportId || '').toLowerCase().includes(q) ||
+            (r.category || '').toLowerCase().includes(q)
+        )
+        .slice(0, 3)
+        .forEach(r => {
+          results.push({
+            id: `diag-${r.id}`,
+            title: `${r.testName} (${r.patientName})`,
+            subtitle: `${r.reportId} • ${r.category} • ${r.status}`,
+            badge: t('diagnostics'),
+            view: 'diagnostics',
+            icon: FlaskConical
+          });
+        });
+    }
+
+    // 5. System Modules
+    navItems
+      .filter(
+        item =>
+          (item.id === 'settings' || canAccessPage(item.id)) &&
+          (item.label.toLowerCase().includes(q) || item.id.toLowerCase().includes(q))
+      )
+      .forEach(item => {
+        results.push({
+          id: `mod-${item.id}`,
+          title: item.label,
+          subtitle: item.category,
+          badge: theme.language === 'so' ? 'Qayb' : theme.language === 'ar' ? 'قسم' : theme.language === 'am' ? 'ክፍል' : 'Module',
+          view: item.id as View,
+          icon: item.icon
+        });
+      });
+
+    return results.slice(0, 10);
+  }, [globalSearch, patients, appointments, doctors, translators, diagnosticReports, navItems, canAccessPage, t, theme.language]);
+
+  // Ensure current view is valid for the user
+  useEffect(() => {
+    if (isAuthenticated && currentView !== 'settings' && currentView !== 'notifications' && !canAccessPage(currentView)) {
+      setCurrentView('dashboard');
+    }
+  }, [isAuthenticated, currentView, currentUser?.role, canAccessPage]);
+
+  // Unauthenticated Routing Logic
+  if (!isAuthenticated) {
+    return (
+      <>
+        <OfflineStatusBanner lang={theme.language} />
+        {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
+        {showPublicAcademics ? (
+          <PublicAcademics 
+            onBack={() => setShowPublicAcademics(false)} 
+            onLogin={() => { setShowPublicAcademics(false); setShowLogin(true); }} 
+          />
+        ) : (!isLandingPageEnabled || showLogin) ? (
+          <Login onBack={isLandingPageEnabled ? () => setShowLogin(false) : undefined} />
+        ) : (
+          <Landing onLogin={() => setShowLogin(true)} onAcademics={() => setShowPublicAcademics(true)} />
+        )}
+      </>
+    );
+  }
+
+  const renderContent = () => {
+    if (currentView !== 'settings' && currentView !== 'notifications' && !canAccessPage(currentView)) {
+      return (
+        <div className="flex flex-col items-center justify-center h-full text-center space-y-4 p-8">
+          <div className="p-6 bg-rose-50 text-rose-600 rounded-[2.5rem] border border-rose-100 shadow-inner">
+            <ShieldAlert size={64} />
+          </div>
+          <h3 className="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight">{t('accessDenied')}</h3>
+          <p className="text-gray-500 max-w-md italic">
+            Your clinical role <span className="font-black text-indigo-600">[{currentUser?.role || userProfile.role}]</span> does not have security clearance for this medical module.
+          </p>
+          <Button onClick={() => {
+            setActiveTab('dashboard');
+            startTransition(() => {
+              setCurrentView('dashboard');
+              setActiveTab(null);
+            });
+          }} className="rounded-2xl px-8 h-12 bg-gray-900 text-white font-black uppercase text-[10px] tracking-widest">{t('returnDashboard')}</Button>
+        </div>
+      );
+    }
+
+    switch (currentView) {
+      case 'dashboard': return <Dashboard />;
+      case 'patients': return <Patients />;
+      case 'appointments': return <Appointments />;
+      case 'doctors-translators': return <DoctorsTranslators />;
+      case 'diagnostics': return <Diagnostics />;
+      case 'finance': return <Finance />;
+      case 'hr': return <HR />;
+      case 'notifications': return <Notifications />;
+      case 'management': return <Management />;
+      case 'settings': return <Settings />;
+      default: return <Dashboard />;
+    }
+  };
+
+  const isRTL = theme.language === 'ar';
+
+  return (
+    <>
+      <OfflineStatusBanner lang={theme.language} />
+      {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
+      <div className="flex h-screen bg-gray-50 dark:bg-slate-900 overflow-hidden animate-in fade-in duration-500" dir={isRTL ? 'rtl' : 'ltr'}>
+        {isMobileMenuOpen && <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />}
+      
+      {/* Sidebar */}
+      <aside 
+        className={`
+          fixed lg:static inset-y-0 ${isRTL ? 'right-0 border-l' : 'left-0 border-r'} z-50 
+          bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 
+          transform transition-all duration-300 ease-in-out flex flex-col 
+          ${isMobileMenuOpen ? 'translate-x-0 w-80' : isRTL ? 'lg:translate-x-0 translate-x-full' : 'lg:translate-x-0 -translate-x-full'}
+          ${isSidebarCollapsed && !isMobileMenuOpen ? 'lg:w-28' : 'lg:w-80'}
+        `}
+      >
+        {/* Sidebar Header */}
+        <div className={`flex items-center h-24 border-b border-gray-100 dark:border-slate-700 shrink-0 relative ${isSidebarCollapsed && !isMobileMenuOpen ? 'justify-center px-0' : 'justify-between px-8'}`}>
+          <div className="flex items-center gap-4 overflow-hidden">
+            <div className="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br from-[var(--color-primary)] to-indigo-600 flex items-center justify-center text-white font-black text-2xl shadow-lg shadow-indigo-500/20 overflow-hidden">
+              {universityInfo?.logoUrl ? (
+                <img src={universityInfo.logoUrl} alt="Logo" className="w-full h-full object-cover" />
+              ) : (
+                <HeartPulse size={26} className="text-white" />
+              )}
+            </div>
+            <div className={`flex flex-col transition-opacity duration-200 ${isSidebarCollapsed && !isMobileMenuOpen ? 'opacity-0 w-0 hidden' : 'opacity-100'}`}>
+              <span className="text-lg font-black tracking-tighter text-gray-900 dark:text-white leading-none truncate max-w-[165px]" title={getUniversityDisplayName(universityInfo, theme.language)}>
+                {getUniversityDisplayName(universityInfo, theme.language)}
+              </span>
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-600 dark:text-blue-400 mt-1.5 truncate max-w-[165px]" title={t('enterprise')}>
+                {t('enterprise')}
+              </span>
+            </div>
+          </div>
+          
+          <button onClick={() => setIsMobileMenuOpen(false)} className="lg:hidden p-1 text-gray-400 hover:text-gray-600 transition-colors"><X size={20} /></button>
+          
+          {/* Desktop Collapse Toggle */}
+          <button 
+            onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
+            title={isSidebarCollapsed ? t('expandSidebar') : t('collapseSidebar')}
+            className={`hidden lg:flex absolute ${isRTL ? '-left-3 rotate-180' : '-right-3'} top-1/2 -translate-y-1/2 w-6 h-6 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-full items-center justify-center text-gray-500 dark:text-gray-300 hover:text-[var(--color-primary)] hover:border-[var(--color-primary)] shadow-sm transition-all z-50`}
+          >
+            {isSidebarCollapsed ? <ChevronRight size={12} /> : <ChevronLeft size={12} />}
+          </button>
+        </div>
+        
+        {/* Quick Search (Expanded Only) */}
+        {!isSidebarCollapsed && !isMobileMenuOpen && (
+          <div className="px-6 pt-8 pb-4">
+            <div className="relative group">
+              <Search className={`absolute ${isRTL ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[var(--color-primary)] transition-colors`} size={16} />
+              <input 
+                type="text" 
+                placeholder={t('findModule')}
+                className={`w-full ${isRTL ? 'pr-11 pl-4' : 'pl-11 pr-4'} py-3 bg-gray-50 dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-[var(--color-primary)]/10 transition-all`}
+                value={sidebarSearch}
+                onChange={e => setSidebarSearch(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Nav Items */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar py-6 px-4 space-y-8">
+           {Object.entries(groupedItems).map(([category, items]) => (items as typeof navItems).length > 0 && (
+             <div key={category}>
+               {!isSidebarCollapsed && !sidebarSearch && (
+                 <p className="px-5 mb-3 text-[10px] font-black text-gray-400 uppercase tracking-widest opacity-60">{category}</p>
+               )}
+               <nav className="space-y-2">
+                 {(items as typeof navItems).map((item) => {
+                   const Icon = item.icon;
+                   const isActive = displayedView === item.id;
+                   const collapsed = isSidebarCollapsed && !isMobileMenuOpen;
+                   return (
+                     <button 
+                       key={item.id} 
+                       onClick={() => { 
+                           setActiveTab(item.id as View);
+                           setIsMobileMenuOpen(false); 
+                           startTransition(() => {
+                               setCurrentView(item.id as View);
+                               setActiveTab(null);
+                           });
+                       }} 
+                       title={collapsed ? item.label : ''}
+                       className={`
+                         w-full flex items-center transition-all group relative
+                         ${collapsed 
+                           ? 'justify-center p-4 rounded-2xl' 
+                           : 'justify-between px-5 py-4 rounded-2xl'
+                         }
+                         ${isActive 
+                           ? 'bg-[var(--color-primary)] text-white shadow-xl shadow-[var(--color-primary)]/20' 
+                           : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-700/50 hover:text-gray-900 dark:hover:text-white'
+                         }
+                       `}
+                     >
+                       <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-4'}`}>
+                         <Icon 
+                            size={collapsed ? 26 : 22} 
+                            strokeWidth={isActive ? 2.5 : 2} 
+                            className={`transition-transform duration-300 shrink-0 ${isActive && !collapsed ? 'scale-110' : 'group-hover:scale-110'}`} 
+                         />
+                         {!collapsed && (
+                           <span className={`font-bold text-sm tracking-wide transition-all truncate ${isActive ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'}`}>
+                             {item.label}
+                           </span>
+                         )}
+                       </div>
+                       
+                       {!collapsed && isActive && (
+                          <div className="w-2 h-2 rounded-full bg-white/40 animate-pulse shrink-0"></div>
+                       )}
+                       
+                       {/* Collapsed Active Indicator */}
+                       {collapsed && isActive && (
+                          <div className={`absolute ${isRTL ? 'right-0 rounded-l-full' : 'left-0 rounded-r-full'} top-1/2 -translate-y-1/2 w-1.5 h-10 bg-[var(--color-primary)]`}></div>
+                       )}
+                     </button>
+                   );
+                 })}
+               </nav>
+             </div>
+           ))}
+        </div>
+
+        {/* Footer Sidebar (Logout Only) */}
+        <div className="mt-auto p-6 border-t border-gray-100 dark:border-slate-700 shrink-0">
+            <button 
+                onClick={() => logout()} 
+                className={`flex items-center gap-3 w-full p-4 rounded-2xl transition-all group ${
+                    isSidebarCollapsed && !isMobileMenuOpen 
+                    ? 'justify-center text-gray-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 hover:text-rose-500' 
+                    : 'justify-start bg-rose-50 dark:bg-rose-900/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
+                }`}
+                title={t('signOut')}
+            >
+                <LogOut size={isSidebarCollapsed && !isMobileMenuOpen ? 24 : 22} className={isRTL ? 'rotate-180' : ''} />
+                {(!isSidebarCollapsed || isMobileMenuOpen) && (
+                    <span className="font-black text-sm uppercase tracking-wider">{t('signOut')}</span>
+                )}
+            </button>
+        </div>
+      </aside>
+      
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-gray-50/50 dark:bg-slate-900/50 relative transition-all duration-300">
+        <header className="h-20 sm:h-24 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-gray-200 dark:border-slate-700 flex items-center justify-between gap-3 px-4 sm:px-8 shrink-0 sticky top-0 z-30">
+          <div className="flex items-center gap-3 sm:gap-4 flex-1 max-w-2xl">
+            <button onClick={() => setIsMobileMenuOpen(true)} className="lg:hidden p-2.5 rounded-2xl bg-gray-50 dark:bg-slate-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-600 shrink-0"><Menu size={22} /></button>
+            <div ref={searchRef} className="relative flex-1 w-full">
+              <div className="relative group flex items-center">
+                <Search
+                  size={18}
+                  className={`absolute ${isRTL ? 'right-4' : 'left-4'} text-gray-400 group-focus-within:text-blue-600 dark:group-focus-within:text-blue-400 transition-colors pointer-events-none`}
+                />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={globalSearch}
+                  onFocus={() => setIsSearchOpen(true)}
+                  onChange={e => {
+                    setGlobalSearch(e.target.value);
+                    setIsSearchOpen(true);
+                  }}
+                  placeholder={globalSearchPlaceholder}
+                  className={`w-full ${isRTL ? 'pr-11 pl-16' : 'pl-11 pr-16'} py-2.5 sm:py-3 bg-gray-50 dark:bg-slate-900/90 hover:bg-gray-100/70 dark:hover:bg-slate-900 focus:bg-white dark:focus:bg-slate-900 rounded-2xl border border-gray-200/80 dark:border-slate-700 text-xs sm:text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all shadow-2xs`}
+                />
+                {globalSearch ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGlobalSearch('');
+                      searchInputRef.current?.focus();
+                    }}
+                    className={`absolute ${isRTL ? 'left-3' : 'right-3'} p-1 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-200/60 dark:hover:bg-slate-700 transition-colors`}
+                  >
+                    <X size={15} />
+                  </button>
+                ) : (
+                  <span className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-lg bg-gray-200/70 dark:bg-slate-800 text-[10px] font-black text-gray-500 dark:text-gray-400 border border-gray-300/60 dark:border-slate-700 absolute ${isRTL ? 'left-3' : 'right-3'} pointer-events-none`}>
+                    ⌘K
+                  </span>
+                )}
+              </div>
+
+              {/* Global Search Results Dropdown */}
+              {isSearchOpen && globalSearch.trim().length > 0 && (
+                <div className="absolute left-0 right-0 mt-2 bg-white dark:bg-slate-800 rounded-2xl border border-gray-100 dark:border-slate-700 shadow-2xl overflow-hidden z-50 max-h-96 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+                  {globalSearchResults.length > 0 ? (
+                    <div className="p-2 space-y-1">
+                      {globalSearchResults.map(res => {
+                        const ResIcon = res.icon;
+                        return (
+                          <button
+                            key={res.id}
+                            type="button"
+                            onClick={() => {
+                              setActiveTab(res.view);
+                              setIsSearchOpen(false);
+                              setGlobalSearch('');
+                              startTransition(() => {
+                                setCurrentView(res.view);
+                                setActiveTab(null);
+                              });
+                            }}
+                            className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl hover:bg-blue-50/70 dark:hover:bg-slate-700/70 transition-colors text-start group cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 shrink-0 group-hover:scale-105 transition-transform">
+                                <ResIcon size={16} />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs sm:text-sm font-black text-gray-900 dark:text-white truncate">
+                                  {res.title}
+                                </p>
+                                <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400 truncate">
+                                  {res.subtitle}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-slate-700 text-[10px] font-black uppercase tracking-wider text-gray-600 dark:text-gray-300 shrink-0">
+                              {res.badge}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="p-6 text-center text-xs font-bold text-gray-400 dark:text-gray-500">
+                      {theme.language === 'so'
+                        ? 'Wax natiijo ah lama helin'
+                        : theme.language === 'ar'
+                        ? 'لم يتم العثور على نتائج مطابقة'
+                        : theme.language === 'am'
+                        ? 'ምንም ውጤት አልተገኘም'
+                        : 'No matching medical records or modules found'}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+             <PWAInstallButton lang={theme.language} />
+             <LanguageSelector />
+             <ThemeDropdown />
+             <button onClick={() => {
+                 setActiveTab('notifications');
+                 startTransition(() => {
+                     setCurrentView('notifications');
+                     setActiveTab(null);
+                 });
+             }} className="relative p-2.5 text-gray-500 dark:text-gray-300 bg-gray-50 hover:bg-gray-100 dark:bg-slate-700/70 dark:hover:bg-slate-700 border border-gray-200/70 dark:border-slate-600/70 rounded-2xl transition-all group cursor-pointer" title={t('systemAlerts')}>
+                <Bell size={20} className="group-hover:rotate-12 transition-transform" />
+                {unreadNotifications > 0 && <div className="absolute top-2 right-2 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-white dark:border-slate-800 animate-pulse"></div>}
+             </button>
+             <div className="hidden sm:block h-8 w-px bg-gray-200 dark:border-slate-700 mx-0.5"></div>
+             <div onClick={() => {
+                 setActiveTab('settings');
+                 startTransition(() => {
+                     setCurrentView('settings');
+                     setActiveTab(null);
+                 });
+             }} className="flex items-center gap-3 pl-1.5 pr-1.5 sm:pr-3 py-1.5 rounded-2xl hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-all cursor-pointer group" title={t('identitySettings')}>
+                <div className={`text-${isRTL ? 'left' : 'right'} hidden xl:block`}>
+                   <p className="text-xs font-black text-gray-900 dark:text-white leading-tight truncate max-w-[130px]">{userProfile.name}</p>
+                   <p className="text-[9px] text-gray-500 dark:text-gray-400 font-black uppercase tracking-[0.2em] mt-0.5">{t('active')}</p>
+                </div>
+                <div className="relative shrink-0">
+                  <div className="w-10 h-10 rounded-2xl bg-gray-100 dark:bg-slate-700 overflow-hidden border-2 border-[var(--color-primary)] group-hover:ring-4 group-hover:ring-[var(--color-primary)]/10 transition-all shadow-sm">
+                     <img 
+                       src={(userProfile.avatarUrl && !userProfile.avatarUrl.includes('picsum.photos')) ? userProfile.avatarUrl : getInitialsAvatar(userProfile.name)} 
+                       alt={userProfile.name} 
+                       className="w-full h-full object-cover" 
+                     />
+                  </div>
+                </div>
+                <ChevronDown size={16} className="text-gray-400 group-hover:text-gray-600 transition-colors hidden sm:block" />
+             </div>
+          </div>
+        </header>
+        <main className={`flex-1 overflow-auto p-4 sm:p-6 lg:p-8 relative scroll-smooth transition-opacity duration-300 ${isPending ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
+          {renderContent()}
+        </main>
+      </div>
+    </div>
+    </>
+  );
+};
+
+export default function App() { return ( <DataProvider><LayoutContent /></DataProvider> ); }

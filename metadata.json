@@ -1,0 +1,5 @@
+{
+  "name": "Medi-Bridge Enterprise",
+  "description": "Comprehensive Enterprise Medical Management & Patient Facilitation System featuring Patient Triage, Clinical Appointments (SOAP & ICD-10), Specialist Doctors & Medical Interpreters, Lab & Diagnostic Results (Jawaabaha Baadhitaanada Bukaanka), Multi-Gateway Finance, HR, and RBAC Security.",
+  "requestFramePermissions": []
+}
