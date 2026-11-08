@@ -10,10 +10,19 @@ import {
   Printer,
   ShieldCheck,
   Trash2,
-  X
+  X,
+  Eye,
+  FileText,
+  Users,
+  Languages,
+  MapPin,
+  Phone,
+  HeartPulse,
+  Edit3
 } from 'lucide-react';
 import { useData } from '../services/dataService';
 import { Appointment, PrescriptionItem, Patient, MedicalDoctor, MedicalTranslator } from '../types';
+import { getInitialsAvatar } from '../constants';
 
 const getPatName = (p: Patient) =>
   p.fullName || `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Patient';
@@ -55,6 +64,7 @@ export const Appointments: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [selectedAptId, setSelectedAptId] = useState<string>(appointments[0]?.id || '');
+  const [viewingAppointment, setViewingAppointment] = useState<Appointment | null>(null);
   const [showNewModal, setShowNewModal] = useState(false);
 
   const selectedAppointment = useMemo(
@@ -213,10 +223,10 @@ export const Appointments: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="flex flex-col gap-5 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400">
-            <Calendar size={24} />
+          <div className="p-3 rounded-xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 shrink-0">
+            <Calendar size={26} />
           </div>
           <div>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -230,7 +240,7 @@ export const Appointments: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl">
+        <div className="flex flex-nowrap items-center gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl overflow-x-auto w-full sm:w-fit max-w-full">
           {availableTabs.map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -238,13 +248,13 @@ export const Appointments: React.FC = () => {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                   isActive
                     ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <Icon size={15} />
+                <Icon size={15} className="shrink-0" />
                 <span>{tab.label}</span>
               </button>
             );
@@ -292,110 +302,158 @@ export const Appointments: React.FC = () => {
             </div>
           </div>
 
+          {/* Concise General Appointment Schedule Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3.5 px-4">{isSo ? 'Koodhka & Waqtiga' : 'Code & Date/Time'}</th>
-                  <th className="py-3.5 px-4">{isSo ? 'Bukaanka' : 'Patient'}</th>
-                  <th className="py-3.5 px-4">{isSo ? 'Dhakhtarka Takhasuska' : 'Specialist Doctor'}</th>
-                  <th className="py-3.5 px-4">{isSo ? 'Turjubaanka' : 'Medical Interpreter'}</th>
-                  <th className="py-3.5 px-4">{isSo ? 'Nooca & Goobta' : 'Consult Mode & Room'}</th>
-                  <th className="py-3.5 px-4">{isSo ? 'Xaaladda' : 'Status'}</th>
-                  <th className="py-3.5 px-4 text-right">{isSo ? 'Ficil' : 'Actions'}</th>
+                <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th className="py-3.5 px-4 whitespace-nowrap">{isSo ? 'Koodhka Ballanta' : 'Appointment ID'}</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">{isSo ? 'Bukaanka' : 'Patient'}</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">{isSo ? 'Dhakhtarka & Takhasuska' : 'Specialist Doctor'}</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">{isSo ? 'Taariikhda & Waqtiga' : 'Date & Time'}</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">{isSo ? 'Nooca La-talinta' : 'Consult Type'}</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">{isSo ? 'Xaaladda' : 'Status'}</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">{isSo ? 'Xogta & Ficil' : 'Details & Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
-                {filteredAppointments.map(apt => (
-                  <tr key={apt.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                    <td className="py-3.5 px-4">
-                      <div className="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                        {apt.appointmentCode}
-                      </div>
-                      <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                        <Clock size={12} />
-                        <span>{apt.date} • {apt.time}</span>
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      <div className="font-bold text-slate-900 dark:text-white">{apt.patientName}</div>
-                      {apt.icd10Code && (
-                        <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                          ICD-10: {apt.icd10Code}
+                {filteredAppointments.map(apt => {
+                  const matchedPat = patients.find(p => p.id === apt.patientId || getPatName(p) === apt.patientName);
+                  return (
+                    <tr
+                      key={apt.id}
+                      onClick={() => setViewingAppointment(apt)}
+                      className="hover:bg-indigo-50/40 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group"
+                    >
+                      {/* Col 1: Appointment Code */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className="px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-mono text-xs font-bold">
+                          {apt.appointmentCode}
                         </span>
-                      )}
-                    </td>
+                      </td>
 
-                    <td className="py-3.5 px-4">
-                      <div className="font-semibold text-slate-800 dark:text-slate-200">{apt.doctorName}</div>
-                      <div className="text-xs text-blue-600 dark:text-blue-400 font-medium">{apt.specialty}</div>
-                    </td>
+                      {/* Col 2: Patient General Identity */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div className="flex items-center gap-2.5">
+                          <img
+                            src={matchedPat?.avatarUrl || getInitialsAvatar(apt.patientName)}
+                            alt={apt.patientName}
+                            className="w-8 h-8 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                          />
+                          <div>
+                            <div className="font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                              {apt.patientName}
+                            </div>
+                            <div className="text-[11px] text-slate-500 font-mono">
+                              {matchedPat?.patientCode || apt.patientId}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
 
-                    <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300">
-                      {apt.translatorName || (isSo ? 'Looma Baahna' : 'Direct / None')}
-                    </td>
+                      {/* Col 3: Specialist Doctor & Specialty */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div className="font-semibold text-slate-800 dark:text-slate-200 text-xs">
+                          {apt.doctorName}
+                        </div>
+                        <div className="text-[11px] text-blue-600 dark:text-blue-400 font-medium">
+                          {apt.specialty}
+                        </div>
+                      </td>
 
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
-                        <Video size={13} className="text-indigo-500" />
-                        <span>{apt.type}</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500">{apt.roomOrLink}</div>
-                    </td>
+                      {/* Col 4: Date & Time */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                          <Calendar size={12} className="text-indigo-500 shrink-0" />
+                          <span>{apt.date}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                          <Clock size={11} className="text-slate-400 shrink-0" />
+                          <span>{apt.time}</span>
+                        </div>
+                      </td>
 
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`px-2.5 py-1 rounded-md text-xs font-bold ${
-                          apt.status === 'Completed'
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                            : apt.status === 'In Consultation'
-                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                            : apt.status === 'Cancelled'
-                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                            : 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
-                        }`}
-                      >
-                        {apt.status}
-                      </span>
-                    </td>
+                      {/* Col 5: Consult Type */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold">
+                          <Video size={12} className="text-indigo-500 shrink-0" />
+                          <span>{apt.type}</span>
+                        </span>
+                      </td>
 
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {canAccessTab('appointments', 'Clinical SOAP Consult') && (
+                      {/* Col 6: Status */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span
+                          className={`px-2.5 py-1 rounded-md text-xs font-bold ${
+                            apt.status === 'Completed'
+                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                              : apt.status === 'In Consultation'
+                              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                              : apt.status === 'Cancelled'
+                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                              : 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                          }`}
+                        >
+                          {apt.status}
+                        </span>
+                      </td>
+
+                      {/* Col 7: View Full Appointment Dossier & Quick Actions */}
+                      <td className="py-3 px-4 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1.5">
                           <button
-                            onClick={() => {
-                              handleSelectAppointmentForConsult(apt);
-                              setActiveTab('Clinical SOAP Consult');
-                            }}
-                            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300"
+                            onClick={() => setViewingAppointment(apt)}
+                            title={isSo ? 'Eeg Xogta Ballanta oo Dhamaystiran' : 'View Full Appointment Details'}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600/10 text-indigo-600 hover:bg-indigo-600 hover:text-white dark:bg-indigo-500/15 dark:text-indigo-400 dark:hover:bg-indigo-600 dark:hover:text-white transition-all"
                           >
-                            SOAP
+                            <Eye size={14} />
+                            <span>{isSo ? 'Eeg Xogta' : 'View'}</span>
                           </button>
-                        )}
-                        {canAccessTab('appointments', 'E-Prescriptions') && (
-                          <button
-                            onClick={() => {
-                              handleSelectAppointmentForConsult(apt);
-                              setActiveTab('E-Prescriptions');
-                            }}
-                            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
-                          >
-                            E-Rx ({apt.prescriptions?.length || 0})
-                          </button>
-                        )}
-                        {perms.write && (
-                          <button
-                            onClick={() => deleteAppointment(apt.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        )}
-                      </div>
+                          {canAccessTab('appointments', 'Clinical SOAP Consult') && (
+                            <button
+                              onClick={() => {
+                                handleSelectAppointmentForConsult(apt);
+                                setActiveTab('Clinical SOAP Consult');
+                              }}
+                              title={isSo ? 'Fur Diiwaanka SOAP' : 'Open SOAP Workspace'}
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-slate-800 dark:text-slate-300"
+                            >
+                              SOAP
+                            </button>
+                          )}
+                          {canAccessTab('appointments', 'E-Prescriptions') && (
+                            <button
+                              onClick={() => {
+                                handleSelectAppointmentForConsult(apt);
+                                setActiveTab('E-Prescriptions');
+                              }}
+                              title={isSo ? 'Fur Warqadda Daawada (E-Rx)' : 'Open E-Prescriptions'}
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
+                            >
+                              E-Rx ({apt.prescriptions?.length || 0})
+                            </button>
+                          )}
+                          {perms.write && (
+                            <button
+                              onClick={() => deleteAppointment(apt.id)}
+                              title={isSo ? 'Tirtir Ballanta' : 'Delete Appointment'}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {filteredAppointments.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="py-12 text-center text-slate-400">
+                      {isSo ? 'Ma jirto ballan u dhiganta raadintaada.' : 'No appointments match your filter criteria.'}
                     </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>
@@ -778,6 +836,339 @@ export const Appointments: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* MODAL: COMPREHENSIVE APPOINTMENT DOSSIER VIEW */}
+      {viewingAppointment && (() => {
+        const matchedPat = patients.find(
+          p => p.id === viewingAppointment.patientId || getPatName(p) === viewingAppointment.patientName
+        );
+        const matchedDoc = doctors.find(
+          d => d.id === viewingAppointment.doctorId || getDocName(d) === viewingAppointment.doctorName
+        );
+        const matchedTrans = translators.find(
+          t => t.id === viewingAppointment.translatorId || (viewingAppointment.translatorName && getTransName(t) === viewingAppointment.translatorName)
+        );
+        const rxList = viewingAppointment.prescriptions || [];
+        const consultFee = viewingAppointment.consultationFee ?? matchedDoc?.consultationFee ?? 150;
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setViewingAppointment(null)}
+          >
+            <div
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Top Executive Appointment Banner */}
+              <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-t-2xl border-b border-slate-800">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 shrink-0 shadow-lg">
+                      <Calendar size={28} />
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/30 font-mono text-xs font-bold text-indigo-300">
+                          {viewingAppointment.appointmentCode}
+                        </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-md text-xs font-bold ${
+                            viewingAppointment.status === 'Completed'
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                              : viewingAppointment.status === 'In Consultation'
+                              ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
+                              : viewingAppointment.status === 'Cancelled'
+                              ? 'bg-rose-500/20 text-rose-300 border border-rose-400/30'
+                              : 'bg-blue-500/20 text-blue-300 border border-blue-400/30'
+                          }`}
+                        >
+                          {viewingAppointment.status}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-md bg-white/10 text-slate-200 text-xs font-semibold flex items-center gap-1">
+                          <Video size={12} className="text-indigo-300" />
+                          <span>{viewingAppointment.type}</span>
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-mono text-xs font-bold">
+                          ${consultFee}
+                        </span>
+                      </div>
+                      <h3 className="text-xl sm:text-2xl font-black text-white mt-1.5">
+                        {viewingAppointment.patientName} — <span className="text-indigo-300">{viewingAppointment.specialty}</span>
+                      </h3>
+                      <p className="text-xs text-slate-300 mt-1 flex flex-wrap items-center gap-2">
+                        <span className="flex items-center gap-1">
+                          <Calendar size={12} className="text-indigo-400" />
+                          <strong>{viewingAppointment.date}</strong>
+                        </span>
+                        <span>•</span>
+                        <span className="flex items-center gap-1">
+                          <Clock size={12} className="text-indigo-400" />
+                          <strong>{viewingAppointment.time}</strong> ({viewingAppointment.durationMinutes || 45} mins)
+                        </span>
+                        <span>•</span>
+                        <span>
+                          {isSo ? 'Goobta / Linkiga:' : 'Room / Link:'} <strong className="text-white">{viewingAppointment.roomOrLink}</strong>
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setViewingAppointment(null)}
+                    className="self-start sm:self-center p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors"
+                    title={isSo ? 'Xir' : 'Close'}
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Body Content: Structured 3-Section Consultation Dossier */}
+              <div className="p-6 space-y-6">
+                {/* SECTION 1: PARTICIPANTS & CONSULTATION LOGISTICS */}
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-3 flex items-center gap-2">
+                    <Users size={15} />
+                    <span>{isSo ? '1. Xogta Bukaanka, Dhakhtarka & Turjubaanka Ballanta' : '1. Patient, Attending Specialist & Medical Interpreter'}</span>
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                    {/* Patient Card */}
+                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase text-slate-400">
+                        {isSo ? 'Xogta Bukaanka' : 'Patient Profile'}
+                      </div>
+                      <div className="flex items-center gap-2.5 pt-0.5">
+                        <img
+                          src={matchedPat?.avatarUrl || getInitialsAvatar(viewingAppointment.patientName)}
+                          alt={viewingAppointment.patientName}
+                          className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                        />
+                        <div>
+                          <div className="font-bold text-sm text-slate-900 dark:text-white">{viewingAppointment.patientName}</div>
+                          <div className="font-mono text-[11px] text-indigo-600 dark:text-indigo-400">
+                            {matchedPat?.patientCode || viewingAppointment.patientId}
+                          </div>
+                        </div>
+                      </div>
+                      {matchedPat && (
+                        <div className="pt-1.5 space-y-1 text-slate-600 dark:text-slate-300 border-t border-slate-200/70 dark:border-slate-700/60">
+                          <div>
+                            {matchedPat.age} {isSo ? 'Jir' : 'Yrs'} • {matchedPat.gender} • <strong className="text-rose-600 dark:text-rose-400">{matchedPat.bloodGroup}</strong>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-slate-500">
+                            <Phone size={11} />
+                            <span>{matchedPat.phone}</span>
+                          </div>
+                          {(matchedPat.chiefComplaint || matchedPat.primaryCondition) && (
+                            <div className="text-[11px] text-slate-500 line-clamp-2">
+                              <strong className="text-slate-700 dark:text-slate-200">{isSo ? 'Cabashada:' : 'Complaint:'}</strong> {matchedPat.chiefComplaint || matchedPat.primaryCondition}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Specialist Doctor Card */}
+                    <div className="p-4 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-900/50 space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+                        <Stethoscope size={13} />
+                        <span>{isSo ? 'Dhakhtarka La-talinta' : 'Attending Specialist Doctor'}</span>
+                      </div>
+                      <div className="font-bold text-sm text-slate-900 dark:text-white">{viewingAppointment.doctorName}</div>
+                      <div className="text-blue-600 dark:text-blue-400 font-semibold">{viewingAppointment.specialty}</div>
+                      {matchedDoc && (
+                        <div className="text-slate-500 dark:text-slate-400">
+                          {matchedDoc.hospitalAffiliation} ({matchedDoc.country})
+                        </div>
+                      )}
+                      <div className="pt-1 flex items-center justify-between text-[11px] font-mono text-emerald-600 dark:text-emerald-400 border-t border-blue-200/50 dark:border-blue-900/40">
+                        <span>{viewingAppointment.doctorDigitalStamp || matchedDoc?.digitalStampCode || 'STAMP-MB-VERIFIED'}</span>
+                        <ShieldCheck size={14} />
+                      </div>
+                    </div>
+
+                    {/* Medical Interpreter & Consult Room Card */}
+                    <div className="p-4 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/50 space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
+                        <Languages size={13} />
+                        <span>{isSo ? 'Turjubaanka & Goobta Ballanta' : 'Interpreter & Session Room'}</span>
+                      </div>
+                      <div className="font-bold text-sm text-slate-900 dark:text-white">
+                        {viewingAppointment.translatorName || (isSo ? 'Toos / Turjubaan La\'aan' : 'Direct Consult (No Interpreter)')}
+                      </div>
+                      <div className="text-purple-600 dark:text-purple-400 font-semibold">
+                        {viewingAppointment.languagePair || matchedTrans?.languagePairs?.join(', ') || (isSo ? 'Somali <-> English' : 'Bilingual Medical Session')}
+                      </div>
+                      <div className="text-slate-600 dark:text-slate-300 pt-1 border-t border-purple-200/50 dark:border-purple-900/40">
+                        <div className="font-semibold">{viewingAppointment.type}</div>
+                        <div className="text-[11px] text-slate-500 truncate">{viewingAppointment.roomOrLink}</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* SECTION 2: CLINICAL SOAP DOCUMENTATION & ICD-10 DIAGNOSIS */}
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
+                      <FileText size={15} />
+                      <span>{isSo ? '2. Diiwaanka Caafimaadka ee SOAP & Ogaanshaha Cudurka (ICD-10)' : '2. Structured Clinical SOAP Notes & ICD-10 Diagnostic Index'}</span>
+                    </h4>
+                    <span className="px-3 py-1 rounded-lg bg-blue-600/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 font-mono text-xs font-bold">
+                      ICD-10: {viewingAppointment.icd10Code || (isSo ? 'Weli lama gelin' : 'Pending Evaluation')}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                      <div className="font-black uppercase text-indigo-600 dark:text-indigo-400 text-[11px]">
+                        S — Subjective ({isSo ? 'Cabashada & Calaamadaha Bukaanka' : 'Patient Symptoms & History'})
+                      </div>
+                      <p className="text-slate-700 dark:text-slate-200 leading-relaxed">
+                        {viewingAppointment.soapSubjective || (isSo ? 'Weli wax xog ah laguma qorin qaybta Subjective.' : 'No subjective symptoms documented yet.')}
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                      <div className="font-black uppercase text-blue-600 dark:text-blue-400 text-[11px]">
+                        O — Objective ({isSo ? 'Baadhitaanka Jirka, Vitals & Shaybaarka' : 'Physical Exam, Vitals & Imaging'})
+                      </div>
+                      <p className="text-slate-700 dark:text-slate-200 leading-relaxed">
+                        {viewingAppointment.soapObjective || (isSo ? 'Weli wax xog ah laguma qorin qaybta Objective.' : 'No objective exam findings documented yet.')}
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                      <div className="font-black uppercase text-amber-600 dark:text-amber-400 text-[11px]">
+                        A — Assessment ({isSo ? 'Qiimeynta & Ogaanshaha Cudurka' : 'Clinical Diagnosis & Staging'})
+                      </div>
+                      <p className="text-slate-700 dark:text-slate-200 leading-relaxed font-medium">
+                        {viewingAppointment.soapAssessment || (isSo ? 'Weli qiimeyn caafimaad laguma darin.' : 'No clinical assessment documented yet.')}
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                      <div className="font-black uppercase text-emerald-600 dark:text-emerald-400 text-[11px]">
+                        P — Plan ({isSo ? 'Qorshaha Daweynta & Dabagalka' : 'Treatment, Referral & Follow-Up Plan'})
+                      </div>
+                      <p className="text-slate-700 dark:text-slate-200 leading-relaxed">
+                        {viewingAppointment.soapPlan || (isSo ? 'Weli qorshe daweyn laguma darin.' : 'No treatment plan documented yet.')}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* SECTION 3: E-PRESCRIPTIONS ISSUED IN THIS CONSULTATION */}
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
+                      <Pill size={15} />
+                      <span>{isSo ? '3. Warqadda Daawada ee Ballantan (E-Prescriptions)' : '3. Prescribed Medications (Official E-Prescription)'}</span>
+                    </h4>
+                    <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-xs">
+                      {rxList.length} {isSo ? 'Daawo' : 'Medications'}
+                    </span>
+                  </div>
+
+                  {rxList.length === 0 ? (
+                    <div className="p-6 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-center text-xs text-slate-400">
+                      {isSo ? 'Weli wax daawo ah looma qorin ballantan.' : 'No medications have been prescribed for this appointment yet.'}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                      {rxList.map((rx, idx) => (
+                        <div
+                          key={idx}
+                          className="p-3.5 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/50 flex items-start justify-between gap-3"
+                        >
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="px-2 py-0.5 rounded bg-emerald-600 text-white font-mono text-[10px] font-bold">
+                                Rx #{idx + 1}
+                              </span>
+                              <span className="font-black text-slate-900 dark:text-white text-sm">
+                                {rx.medicationName} — {rx.dosage}
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] font-bold">
+                                {rx.route}
+                              </span>
+                            </div>
+                            <div className="text-slate-600 dark:text-slate-300 mt-1.5">
+                              <strong className="text-slate-800 dark:text-slate-200">{isSo ? 'Qaabka:' : 'Dosage Schedule:'}</strong> {rx.frequency} • {rx.duration}
+                            </div>
+                            {rx.instructions && (
+                              <div className="text-[11px] text-slate-500 mt-0.5 italic">
+                                "{rx.instructions}"
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Modal Footer Actions */}
+              <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <ShieldCheck size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>
+                    {isSo ? 'Shaambadda Dhakhtarka:' : 'Digital Stamp:'}{' '}
+                    <strong className="font-mono text-slate-800 dark:text-slate-200">
+                      {viewingAppointment.doctorDigitalStamp || 'STAMP-MB-VERIFIED'}
+                    </strong>
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {canAccessTab('appointments', 'Clinical SOAP Consult') && (
+                    <button
+                      onClick={() => {
+                        const apt = viewingAppointment;
+                        setViewingAppointment(null);
+                        handleSelectAppointmentForConsult(apt);
+                        setActiveTab('Clinical SOAP Consult');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-colors"
+                    >
+                      <Edit3 size={14} />
+                      <span>{isSo ? 'Wax ka beddel SOAP' : 'Edit SOAP Consult'}</span>
+                    </button>
+                  )}
+                  {canAccessTab('appointments', 'E-Prescriptions') && (
+                    <button
+                      onClick={() => {
+                        const apt = viewingAppointment;
+                        setViewingAppointment(null);
+                        handleSelectAppointmentForConsult(apt);
+                        setActiveTab('E-Prescriptions');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition-colors"
+                    >
+                      <Pill size={14} />
+                      <span>{isSo ? 'Warqadda Daawada (E-Rx)' : 'Manage E-Prescription'}</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 dark:bg-slate-700 text-white hover:bg-slate-800 transition-colors"
+                  >
+                    <Printer size={14} />
+                    <span>{isSo ? 'Daabac' : 'Print'}</span>
+                  </button>
+                  <button
+                    onClick={() => setViewingAppointment(null)}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors"
+                  >
+                    {isSo ? 'Xir' : 'Close'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* MODAL: BOOK NEW APPOINTMENT */}
       {showNewModal && (

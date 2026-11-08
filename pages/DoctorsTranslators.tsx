@@ -9,10 +9,22 @@ import {
   ShieldCheck,
   Trash2,
   X,
-  ArrowLeftRight
+  ArrowLeftRight,
+  Eye,
+  Edit3,
+  Phone,
+  Mail,
+  Clock,
+  Users,
+  CheckCircle2,
+  FileText,
+  Calendar,
+  Award,
+  Activity,
+  Star
 } from 'lucide-react';
 import { useData } from '../services/dataService';
-import { MedicalDoctor, MedicalTranslator, DiagnosticReport } from '../types';
+import { MedicalDoctor, MedicalTranslator, DiagnosticReport, Patient } from '../types';
 import { getInitialsAvatar } from '../constants';
 
 const getDocName = (d: MedicalDoctor) =>
@@ -20,6 +32,9 @@ const getDocName = (d: MedicalDoctor) =>
 
 const getTransName = (t: MedicalTranslator) =>
   t.fullName || `${t.firstName || ''} ${t.lastName || ''}`.trim() || 'Interpreter';
+
+const getPatName = (p: Patient) =>
+  p.fullName || `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Patient';
 
 const getTransCert = (t: MedicalTranslator) =>
   t.certificationNumber || t.certificationLevel || 'CMI-CERT';
@@ -29,12 +44,16 @@ const getReportTranslated = (r?: DiagnosticReport | null) =>
 
 export const DoctorsTranslators: React.FC = () => {
   const {
+    patients,
     doctors,
     translators,
+    appointments,
     diagnosticReports,
     addDoctor,
+    updateDoctor,
     deleteDoctor,
     addTranslator,
+    updateTranslator,
     deleteTranslator,
     updateDiagnosticReport,
     canAccessTab,
@@ -56,8 +75,16 @@ export const DoctorsTranslators: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<string>(availableTabs[0]?.id || 'Specialist Doctors');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showAddDoctorModal, setShowAddDoctorModal] = useState(false);
-  const [showAddTranslatorModal, setShowAddTranslatorModal] = useState(false);
+
+  // Modal states for Doctor (Add / Edit / View)
+  const [showDoctorFormModal, setShowDoctorFormModal] = useState(false);
+  const [editingDoctor, setEditingDoctor] = useState<MedicalDoctor | null>(null);
+  const [viewingDoctor, setViewingDoctor] = useState<MedicalDoctor | null>(null);
+
+  // Modal states for Translator (Add / Edit / View)
+  const [showTranslatorFormModal, setShowTranslatorFormModal] = useState(false);
+  const [editingTranslator, setEditingTranslator] = useState<MedicalTranslator | null>(null);
+  const [viewingTranslator, setViewingTranslator] = useState<MedicalTranslator | null>(null);
 
   // Side-by-Side Translation Workspace State
   const [selectedReportId, setSelectedReportId] = useState<string>(diagnosticReports[0]?.id || '');
@@ -70,7 +97,7 @@ export const DoctorsTranslators: React.FC = () => {
     selectedReport?.translatorId || translators[0]?.id || ''
   );
 
-  // Add Doctor Form
+  // Add / Edit Doctor Form State
   const [docForm, setDocForm] = useState({
     fullName: '',
     specialty: 'Cardiology',
@@ -83,20 +110,103 @@ export const DoctorsTranslators: React.FC = () => {
     phone: '+90 532 ',
     languages: 'Turkish, English',
     consultationFee: 150,
-    availability: 'Mon - Fri (09:00 - 17:00)'
+    experienceYears: 12,
+    availability: 'Mon - Fri (09:00 - 17:00)',
+    status: 'Available' as MedicalDoctor['status']
   });
 
-  // Add Translator Form
+  // Add / Edit Translator Form State
   const [transForm, setTransForm] = useState({
     fullName: '',
     certificationNumber: 'CMI-SO-2025-88',
+    certificationLevel: 'Certified Medical Interpreter (CMI)',
     languagePairs: 'Somali <-> Turkish, Somali <-> English',
     medicalDomains: 'Cardiology, Oncology, Radiology',
     email: '',
     phone: '+252 61 ',
     ratePerWord: 0.08,
-    consultationRate: 45
+    consultationRate: 45,
+    completedTranslations: 18,
+    status: 'Available' as MedicalTranslator['status']
   });
+
+  const openNewDoctorModal = () => {
+    setEditingDoctor(null);
+    setDocForm({
+      fullName: '',
+      specialty: 'Cardiology',
+      subSpecialty: 'Interventional Cardiology',
+      hospitalAffiliation: 'Acibadem Maslak Hospital, Istanbul',
+      country: 'Turkey',
+      licenseNumber: 'TR-MED-99201',
+      digitalStampCode: 'STAMP-DOC-99201',
+      email: '',
+      phone: '+90 532 ',
+      languages: 'Turkish, English',
+      consultationFee: 150,
+      experienceYears: 12,
+      availability: 'Mon - Fri (09:00 - 17:00)',
+      status: 'Available'
+    });
+    setShowDoctorFormModal(true);
+  };
+
+  const openEditDoctorModal = (doc: MedicalDoctor) => {
+    setEditingDoctor(doc);
+    setDocForm({
+      fullName: getDocName(doc),
+      specialty: doc.specialty || 'Cardiology',
+      subSpecialty: doc.subSpecialty || doc.specialty || '',
+      hospitalAffiliation: doc.hospitalAffiliation || '',
+      country: doc.country || 'Turkey',
+      licenseNumber: doc.licenseNumber || '',
+      digitalStampCode: doc.digitalStampCode || 'STAMP-MB-VERIFIED',
+      email: doc.email || '',
+      phone: doc.phone || '',
+      languages: (doc.languages || []).join(', '),
+      consultationFee: doc.consultationFee ?? 150,
+      experienceYears: doc.experienceYears ?? 12,
+      availability: doc.availability || 'Mon - Fri (09:00 - 17:00)',
+      status: doc.status || 'Available'
+    });
+    setShowDoctorFormModal(true);
+  };
+
+  const openNewTranslatorModal = () => {
+    setEditingTranslator(null);
+    setTransForm({
+      fullName: '',
+      certificationNumber: 'CMI-SO-2025-88',
+      certificationLevel: 'Certified Medical Interpreter (CMI)',
+      languagePairs: 'Somali <-> Turkish, Somali <-> English',
+      medicalDomains: 'Cardiology, Oncology, Radiology',
+      email: '',
+      phone: '+252 61 ',
+      ratePerWord: 0.08,
+      consultationRate: 45,
+      completedTranslations: 18,
+      status: 'Available'
+    });
+    setShowTranslatorFormModal(true);
+  };
+
+  const openEditTranslatorModal = (tr: MedicalTranslator) => {
+    setEditingTranslator(tr);
+    setTransForm({
+      fullName: getTransName(tr),
+      certificationNumber: getTransCert(tr),
+      certificationLevel: tr.certificationLevel || 'Certified Medical Interpreter (CMI)',
+      languagePairs: (tr.languagePairs || []).join(', '),
+      medicalDomains: (tr.medicalDomains || ['Cardiology', 'Oncology', 'Radiology']).join(', '),
+      email: tr.email || '',
+      phone: tr.phone || '',
+      ratePerWord: tr.ratePerWord ?? 0.08,
+      consultationRate: tr.consultationRate ?? tr.ratePerConsult ?? 45,
+      completedTranslations: tr.completedTranslations ?? tr.completedCases ?? 18,
+      status: tr.status || 'Available'
+    });
+    setShowTranslatorFormModal(true);
+  };
 
   const handleSelectReportForTranslation = (repId: string) => {
     setSelectedReportId(repId);
@@ -127,65 +237,128 @@ export const DoctorsTranslators: React.FC = () => {
     });
   };
 
-  const handleCreateDoctor = (e: React.FormEvent) => {
+  const handleSaveDoctor = (e: React.FormEvent) => {
     e.preventDefault();
     if (!docForm.fullName.trim()) return;
-    const nextNum = doctors.length + 205;
-    const newDoc: MedicalDoctor = {
-      id: `DOC-${nextNum}`,
-      doctorCode: `DR-MB-${nextNum}`,
-      fullName: docForm.fullName,
-      specialty: docForm.specialty,
-      subSpecialty: docForm.subSpecialty,
-      hospitalAffiliation: docForm.hospitalAffiliation,
-      country: docForm.country,
-      licenseNumber: docForm.licenseNumber,
-      digitalStampCode: docForm.digitalStampCode,
-      email: docForm.email,
-      phone: docForm.phone,
-      languages: docForm.languages.split(',').map(s => s.trim()).filter(Boolean),
-      consultationFee: Number(docForm.consultationFee),
-      availability: docForm.availability,
-      status: 'Available',
-      activeCasesCount: 0,
-      rating: 4.9,
-      avatarUrl: getInitialsAvatar(docForm.fullName)
-    };
-    addDoctor(newDoc);
-    setShowAddDoctorModal(false);
-    addNotification({
-      title: isSo ? 'Dhakhtar Cusub Waa Lagu Daray' : 'Specialist Doctor Added',
-      message: `${newDoc.fullName} (${newDoc.specialty}) registered to Medi-Bridge Board.`,
-      type: 'success'
-    });
+
+    if (editingDoctor) {
+      const updatedDoc: MedicalDoctor = {
+        ...editingDoctor,
+        fullName: docForm.fullName,
+        specialty: docForm.specialty,
+        subSpecialty: docForm.subSpecialty,
+        hospitalAffiliation: docForm.hospitalAffiliation,
+        country: docForm.country,
+        licenseNumber: docForm.licenseNumber,
+        digitalStampCode: docForm.digitalStampCode,
+        email: docForm.email,
+        phone: docForm.phone,
+        languages: docForm.languages.split(',').map(s => s.trim()).filter(Boolean),
+        consultationFee: Number(docForm.consultationFee),
+        experienceYears: Number(docForm.experienceYears),
+        availability: docForm.availability,
+        status: docForm.status
+      };
+      updateDoctor(updatedDoc);
+      if (viewingDoctor?.id === updatedDoc.id) {
+        setViewingDoctor(updatedDoc);
+      }
+      setShowDoctorFormModal(false);
+      setEditingDoctor(null);
+      addNotification({
+        title: isSo ? 'Xogta Dhakhtarka Waa La Cusboonaysiiyay' : 'Specialist Doctor Updated',
+        message: `${updatedDoc.fullName} (${updatedDoc.specialty}) profile updated.`,
+        type: 'success'
+      });
+    } else {
+      const nextNum = doctors.length + 205;
+      const newDoc: MedicalDoctor = {
+        id: `DOC-${nextNum}`,
+        doctorCode: `DR-MB-${nextNum}`,
+        fullName: docForm.fullName,
+        specialty: docForm.specialty,
+        subSpecialty: docForm.subSpecialty,
+        hospitalAffiliation: docForm.hospitalAffiliation,
+        country: docForm.country,
+        licenseNumber: docForm.licenseNumber,
+        digitalStampCode: docForm.digitalStampCode,
+        email: docForm.email,
+        phone: docForm.phone,
+        languages: docForm.languages.split(',').map(s => s.trim()).filter(Boolean),
+        consultationFee: Number(docForm.consultationFee),
+        experienceYears: Number(docForm.experienceYears),
+        availability: docForm.availability,
+        status: docForm.status,
+        activeCasesCount: 0,
+        rating: 4.9,
+        avatarUrl: getInitialsAvatar(docForm.fullName)
+      };
+      addDoctor(newDoc);
+      setShowDoctorFormModal(false);
+      addNotification({
+        title: isSo ? 'Dhakhtar Cusub Waa Lagu Daray' : 'Specialist Doctor Added',
+        message: `${newDoc.fullName} (${newDoc.specialty}) registered to Medi-Bridge Board.`,
+        type: 'success'
+      });
+    }
   };
 
-  const handleCreateTranslator = (e: React.FormEvent) => {
+  const handleSaveTranslator = (e: React.FormEvent) => {
     e.preventDefault();
     if (!transForm.fullName.trim()) return;
-    const nextNum = translators.length + 305;
-    const newTr: MedicalTranslator = {
-      id: `TRN-${nextNum}`,
-      translatorCode: `TR-MB-${nextNum}`,
-      fullName: transForm.fullName,
-      certificationNumber: transForm.certificationNumber,
-      languagePairs: transForm.languagePairs.split(',').map(s => s.trim()).filter(Boolean),
-      medicalDomains: transForm.medicalDomains.split(',').map(s => s.trim()).filter(Boolean),
-      email: transForm.email,
-      phone: transForm.phone,
-      ratePerWord: Number(transForm.ratePerWord),
-      consultationRate: Number(transForm.consultationRate),
-      completedTranslations: 0,
-      status: 'Available',
-      avatarUrl: getInitialsAvatar(transForm.fullName)
-    };
-    addTranslator(newTr);
-    setShowAddTranslatorModal(false);
-    addNotification({
-      title: isSo ? 'Turjubaan Caafimaad Waa Lagu Daray' : 'Medical Interpreter Added',
-      message: `${newTr.fullName} (${newTr.certificationNumber}) added to registry.`,
-      type: 'success'
-    });
+
+    if (editingTranslator) {
+      const updatedTr: MedicalTranslator = {
+        ...editingTranslator,
+        fullName: transForm.fullName,
+        certificationNumber: transForm.certificationNumber,
+        certificationLevel: transForm.certificationLevel,
+        languagePairs: transForm.languagePairs.split(',').map(s => s.trim()).filter(Boolean),
+        medicalDomains: transForm.medicalDomains.split(',').map(s => s.trim()).filter(Boolean),
+        email: transForm.email,
+        phone: transForm.phone,
+        ratePerWord: Number(transForm.ratePerWord),
+        consultationRate: Number(transForm.consultationRate),
+        completedTranslations: Number(transForm.completedTranslations),
+        status: transForm.status
+      };
+      updateTranslator(updatedTr);
+      if (viewingTranslator?.id === updatedTr.id) {
+        setViewingTranslator(updatedTr);
+      }
+      setShowTranslatorFormModal(false);
+      setEditingTranslator(null);
+      addNotification({
+        title: isSo ? 'Xogta Turjubaanka Waa La Cusboonaysiiyay' : 'Medical Interpreter Updated',
+        message: `${updatedTr.fullName} (${updatedTr.certificationNumber}) profile updated.`,
+        type: 'success'
+      });
+    } else {
+      const nextNum = translators.length + 305;
+      const newTr: MedicalTranslator = {
+        id: `TRN-${nextNum}`,
+        translatorCode: `TR-MB-${nextNum}`,
+        fullName: transForm.fullName,
+        certificationNumber: transForm.certificationNumber,
+        certificationLevel: transForm.certificationLevel,
+        languagePairs: transForm.languagePairs.split(',').map(s => s.trim()).filter(Boolean),
+        medicalDomains: transForm.medicalDomains.split(',').map(s => s.trim()).filter(Boolean),
+        email: transForm.email,
+        phone: transForm.phone,
+        ratePerWord: Number(transForm.ratePerWord),
+        consultationRate: Number(transForm.consultationRate),
+        completedTranslations: Number(transForm.completedTranslations),
+        status: transForm.status,
+        avatarUrl: getInitialsAvatar(transForm.fullName)
+      };
+      addTranslator(newTr);
+      setShowTranslatorFormModal(false);
+      addNotification({
+        title: isSo ? 'Turjubaan Caafimaad Waa Lagu Daray' : 'Medical Interpreter Added',
+        message: `${newTr.fullName} (${newTr.certificationNumber}) added to registry.`,
+        type: 'success'
+      });
+    }
   };
 
   const filteredDoctors = useMemo(() => {
@@ -213,13 +386,47 @@ export const DoctorsTranslators: React.FC = () => {
 
   const perms = getTabPermissions('doctors-translators', activeTab);
 
+  // Helper to get doctor's linked patients, appointments, and reports
+  const getDoctorRecords = (doc: MedicalDoctor) => {
+    const docName = getDocName(doc);
+    const docPatients = (patients || []).filter(
+      p => p.assignedDoctorId === doc.id
+    );
+    const docAppointments = (appointments || []).filter(
+      a => a.doctorId === doc.id || a.doctorName === docName
+    );
+    const docReports = (diagnosticReports || []).filter(
+      r => r.orderingDoctorId === doc.id || r.orderingDoctorName === docName
+    );
+    const resolvedCases = docPatients.filter(p => p.caseStatus === 'Completed').length +
+      docAppointments.filter(a => a.status === 'Completed').length;
+    return { docPatients, docAppointments, docReports, resolvedCases };
+  };
+
+  // Helper to get translator's linked patients, appointments, and reports
+  const getTranslatorRecords = (tr: MedicalTranslator) => {
+    const trName = getTransName(tr);
+    const trPatients = (patients || []).filter(
+      p => p.assignedTranslatorId === tr.id
+    );
+    const trAppointments = (appointments || []).filter(
+      a => a.translatorId === tr.id || a.translatorName === trName
+    );
+    const trReports = (diagnosticReports || []).filter(
+      r => r.translatorId === tr.id || r.translatorName === trName
+    );
+    const resolvedCases = trPatients.filter(p => p.caseStatus === 'Completed').length +
+      trReports.filter(r => r.status === 'Translated & Verified' || r.status === 'Completed').length;
+    return { trPatients, trAppointments, trReports, resolvedCases };
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div className="flex flex-col gap-5 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-emerald-600/10 text-emerald-600 dark:text-emerald-400">
-            <Stethoscope size={24} />
+          <div className="p-3 rounded-xl bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+            <Stethoscope size={26} />
           </div>
           <div>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -233,7 +440,7 @@ export const DoctorsTranslators: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl">
+        <div className="flex flex-nowrap items-center gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl overflow-x-auto w-full sm:w-fit max-w-full">
           {availableTabs.map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -241,13 +448,13 @@ export const DoctorsTranslators: React.FC = () => {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                   isActive
                     ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <Icon size={15} />
+                <Icon size={15} className="shrink-0" />
                 <span>{tab.label}</span>
               </button>
             );
@@ -272,8 +479,8 @@ export const DoctorsTranslators: React.FC = () => {
 
             {perms.write && (
               <button
-                onClick={() => setShowAddDoctorModal(true)}
-                className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm"
+                onClick={openNewDoctorModal}
+                className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors"
               >
                 <Plus size={15} />
                 <span>{isSo ? 'Ku Dar Dhakhtar Takhasus' : 'Add Specialist Doctor'}</span>
@@ -284,78 +491,118 @@ export const DoctorsTranslators: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {filteredDoctors.map(doc => {
               const docName = getDocName(doc);
+              const { docPatients, docAppointments, resolvedCases } = getDoctorRecords(doc);
               return (
-              <div
-                key={doc.id}
-                className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col justify-between gap-4"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={doc.avatarUrl || getInitialsAvatar(docName)}
-                        alt={docName}
-                        className="w-12 h-12 rounded-2xl object-cover border border-slate-200 dark:border-slate-700"
-                      />
-                      <div>
-                        <span className="font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                          {doc.doctorCode} • {doc.specialty}
-                        </span>
-                        <h3 className="text-base font-black text-slate-900 dark:text-white">
-                          {docName}
-                        </h3>
-                        <p className="text-xs text-slate-500">{doc.subSpecialty || doc.specialty}</p>
+                <div
+                  key={doc.id}
+                  onClick={() => setViewingDoctor(doc)}
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:border-emerald-500/50 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4 group"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={doc.avatarUrl || getInitialsAvatar(docName)}
+                          alt={docName}
+                          className="w-12 h-12 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                        />
+                        <div>
+                          <span className="font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                            {doc.doctorCode} • {doc.specialty}
+                          </span>
+                          <h3 className="text-base font-black text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                            {docName}
+                          </h3>
+                          <p className="text-xs text-slate-500">{doc.subSpecialty || doc.specialty}</p>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                          doc.status === 'Available' || doc.status === 'Active'
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                            : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                        }`}
+                      >
+                        {doc.status}
+                      </span>
+                    </div>
+
+                    <div className="mt-4 space-y-2 text-xs">
+                      <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                        <Building2 size={14} className="text-blue-500 shrink-0" />
+                        <span className="font-semibold truncate">{doc.hospitalAffiliation} ({doc.country})</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+                        <Globe size={14} className="text-purple-500 shrink-0" />
+                        <span className="truncate">{isSo ? 'Luuqadaha:' : 'Languages:'} {doc.languages.join(', ')}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+                        <ShieldCheck size={14} className="text-emerald-500 shrink-0" />
+                        <span className="font-mono">Stamp: {doc.digitalStampCode || 'STAMP-MB-VERIFIED'}</span>
                       </div>
                     </div>
 
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        doc.status === 'Available'
-                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                          : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                      }`}
-                    >
-                      {doc.status}
-                    </span>
+                    {/* Case & Patient Summary Pills */}
+                    <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800/80 grid grid-cols-3 gap-2 text-center text-[11px]">
+                      <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                        <div className="font-black text-slate-900 dark:text-white text-sm">{docPatients.length}</div>
+                        <div className="text-slate-500">{isSo ? 'Bukaanno' : 'Patients'}</div>
+                      </div>
+                      <div className="p-2 rounded-xl bg-emerald-500/10">
+                        <div className="font-black text-emerald-600 dark:text-emerald-400 text-sm">
+                          {resolvedCases || (doc.activeCasesCount ?? 3)}
+                        </div>
+                        <div className="text-emerald-700 dark:text-emerald-300">{isSo ? 'Kiis Xalliyay' : 'Resolved'}</div>
+                      </div>
+                      <div className="p-2 rounded-xl bg-blue-500/10">
+                        <div className="font-black text-blue-600 dark:text-blue-400 text-sm">{docAppointments.length}</div>
+                        <div className="text-blue-700 dark:text-blue-300">{isSo ? 'Ballamo' : 'Consults'}</div>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="mt-4 space-y-2 text-xs">
-                    <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                      <Building2 size={14} className="text-blue-500 shrink-0" />
-                      <span className="font-semibold">{doc.hospitalAffiliation} ({doc.country})</span>
+                  {/* Card Footer: Fee + View / Edit / Delete Actions */}
+                  <div
+                    className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
+                    onClick={e => e.stopPropagation()}
+                  >
+                    <div>
+                      <span className="text-slate-400">{isSo ? 'Khidmadda:' : 'Consult Fee:'} </span>
+                      <span className="font-mono font-black text-slate-900 dark:text-white">${doc.consultationFee}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-                      <Globe size={14} className="text-purple-500 shrink-0" />
-                      <span>Languages: {doc.languages.join(', ')}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-                      <ShieldCheck size={14} className="text-emerald-500 shrink-0" />
-                      <span className="font-mono">Stamp: {doc.digitalStampCode}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                  <div>
-                    <span className="text-slate-400">{isSo ? 'Khidmadda La-talinta:' : 'Consult Fee:'} </span>
-                    <span className="font-mono font-black text-slate-900 dark:text-white">${doc.consultationFee}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 font-semibold text-slate-600 dark:text-slate-300">
-                      {doc.activeCasesCount ?? 3} {isSo ? 'Bukaan' : 'Active Cases'}
-                    </span>
-                    {perms.write && (
+                    <div className="flex items-center gap-1.5">
                       <button
-                        onClick={() => deleteDoctor(doc.id)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"
+                        onClick={() => setViewingDoctor(doc)}
+                        title={isSo ? 'Eeg Xogta Dhakhtarka, Bukaannada & Kiisaska' : 'View Full Doctor Profile, Patients & Resolved Cases'}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600/10 text-emerald-600 hover:bg-emerald-600 hover:text-white dark:bg-emerald-500/15 dark:text-emerald-400 dark:hover:bg-emerald-600 dark:hover:text-white transition-all"
                       >
-                        <Trash2 size={14} />
+                        <Eye size={14} />
+                        <span>{isSo ? 'Eeg Xogta' : 'View'}</span>
                       </button>
-                    )}
+                      {perms.update && (
+                        <button
+                          onClick={() => openEditDoctorModal(doc)}
+                          title={isSo ? 'Wax ka beddel Dhakhtarka' : 'Edit Specialist Doctor'}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
+                        >
+                          <Edit3 size={14} />
+                        </button>
+                      )}
+                      {perms.write && (
+                        <button
+                          onClick={() => deleteDoctor(doc.id)}
+                          title={isSo ? 'Tirtir' : 'Delete Specialist'}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            );})}
+              );
+            })}
           </div>
         </div>
       )}
@@ -377,8 +624,8 @@ export const DoctorsTranslators: React.FC = () => {
 
             {perms.write && (
               <button
-                onClick={() => setShowAddTranslatorModal(true)}
-                className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-sm"
+                onClick={openNewTranslatorModal}
+                className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors"
               >
                 <Plus size={15} />
                 <span>{isSo ? 'Ku Dar Turjubaan Caafimaad' : 'Add Medical Interpreter'}</span>
@@ -386,77 +633,123 @@ export const DoctorsTranslators: React.FC = () => {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {filteredTranslators.map(tr => {
               const trName = getTransName(tr);
               const trCert = getTransCert(tr);
+              const { trPatients, trAppointments, trReports, resolvedCases } = getTranslatorRecords(tr);
               return (
-              <div
-                key={tr.id}
-                className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col justify-between gap-4"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={tr.avatarUrl || getInitialsAvatar(trName)}
-                        alt={trName}
-                        className="w-12 h-12 rounded-2xl object-cover border border-slate-200 dark:border-slate-700"
-                      />
-                      <div>
-                        <span className="font-mono text-[11px] font-bold text-purple-600 dark:text-purple-400">
-                          {tr.translatorCode} • {trCert}
+                <div
+                  key={tr.id}
+                  onClick={() => setViewingTranslator(tr)}
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:border-purple-500/50 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4 group"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={tr.avatarUrl || getInitialsAvatar(trName)}
+                          alt={trName}
+                          className="w-12 h-12 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                        />
+                        <div>
+                          <span className="font-mono text-[11px] font-bold text-purple-600 dark:text-purple-400">
+                            {tr.translatorCode} • {trCert}
+                          </span>
+                          <h3 className="text-base font-black text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
+                            {trName}
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            {tr.certificationLevel || 'Certified Medical Interpreter (CMI)'}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0">
+                        {tr.status}
+                      </span>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-1.5">
+                      {tr.languagePairs.map((lp, idx) => (
+                        <span
+                          key={idx}
+                          className="px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-300 border border-purple-500/20 text-xs font-bold"
+                        >
+                          {lp}
                         </span>
-                        <h3 className="text-base font-black text-slate-900 dark:text-white">
-                          {trName}
-                        </h3>
+                      ))}
+                    </div>
+
+                    <div className="mt-3 text-xs text-slate-500">
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">
+                        {isSo ? 'Qaybaha Caafimaadka:' : 'Domains:'}
+                      </span>{' '}
+                      {(tr.medicalDomains || ['Cardiology', 'Oncology', 'Radiology']).join(', ')}
+                    </div>
+
+                    {/* Translator Case & Dossier Summary Pills */}
+                    <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800/80 grid grid-cols-3 gap-2 text-center text-[11px]">
+                      <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                        <div className="font-black text-slate-900 dark:text-white text-sm">{trPatients.length}</div>
+                        <div className="text-slate-500">{isSo ? 'Bukaanno' : 'Patients'}</div>
+                      </div>
+                      <div className="p-2 rounded-xl bg-purple-500/10">
+                        <div className="font-black text-purple-600 dark:text-purple-400 text-sm">
+                          {resolvedCases || (tr.completedTranslations ?? tr.completedCases ?? 18)}
+                        </div>
+                        <div className="text-purple-700 dark:text-purple-300">{isSo ? 'Kiis Turjumay' : 'Translated'}</div>
+                      </div>
+                      <div className="p-2 rounded-xl bg-blue-500/10">
+                        <div className="font-black text-blue-600 dark:text-blue-400 text-sm">
+                          {trAppointments.length + trReports.length}
+                        </div>
+                        <div className="text-blue-700 dark:text-blue-300">{isSo ? 'Diiwaanno' : 'Records'}</div>
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                      {tr.status}
-                    </span>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap gap-1.5">
-                    {tr.languagePairs.map((lp, idx) => (
-                      <span
-                        key={idx}
-                        className="px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-300 border border-purple-500/20 text-xs font-bold"
-                      >
-                        {lp}
+                  {/* Card Footer: Rates + View / Edit / Delete Actions */}
+                  <div
+                    className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
+                    onClick={e => e.stopPropagation()}
+                  >
+                    <div>
+                      <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                        ${tr.consultationRate ?? tr.ratePerConsult ?? 45}/consult • ${tr.ratePerWord}/w
                       </span>
-                    ))}
-                  </div>
-
-                  <div className="mt-3 text-xs text-slate-500">
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">Domains:</span>{' '}
-                    {(tr.medicalDomains || ['Cardiology', 'Oncology', 'Radiology']).join(', ')}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                  <div>
-                    <span className="text-slate-400">Rates: </span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                      ${tr.consultationRate ?? tr.sessionRate ?? 45}/consult • ${tr.ratePerWord}/word
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-emerald-600">
-                      {tr.completedTranslations ?? tr.completedCases ?? 18} files
-                    </span>
-                    {perms.write && (
+                    </div>
+                    <div className="flex items-center gap-1.5">
                       <button
-                        onClick={() => deleteTranslator(tr.id)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"
+                        onClick={() => setViewingTranslator(tr)}
+                        title={isSo ? 'Eeg Xogta Turjubaanka, Bukaannada & Kiisaska' : 'View Full Interpreter Profile, Patients & Translated Cases'}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600/10 text-purple-600 hover:bg-purple-600 hover:text-white dark:bg-purple-500/15 dark:text-purple-400 dark:hover:bg-purple-600 dark:hover:text-white transition-all"
                       >
-                        <Trash2 size={14} />
+                        <Eye size={14} />
+                        <span>{isSo ? 'Eeg Xogta' : 'View'}</span>
                       </button>
-                    )}
+                      {perms.update && (
+                        <button
+                          onClick={() => openEditTranslatorModal(tr)}
+                          title={isSo ? 'Wax ka beddel Turjubaanka' : 'Edit Medical Interpreter'}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
+                        >
+                          <Edit3 size={14} />
+                        </button>
+                      )}
+                      {perms.write && (
+                        <button
+                          onClick={() => deleteTranslator(tr.id)}
+                          title={isSo ? 'Tirtir' : 'Delete Interpreter'}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            );})}
+              );
+            })}
           </div>
         </div>
       )}
@@ -591,22 +884,615 @@ export const DoctorsTranslators: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL: ADD DOCTOR */}
-      {showAddDoctorModal && (
+      {/* MODAL: COMPREHENSIVE SPECIALIST DOCTOR DOSSIER VIEW */}
+      {viewingDoctor && (() => {
+        const docName = getDocName(viewingDoctor);
+        const { docPatients, docAppointments, docReports, resolvedCases } = getDoctorRecords(viewingDoctor);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setViewingDoctor(null)}
+          >
+            <div
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Top Executive Doctor Banner */}
+              <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white p-6 rounded-t-2xl border-b border-slate-800">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <img
+                      src={viewingDoctor.avatarUrl || getInitialsAvatar(docName)}
+                      alt={docName}
+                      className="w-16 h-16 rounded-2xl object-cover border-2 border-emerald-400/40 shadow-lg shrink-0"
+                    />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 font-mono text-xs font-bold text-emerald-300">
+                          {viewingDoctor.doctorCode}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-bold">
+                          {viewingDoctor.specialty}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-md bg-white/10 text-emerald-300 text-xs font-bold">
+                          {viewingDoctor.status}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-bold flex items-center gap-1">
+                          <Star size={11} className="fill-amber-300" />
+                          <span>{viewingDoctor.rating ?? 4.9}</span>
+                        </span>
+                      </div>
+                      <h3 className="text-2xl font-black text-white mt-1.5">{docName}</h3>
+                      <p className="text-xs text-slate-300 mt-0.5 flex flex-wrap items-center gap-2">
+                        <span>{viewingDoctor.subSpecialty || viewingDoctor.specialty}</span>
+                        <span>•</span>
+                        <span>{viewingDoctor.hospitalAffiliation} ({viewingDoctor.country})</span>
+                        <span>•</span>
+                        <span className="font-mono text-emerald-300 font-bold">
+                          {isSo ? 'Khidmadda La-talinta:' : 'Consult Fee:'} ${viewingDoctor.consultationFee}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setViewingDoctor(null)}
+                    className="self-start sm:self-center p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors"
+                    title={isSo ? 'Xir' : 'Close'}
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Body Content */}
+              <div className="p-6 space-y-6">
+                {/* SECTION 1: CREDENTIALS, CONTACT & SCHEDULE */}
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-3 flex items-center gap-2">
+                    <ShieldCheck size={15} />
+                    <span>{isSo ? '1. Xogta Guud, Rukhsadda Caafimaadka & Xiriirka Dhakhtarka' : '1. Medical Credentials, Affiliation & Contact Information'}</span>
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                      <div className="text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Rukhsadda & Shaambadda' : 'License & Digital Stamp'}</div>
+                      <div className="font-mono font-bold text-slate-900 dark:text-white mt-1">
+                        {viewingDoctor.licenseNumber || 'TR-MED-99201'}
+                      </div>
+                      <div className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5">
+                        {viewingDoctor.digitalStampCode || 'STAMP-MB-VERIFIED'}
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                      <div className="text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Cisbitaalka & Dalka' : 'Hospital & Country'}</div>
+                      <div className="font-bold text-slate-900 dark:text-white mt-1">
+                        {viewingDoctor.hospitalAffiliation}
+                      </div>
+                      <div className="text-blue-600 dark:text-blue-400 font-semibold mt-0.5">
+                        {viewingDoctor.country} • {viewingDoctor.experienceYears ?? 14} {isSo ? 'Sano Khibrad' : 'Yrs Exp'}
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                      <div className="text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Telefoonka & Email-ka' : 'Direct Contact'}</div>
+                      <div className="font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-1.5">
+                        <Phone size={12} className="text-emerald-500 shrink-0" />
+                        <span>{viewingDoctor.phone || '+90 532 000 0000'}</span>
+                      </div>
+                      <div className="text-slate-500 dark:text-slate-400 mt-0.5 truncate flex items-center gap-1">
+                        <Mail size={11} className="shrink-0" />
+                        <span>{viewingDoctor.email || 'specialist@medibridge.org'}</span>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                      <div className="text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Luuqadaha & Saacadaha' : 'Languages & Availability'}</div>
+                      <div className="font-bold text-slate-900 dark:text-white mt-1">
+                        {(viewingDoctor.languages || []).join(', ')}
+                      </div>
+                      <div className="text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
+                        <Clock size={11} className="text-amber-500 shrink-0" />
+                        <span>{viewingDoctor.availability || 'Mon - Fri (09:00 - 17:00)'}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* SECTION 2: CASE RESOLUTION METRICS */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/20">
+                    <div className="text-[11px] font-bold uppercase text-blue-600 dark:text-blue-400">
+                      {isSo ? 'Bukaannada Loo Qoondeeyay' : 'Assigned Patients'}
+                    </div>
+                    <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
+                      {docPatients.length}
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <div className="text-[11px] font-bold uppercase text-emerald-600 dark:text-emerald-400">
+                      {isSo ? 'Kiisaska Uu Xalliyay' : 'Cases Resolved'}
+                    </div>
+                    <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+                      {resolvedCases || (viewingDoctor.activeCasesCount ?? 3)}
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
+                    <div className="text-[11px] font-bold uppercase text-indigo-600 dark:text-indigo-400">
+                      {isSo ? 'La-talinta SOAP' : 'SOAP Consultations'}
+                    </div>
+                    <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">
+                      {docAppointments.length}
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
+                    <div className="text-[11px] font-bold uppercase text-purple-600 dark:text-purple-400">
+                      {isSo ? 'Baadhitaanada Shaybaarka' : 'Diagnostic Reports'}
+                    </div>
+                    <div className="text-2xl font-black text-purple-600 dark:text-purple-400 mt-1">
+                      {docReports.length}
+                    </div>
+                  </div>
+                </div>
+
+                {/* SECTION 3: ASSIGNED PATIENTS & CASES HANDLED */}
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-3 flex items-center gap-2">
+                    <Users size={15} />
+                    <span>{isSo ? '2. Bukaannada & Kiisaska Uu Gacanta Ku Hayo ama Xalliyay Dhakhtarku' : '2. Assigned Patients & Medical Cases Handled by Specialist'}</span>
+                  </h4>
+                  {docPatients.length === 0 ? (
+                    <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-center text-xs text-slate-400">
+                      {isSo ? 'Weli bukaan toos ah looma qoondeyn dhakhtarkan.' : 'No patients currently assigned to this specialist doctor.'}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                      {docPatients.map(pat => (
+                        <div
+                          key={pat.id}
+                          className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex items-start justify-between gap-3"
+                        >
+                          <div className="flex items-start gap-3">
+                            <img
+                              src={pat.avatarUrl || getInitialsAvatar(getPatName(pat))}
+                              alt={getPatName(pat)}
+                              className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                            />
+                            <div>
+                              <div className="font-bold text-slate-900 dark:text-white text-sm">{getPatName(pat)}</div>
+                              <div className="font-mono text-[11px] text-blue-600 dark:text-blue-400">
+                                {pat.patientCode} • {pat.age} {isSo ? 'Jir' : 'Yrs'} ({pat.bloodGroup})
+                              </div>
+                              <div className="text-slate-600 dark:text-slate-300 mt-1 line-clamp-1">
+                                <strong>{isSo ? 'Kiiska:' : 'Case:'}</strong> {pat.chiefComplaint || pat.primaryCondition}
+                              </div>
+                            </div>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                              pat.caseStatus === 'Completed'
+                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                : 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                            }`}
+                          >
+                            {pat.caseStatus}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* SECTION 4: SOAP CONSULTATIONS & VERIFIED DIAGNOSTIC REPORTS */}
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-3 flex items-center gap-2">
+                    <FileText size={15} />
+                    <span>{isSo ? '3. Ballamaha La-talinta (SOAP) & Jawaabaha Shaybaarka ee Dhakhtarku Xaqiijiyay' : '3. Clinical SOAP Consultations & Verified Diagnostic Reports'}</span>
+                  </h4>
+                  {docAppointments.length === 0 && docReports.length === 0 ? (
+                    <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-center text-xs text-slate-400">
+                      {isSo ? 'Majiraan ballamo SOAP ama baadhitaano shaybaar oo ku diiwaangashan dhakhtarkan.' : 'No clinical consultations or diagnostic reports logged for this specialist yet.'}
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5 text-xs">
+                      {docAppointments.map(apt => (
+                        <div
+                          key={apt.id}
+                          className="p-3.5 rounded-xl bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">{apt.appointmentCode}</span>
+                              <span className="font-bold text-slate-900 dark:text-white">{apt.patientName}</span>
+                              {apt.icd10Code && (
+                                <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 font-mono text-[10px] font-bold">
+                                  ICD-10: {apt.icd10Code}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-slate-600 dark:text-slate-300 mt-1">
+                              {apt.soapAssessment || apt.soapPlan || `${apt.type} (${apt.date} • ${apt.time})`}
+                            </div>
+                          </div>
+                          <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0 self-start sm:self-center">
+                            {apt.status}
+                          </span>
+                        </div>
+                      ))}
+
+                      {docReports.map(rep => (
+                        <div
+                          key={rep.id}
+                          className="p-3.5 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{rep.reportCode}</span>
+                              <span className="font-bold text-slate-900 dark:text-white">{rep.patientName}</span>
+                              <span className="text-slate-500">— {rep.testTitle}</span>
+                            </div>
+                            <div className="text-slate-600 dark:text-slate-300 mt-1">
+                              <strong>{isSo ? 'Go\'aanka Caafimaad:' : 'Conclusion:'}</strong> {rep.conclusionDiagnosis}
+                            </div>
+                          </div>
+                          <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-blue-500/15 text-blue-600 dark:text-blue-400 shrink-0 self-start sm:self-center">
+                            {rep.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs text-slate-500 font-mono">
+                  {viewingDoctor.digitalStampCode || 'STAMP-MB-VERIFIED'} • {viewingDoctor.licenseNumber}
+                </div>
+                <div className="flex items-center gap-2">
+                  {perms.update && (
+                    <button
+                      onClick={() => {
+                        const d = viewingDoctor;
+                        setViewingDoctor(null);
+                        openEditDoctorModal(d);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 border border-amber-500/20 transition-colors"
+                    >
+                      <Edit3 size={14} />
+                      <span>{isSo ? 'Wax ka beddel Dhakhtarka' : 'Edit Specialist Profile'}</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setViewingDoctor(null)}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors"
+                  >
+                    {isSo ? 'Xir' : 'Close'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* MODAL: COMPREHENSIVE MEDICAL TRANSLATOR DOSSIER VIEW */}
+      {viewingTranslator && (() => {
+        const trName = getTransName(viewingTranslator);
+        const trCert = getTransCert(viewingTranslator);
+        const { trPatients, trAppointments, trReports, resolvedCases } = getTranslatorRecords(viewingTranslator);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setViewingTranslator(null)}
+          >
+            <div
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Top Executive Translator Banner */}
+              <div className="bg-gradient-to-r from-slate-900 via-purple-950 to-slate-900 text-white p-6 rounded-t-2xl border-b border-slate-800">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <img
+                      src={viewingTranslator.avatarUrl || getInitialsAvatar(trName)}
+                      alt={trName}
+                      className="w-16 h-16 rounded-2xl object-cover border-2 border-purple-400/40 shadow-lg shrink-0"
+                    />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-md bg-purple-500/20 border border-purple-400/30 font-mono text-xs font-bold text-purple-300">
+                          {viewingTranslator.translatorCode}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/30 font-mono text-xs font-bold text-blue-300">
+                          {trCert}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold">
+                          {viewingTranslator.status}
+                        </span>
+                      </div>
+                      <h3 className="text-2xl font-black text-white mt-1.5">{trName}</h3>
+                      <p className="text-xs text-slate-300 mt-0.5 flex flex-wrap items-center gap-2">
+                        <span>{viewingTranslator.certificationLevel || 'Certified Medical Interpreter (CMI)'}</span>
+                        <span>•</span>
+                        <span className="font-mono text-purple-300 font-bold">
+                          ${viewingTranslator.consultationRate ?? viewingTranslator.ratePerConsult ?? 45}/consult • ${viewingTranslator.ratePerWord}/word
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setViewingTranslator(null)}
+                    className="self-start sm:self-center p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors"
+                    title={isSo ? 'Xir' : 'Close'}
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Body Content */}
+              <div className="p-6 space-y-6">
+                {/* SECTION 1: CERTIFICATION, LANGUAGE PAIRS, DOMAINS & CONTACT */}
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-3 flex items-center gap-2">
+                    <Languages size={15} />
+                    <span>{isSo ? '1. Shahaadada CMI, Lammaanaha Luuqadaha & Xiriirka Turjubaanka' : '1. CMI Certification, Language Pairs, Clinical Domains & Contact'}</span>
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                      <div className="text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Shahaadada & Heerka' : 'CMI Certification'}</div>
+                      <div className="font-mono font-bold text-slate-900 dark:text-white mt-1">{trCert}</div>
+                      <div className="text-purple-600 dark:text-purple-400 font-semibold mt-0.5">
+                        {viewingTranslator.certificationLevel || 'Certified Medical Interpreter'}
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                      <div className="text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Lammaanaha Luuqadaha' : 'Language Pairs'}</div>
+                      <div className="font-bold text-slate-900 dark:text-white mt-1">
+                        {viewingTranslator.languagePairs.join(' • ')}
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                      <div className="text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Qaybaha Takhasuska' : 'Medical Domains'}</div>
+                      <div className="font-bold text-slate-900 dark:text-white mt-1">
+                        {(viewingTranslator.medicalDomains || ['Cardiology', 'Oncology', 'Radiology']).join(', ')}
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                      <div className="text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Telefoonka & Email-ka' : 'Direct Contact'}</div>
+                      <div className="font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-1.5">
+                        <Phone size={12} className="text-purple-500 shrink-0" />
+                        <span>{viewingTranslator.phone || '+252 61 000 0000'}</span>
+                      </div>
+                      <div className="text-slate-500 dark:text-slate-400 mt-0.5 truncate flex items-center gap-1">
+                        <Mail size={11} className="shrink-0" />
+                        <span>{viewingTranslator.email || 'interpreter@medibridge.org'}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* SECTION 2: TRANSLATION & INTERPRETING METRICS */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/20">
+                    <div className="text-[11px] font-bold uppercase text-blue-600 dark:text-blue-400">
+                      {isSo ? 'Bukaannada Loo Qoondeeyay' : 'Assigned Patients'}
+                    </div>
+                    <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
+                      {trPatients.length}
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
+                    <div className="text-[11px] font-bold uppercase text-purple-600 dark:text-purple-400">
+                      {isSo ? 'Kiisaska La Turjumay' : 'Completed Cases'}
+                    </div>
+                    <div className="text-2xl font-black text-purple-600 dark:text-purple-400 mt-1">
+                      {resolvedCases || (viewingTranslator.completedTranslations ?? viewingTranslator.completedCases ?? 18)}
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
+                    <div className="text-[11px] font-bold uppercase text-indigo-600 dark:text-indigo-400">
+                      {isSo ? 'Ballamaha La Turjumay' : 'Live Consults Interpreted'}
+                    </div>
+                    <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">
+                      {trAppointments.length}
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <div className="text-[11px] font-bold uppercase text-emerald-600 dark:text-emerald-400">
+                      {isSo ? 'Warbixinada Shaybaarka' : 'Translated Lab Reports'}
+                    </div>
+                    <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+                      {trReports.length}
+                    </div>
+                  </div>
+                </div>
+
+                {/* SECTION 3: ASSIGNED PATIENTS */}
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-3 flex items-center gap-2">
+                    <Users size={15} />
+                    <span>{isSo ? '2. Bukaannada & Kiisaska Uu Turjumayo ama Xalliyay' : '2. Assigned Patients & Medical Cases Interpreted'}</span>
+                  </h4>
+                  {trPatients.length === 0 ? (
+                    <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-center text-xs text-slate-400">
+                      {isSo ? 'Weli bukaan toos ah looma qoondeyn turjubaankan.' : 'No patients currently assigned to this medical interpreter.'}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                      {trPatients.map(pat => (
+                        <div
+                          key={pat.id}
+                          className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex items-start justify-between gap-3"
+                        >
+                          <div className="flex items-start gap-3">
+                            <img
+                              src={pat.avatarUrl || getInitialsAvatar(getPatName(pat))}
+                              alt={getPatName(pat)}
+                              className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                            />
+                            <div>
+                              <div className="font-bold text-slate-900 dark:text-white text-sm">{getPatName(pat)}</div>
+                              <div className="font-mono text-[11px] text-purple-600 dark:text-purple-400">
+                                {pat.patientCode} • {pat.requiredLanguagePair || pat.languagePairRequired || 'Somali <-> Turkish'}
+                              </div>
+                              <div className="text-slate-600 dark:text-slate-300 mt-1 line-clamp-1">
+                                <strong>{isSo ? 'Kiiska:' : 'Case:'}</strong> {pat.chiefComplaint || pat.primaryCondition}
+                              </div>
+                            </div>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                              pat.caseStatus === 'Completed'
+                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                : 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
+                            }`}
+                          >
+                            {pat.caseStatus}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* SECTION 4: INTERPRETED CONSULTATIONS & TRANSLATED DIAGNOSTIC REPORTS */}
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-3 flex items-center gap-2">
+                    <FileText size={15} />
+                    <span>{isSo ? '3. Ballamaha La Turjumay & Warbixinada Shaybaarka ee La Turjumay' : '3. Live Consultations Interpreted & Translated Clinical Reports'}</span>
+                  </h4>
+                  {trAppointments.length === 0 && trReports.length === 0 ? (
+                    <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-center text-xs text-slate-400">
+                      {isSo ? 'Majiraan ballamo ama warbixino shaybaar oo ku diiwaangashan turjubaankan.' : 'No live consultations or translated diagnostic dossiers logged yet.'}
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5 text-xs">
+                      {trAppointments.map(apt => (
+                        <div
+                          key={apt.id}
+                          className="p-3.5 rounded-xl bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">{apt.appointmentCode}</span>
+                              <span className="font-bold text-slate-900 dark:text-white">{apt.patientName}</span>
+                              <span className="text-slate-500">with {apt.doctorName}</span>
+                            </div>
+                            <div className="text-slate-600 dark:text-slate-300 mt-1">
+                              {apt.date} ({apt.time}) • {apt.type} • {apt.roomOrLink}
+                            </div>
+                          </div>
+                          <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 shrink-0 self-start sm:self-center">
+                            {apt.status}
+                          </span>
+                        </div>
+                      ))}
+
+                      {trReports.map(rep => (
+                        <div
+                          key={rep.id}
+                          className="p-3.5 rounded-xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono font-bold text-purple-600 dark:text-purple-400">{rep.reportCode}</span>
+                              <span className="font-bold text-slate-900 dark:text-white">{rep.patientName}</span>
+                              <span className="text-slate-500">— {rep.testTitle}</span>
+                            </div>
+                            <div className="text-slate-600 dark:text-slate-300 mt-1 line-clamp-2">
+                              <strong>{isSo ? 'Turjumaadda:' : 'Translated Summary:'}</strong>{' '}
+                              {getReportTranslated(rep) || rep.conclusionDiagnosis}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                            <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                              {rep.status}
+                            </span>
+                            {canAccessTab('doctors-translators', 'Translation Workspace') && (
+                              <button
+                                onClick={() => {
+                                  handleSelectReportForTranslation(rep.id);
+                                  setViewingTranslator(null);
+                                  setActiveTab('Translation Workspace');
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-purple-600 text-white text-[10px] font-bold hover:bg-purple-700"
+                              >
+                                {isSo ? 'Fur Turjumaadda' : 'Open Editor'}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs text-slate-500 font-mono">
+                  {viewingTranslator.translatorCode} • {trCert}
+                </div>
+                <div className="flex items-center gap-2">
+                  {perms.update && (
+                    <button
+                      onClick={() => {
+                        const t = viewingTranslator;
+                        setViewingTranslator(null);
+                        openEditTranslatorModal(t);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 border border-amber-500/20 transition-colors"
+                    >
+                      <Edit3 size={14} />
+                      <span>{isSo ? 'Wax ka beddel Turjubaanka' : 'Edit Interpreter Profile'}</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setViewingTranslator(null)}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors"
+                  >
+                    {isSo ? 'Xir' : 'Close'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* MODAL: ADD OR EDIT DOCTOR */}
+      {showDoctorFormModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full p-6 shadow-2xl">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 mb-4">
               <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                {isSo ? 'Ku Dar Dhakhtar Takhasus Cusub' : 'Register New Specialist Doctor'}
+                {editingDoctor
+                  ? (isSo ? 'Wax ka beddel Xogta Dhakhtarka' : 'Edit Specialist Doctor Profile')
+                  : (isSo ? 'Ku Dar Dhakhtar Takhasus Cusub' : 'Register New Specialist Doctor')}
               </h3>
-              <button onClick={() => setShowAddDoctorModal(false)} className="text-slate-400 hover:text-slate-700">
+              <button
+                onClick={() => {
+                  setShowDoctorFormModal(false);
+                  setEditingDoctor(null);
+                }}
+                className="text-slate-400 hover:text-slate-700"
+              >
                 <X size={20} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateDoctor} className="space-y-3.5">
+            <form onSubmit={handleSaveDoctor} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Full Name *</label>
+                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                  {isSo ? 'Magaca Dhakhtarka oo Dhamaystiran *' : 'Full Name *'}
+                </label>
                 <input
                   type="text"
                   required
@@ -616,9 +1502,12 @@ export const DoctorsTranslators: React.FC = () => {
                   className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                 />
               </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Specialty *</label>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Qaybta Takhasuska *' : 'Specialty *'}
+                  </label>
                   <input
                     type="text"
                     required
@@ -628,7 +1517,9 @@ export const DoctorsTranslators: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Sub-Specialty</label>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Takhasuska Gaarka ah' : 'Sub-Specialty'}
+                  </label>
                   <input
                     type="text"
                     value={docForm.subSpecialty}
@@ -637,9 +1528,12 @@ export const DoctorsTranslators: React.FC = () => {
                   />
                 </div>
               </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Hospital Affiliation</label>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Cisbitaalka Uu Ka Hawlgalo' : 'Hospital Affiliation'}
+                  </label>
                   <input
                     type="text"
                     value={docForm.hospitalAffiliation}
@@ -648,18 +1542,34 @@ export const DoctorsTranslators: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Consultation Fee ($)</label>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Dalka' : 'Country'}
+                  </label>
                   <input
-                    type="number"
-                    value={docForm.consultationFee}
-                    onChange={e => setDocForm({ ...docForm, consultationFee: Number(e.target.value) })}
+                    type="text"
+                    value={docForm.country}
+                    onChange={e => setDocForm({ ...docForm, country: e.target.value })}
                     className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Digital Stamp Code</label>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Lambarka Rukhsadda (License)' : 'Medical License Number'}
+                  </label>
+                  <input
+                    type="text"
+                    value={docForm.licenseNumber}
+                    onChange={e => setDocForm({ ...docForm, licenseNumber: e.target.value })}
+                    className="w-full px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Shaambadda Dhakhtarka' : 'Digital Stamp Code'}
+                  </label>
                   <input
                     type="text"
                     value={docForm.digitalStampCode}
@@ -667,12 +1577,93 @@ export const DoctorsTranslators: React.FC = () => {
                     className="w-full px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Spoken Languages</label>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Telefoonka' : 'Phone Number'}
+                  </label>
+                  <input
+                    type="text"
+                    value={docForm.phone}
+                    onChange={e => setDocForm({ ...docForm, phone: e.target.value })}
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Email-ka' : 'Email Address'}
+                  </label>
+                  <input
+                    type="email"
+                    value={docForm.email}
+                    onChange={e => setDocForm({ ...docForm, email: e.target.value })}
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Khidmadda ($)' : 'Consult Fee ($)'}
+                  </label>
+                  <input
+                    type="number"
+                    value={docForm.consultationFee}
+                    onChange={e => setDocForm({ ...docForm, consultationFee: Number(e.target.value) })}
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Khibradda (Sano)' : 'Experience (Yrs)'}
+                  </label>
+                  <input
+                    type="number"
+                    value={docForm.experienceYears}
+                    onChange={e => setDocForm({ ...docForm, experienceYears: Number(e.target.value) })}
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Xaaladda' : 'Status'}
+                  </label>
+                  <select
+                    value={docForm.status}
+                    onChange={e => setDocForm({ ...docForm, status: e.target.value as MedicalDoctor['status'] })}
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  >
+                    <option value="Available">Available</option>
+                    <option value="In Consultation">In Consultation</option>
+                    <option value="In Surgery / Busy">In Surgery / Busy</option>
+                    <option value="On Leave">On Leave</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Luuqadaha' : 'Spoken Languages'}
+                  </label>
                   <input
                     type="text"
                     value={docForm.languages}
                     onChange={e => setDocForm({ ...docForm, languages: e.target.value })}
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Saacadaha Shaqada' : 'Availability'}
+                  </label>
+                  <input
+                    type="text"
+                    value={docForm.availability}
+                    onChange={e => setDocForm({ ...docForm, availability: e.target.value })}
                     className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                   />
                 </div>
@@ -681,16 +1672,21 @@ export const DoctorsTranslators: React.FC = () => {
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
-                  onClick={() => setShowAddDoctorModal(false)}
+                  onClick={() => {
+                    setShowDoctorFormModal(false);
+                    setEditingDoctor(null);
+                  }}
                   className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                 >
-                  Cancel
+                  {isSo ? 'Jooji' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
                 >
-                  Save Specialist
+                  {editingDoctor
+                    ? (isSo ? 'Keydi Isbeddelka' : 'Save Changes')
+                    : (isSo ? 'Keydi Dhakhtarka' : 'Save Specialist')}
                 </button>
               </div>
             </form>
@@ -698,22 +1694,32 @@ export const DoctorsTranslators: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL: ADD TRANSLATOR */}
-      {showAddTranslatorModal && (
+      {/* MODAL: ADD OR EDIT TRANSLATOR */}
+      {showTranslatorFormModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full p-6 shadow-2xl">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 mb-4">
               <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                {isSo ? 'Ku Dar Turjubaan Caafimaad Cusub' : 'Register Certified Medical Interpreter'}
+                {editingTranslator
+                  ? (isSo ? 'Wax ka beddel Xogta Turjubaanka' : 'Edit Medical Interpreter Profile')
+                  : (isSo ? 'Ku Dar Turjubaan Caafimaad Cusub' : 'Register Certified Medical Interpreter')}
               </h3>
-              <button onClick={() => setShowAddTranslatorModal(false)} className="text-slate-400 hover:text-slate-700">
+              <button
+                onClick={() => {
+                  setShowTranslatorFormModal(false);
+                  setEditingTranslator(null);
+                }}
+                className="text-slate-400 hover:text-slate-700"
+              >
                 <X size={20} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateTranslator} className="space-y-3.5">
+            <form onSubmit={handleSaveTranslator} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Full Name *</label>
+                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                  {isSo ? 'Magaca Turjubaanka oo Dhamaystiran *' : 'Full Name *'}
+                </label>
                 <input
                   type="text"
                   required
@@ -723,9 +1729,12 @@ export const DoctorsTranslators: React.FC = () => {
                   className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                 />
               </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">CMI License Number</label>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Lambarka Shahaadada (CMI)' : 'CMI License Number'}
+                  </label>
                   <input
                     type="text"
                     value={transForm.certificationNumber}
@@ -734,18 +1743,21 @@ export const DoctorsTranslators: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Consult Rate ($)</label>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Heerka Shahaadada' : 'Certification Level'}
+                  </label>
                   <input
-                    type="number"
-                    value={transForm.consultationRate}
-                    onChange={e => setTransForm({ ...transForm, consultationRate: Number(e.target.value) })}
+                    type="text"
+                    value={transForm.certificationLevel}
+                    onChange={e => setTransForm({ ...transForm, certificationLevel: e.target.value })}
                     className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
+
               <div>
                 <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  Language Pairs (comma-separated)
+                  {isSo ? 'Lammaanaha Luuqadaha (ku kala saar hakad)' : 'Language Pairs (comma-separated)'}
                 </label>
                 <input
                   type="text"
@@ -754,19 +1766,103 @@ export const DoctorsTranslators: React.FC = () => {
                   className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                 />
               </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                  {isSo ? 'Qaybaha Caafimaadka (Medical Domains)' : 'Specialized Medical Domains'}
+                </label>
+                <input
+                  type="text"
+                  value={transForm.medicalDomains}
+                  onChange={e => setTransForm({ ...transForm, medicalDomains: e.target.value })}
+                  className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Telefoonka' : 'Phone Number'}
+                  </label>
+                  <input
+                    type="text"
+                    value={transForm.phone}
+                    onChange={e => setTransForm({ ...transForm, phone: e.target.value })}
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Email-ka' : 'Email Address'}
+                  </label>
+                  <input
+                    type="email"
+                    value={transForm.email}
+                    onChange={e => setTransForm({ ...transForm, email: e.target.value })}
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Khidmadda Ballanta ($)' : 'Consult Rate ($)'}
+                  </label>
+                  <input
+                    type="number"
+                    value={transForm.consultationRate}
+                    onChange={e => setTransForm({ ...transForm, consultationRate: Number(e.target.value) })}
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Qiimaha Ereyga ($)' : 'Rate / Word ($)'}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={transForm.ratePerWord}
+                    onChange={e => setTransForm({ ...transForm, ratePerWord: Number(e.target.value) })}
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    {isSo ? 'Xaaladda' : 'Status'}
+                  </label>
+                  <select
+                    value={transForm.status}
+                    onChange={e => setTransForm({ ...transForm, status: e.target.value as MedicalTranslator['status'] })}
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  >
+                    <option value="Available">Available</option>
+                    <option value="In Live Consult">In Live Consult</option>
+                    <option value="Translating Dossier">Translating Dossier</option>
+                    <option value="On Leave">On Leave</option>
+                  </select>
+                </div>
+              </div>
+
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
-                  onClick={() => setShowAddTranslatorModal(false)}
+                  onClick={() => {
+                    setShowTranslatorFormModal(false);
+                    setEditingTranslator(null);
+                  }}
                   className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                 >
-                  Cancel
+                  {isSo ? 'Jooji' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-sm"
                 >
-                  Save Interpreter
+                  {editingTranslator
+                    ? (isSo ? 'Keydi Isbeddelka' : 'Save Changes')
+                    : (isSo ? 'Keydi Turjubaanka' : 'Save Interpreter')}
                 </button>
               </div>
             </form>

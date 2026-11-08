@@ -14,7 +14,8 @@ import {
   Clock,
   Languages,
   HeartPulse,
-  AlertTriangle
+  AlertTriangle,
+  ShieldCheck
 } from 'lucide-react';
 import { 
   BarChart, 
@@ -36,6 +37,7 @@ interface StatCardProps {
   trendValue: string;
   vsText: string;
   isRTL: boolean;
+  accentColor?: 'blue' | 'emerald' | 'indigo' | 'rose';
 }
 
 const StatCard: React.FC<StatCardProps> = ({ 
@@ -45,34 +47,56 @@ const StatCard: React.FC<StatCardProps> = ({
   trend, 
   trendValue, 
   vsText, 
-  isRTL 
-}) => (
-  <div className="bg-white dark:bg-slate-800 p-7 rounded-[2rem] border border-gray-100 dark:border-slate-700 shadow-sm hover:shadow-xl transition-all group overflow-hidden relative">
-    <div className="flex items-center justify-between relative z-10">
-      <div>
-        <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">{title}</p>
-        <h3 className="text-3xl font-black text-gray-900 dark:text-white mt-2 tabular-nums">{value}</h3>
+  isRTL,
+  accentColor = 'blue'
+}) => {
+  const iconColors = {
+    blue: 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-900/50',
+    emerald: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/50',
+    indigo: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border-indigo-100 dark:border-indigo-900/50',
+    rose: 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-900/50',
+  }[accentColor];
+
+  return (
+    <div className="bg-white dark:bg-slate-800/90 p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-lg transition-all group overflow-hidden relative flex flex-col justify-between min-w-0 h-full">
+      <div className="flex items-start justify-between gap-3 relative z-10 min-w-0">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider leading-snug line-clamp-2">
+            {title}
+          </p>
+          <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-2 tabular-nums leading-none">
+            {value}
+          </h3>
+        </div>
+        <div className={`p-3 sm:p-3.5 rounded-2xl border shrink-0 group-hover:scale-105 transition-transform ${iconColors}`}>
+          <Icon size={22} />
+        </div>
       </div>
-      <div className="p-4 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-2xl group-hover:scale-110 transition-transform">
-        <Icon size={28} />
+
+      <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-bold relative z-10">
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-extrabold shrink-0 ${
+          trend === 'up'
+            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+            : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+        }`}>
+          {trend === 'up' ? (
+            <TrendingUp size={13} className="shrink-0" />
+          ) : (
+            <TrendingDown size={13} className="shrink-0" />
+          )}
+          <span>{trendValue}</span>
+        </span>
+        <span className="text-slate-400 dark:text-slate-400 text-[10px] font-bold uppercase tracking-wide truncate">
+          {vsText}
+        </span>
+      </div>
+
+      <div className={`absolute -bottom-3 ${isRTL ? '-left-3' : '-right-3'} opacity-[0.04] pointer-events-none group-hover:scale-110 transition-transform`}>
+        <Icon size={110} />
       </div>
     </div>
-    <div className="mt-4 flex items-center text-[10px] font-black uppercase tracking-wider relative z-10 gap-1.5">
-      {trend === 'up' ? (
-        <TrendingUp size={15} className="text-emerald-500 shrink-0" />
-      ) : (
-        <TrendingDown size={15} className="text-rose-500 shrink-0" />
-      )}
-      <span className={trend === 'up' ? 'text-emerald-500' : 'text-rose-500'}>
-        {trendValue}
-      </span>
-      <span className="text-gray-400">{vsText}</span>
-    </div>
-    <div className={`absolute top-0 ${isRTL ? 'left-0' : 'right-0'} p-4 opacity-5 pointer-events-none group-hover:scale-125 transition-transform`}>
-      <Icon size={140} />
-    </div>
-  </div>
-);
+  );
+};
 
 export const Dashboard = () => {
   const { 
@@ -167,15 +191,15 @@ export const Dashboard = () => {
   const activeReviewCount = patients.filter(p => p.caseStatus === 'Under Medical Review' || p.caseStatus === 'In Translation' || p.caseStatus === 'Consultation Scheduled').length;
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500" dir={isRTL ? 'rtl' : 'ltr'}>
+    <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-500" dir={isRTL ? 'rtl' : 'ltr'}>
       {/* Executive Clinical Summary Header */}
-      <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative overflow-hidden">
-        <div className="flex items-center gap-6 relative z-10">
-          <div className="p-4 bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-[1.5rem] shadow-xl shadow-blue-600/20 shrink-0">
-            <HeartPulse size={36} />
+      <div className="bg-white dark:bg-slate-800 p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4 sm:gap-6 relative overflow-hidden">
+        <div className="flex items-start sm:items-center gap-4 sm:gap-5 relative z-10">
+          <div className="p-3.5 sm:p-4 bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-2xl shadow-lg shadow-blue-600/20 shrink-0">
+            <HeartPulse size={30} />
           </div>
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white tracking-tight">
+          <div className="min-w-0">
+            <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-tight">
               {tr(
                 'Medi-Bridge Clinical Command & Triage Overview',
                 'Warbixinta Guud ee Xarunta Caafimaadka Medi-Bridge',
@@ -194,12 +218,12 @@ export const Dashboard = () => {
           </div>
         </div>
         <div className={`absolute top-0 ${isRTL ? 'left-0' : 'right-0'} p-6 opacity-5 pointer-events-none`}>
-          <Activity size={170} />
+          <Activity size={150} />
         </div>
       </div>
 
-      {/* Primary Medical KPI Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      {/* Primary Medical KPI Metrics Grid — Responsive across mobile, tablet, laptop & ultrawide */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
         <StatCard 
           title={tr('Registered Patients', 'Bukaannada Diiwaan-gashan', 'المرضى المسجلون', 'የተመዘገቡ ታካሚዎች')} 
           value={patients.length} 
@@ -208,6 +232,7 @@ export const Dashboard = () => {
           trendValue={`${activeReviewCount} Active`} 
           vsText={tr('In Clinical Pipeline', 'Ku Jira Daryeelka', 'قيد المتابعة الطبية', 'በህክምና ክትትል ላይ')}
           isRTL={isRTL}
+          accentColor="blue"
         />
         <StatCard 
           title={tr('Specialist Doctors', 'Dhakhaatiirta Takhasuska', 'الأطباء المختصون', 'ስፔሻሊስት ሐኪሞች')} 
@@ -217,6 +242,7 @@ export const Dashboard = () => {
           trendValue={`${translators.length} CMI`} 
           vsText={tr('Certified Interpreters', 'Turjubaan Caafimaad', 'مترجم طبي معتمد', 'የህክምና ተርጓሚዎች')}
           isRTL={isRTL}
+          accentColor="emerald"
         />
         <StatCard 
           title={tr('Consultations & SOAP', 'Ballamaha & SOAP', 'المواعيد وتقارير SOAP', 'ቀጠሮዎች እና SOAP')} 
@@ -226,6 +252,7 @@ export const Dashboard = () => {
           trendValue="100%" 
           vsText={tr('ICD-10 Indexed', 'ICD-10 La Xaqiijiyay', 'مفهرس بترميز ICD-10', 'በ ICD-10 የተረጋገጠ')}
           isRTL={isRTL}
+          accentColor="indigo"
         />
         <StatCard 
           title={tr('Diagnostic Lab Reports', 'Jawaabaha Shaybaarka', 'تقارير المختبر والأشعة', 'የላብራቶሪ ምርመራ ውጤቶች')} 
@@ -235,24 +262,25 @@ export const Dashboard = () => {
           trendValue={`${criticalReportsCount} Critical`} 
           vsText={tr('Bilingual Verified', 'La Turjumay & La Hubiyay', 'مترجمة ومعتمدة', 'ተተርጉሞ የተረጋገጠ')}
           isRTL={isRTL}
+          accentColor="rose"
         />
       </div>
 
       {/* Analytics Visualizers Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
         {/* Clinical Revenue Velocity Card */}
-        <div className="bg-white dark:bg-slate-800 p-8 sm:p-10 rounded-[3rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col h-[460px]">
-          <div className="flex justify-between items-center mb-8">
-            <div>
-              <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">
+        <div className="bg-white dark:bg-slate-800 p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700 shadow-sm flex flex-col h-[380px] sm:h-[440px]">
+          <div className="flex justify-between items-start gap-3 mb-6">
+            <div className="min-w-0">
+              <h3 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">
                 {tr('Clinical & Referral Revenue', 'Dakhliga Adeegyada Caafimaadka', 'إيرادات الخدمات الطبية والإحالات', 'የህክምና እና ሪፈራል ገቢ')}
               </h3>
               <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-0.5">
                 {tr('Consultations, Diagnostics, & Medical Facilitation', 'La-talinta, Shaybaarka, iyo Turjumaadda Caafimaadka', 'الاستشارات، الفحوصات المخبرية، والترجمة الطبية', 'ምክክር፣ የላብራቶሪ ምርመራ እና የህክምና ትርጉም')}
               </p>
             </div>
-            <div className="p-3 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-2xl shadow-inner">
-              <DollarSign size={22} />
+            <div className="p-3 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-2xl shadow-inner shrink-0">
+              <DollarSign size={20} />
             </div>
           </div>
           <div className="flex-1 min-h-0">
@@ -302,18 +330,18 @@ export const Dashboard = () => {
         </div>
 
         {/* Patient Cases by Medical Specialty */}
-        <div className="bg-white dark:bg-slate-800 p-8 sm:p-10 rounded-[3rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col h-[460px]">
-          <div className="flex justify-between items-center mb-8">
-            <div>
-              <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">
+        <div className="bg-white dark:bg-slate-800 p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700 shadow-sm flex flex-col h-[380px] sm:h-[440px]">
+          <div className="flex justify-between items-start gap-3 mb-6">
+            <div className="min-w-0">
+              <h3 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">
                 {tr('Patient Cases by Specialty', 'Bukaannada Marka Loo Eego Takhasuska', 'توزيع حالات المرضى حسب التخصص الطبي', 'ታካሚዎች በህክምና ስፔሻሊቲ')}
               </h3>
               <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-0.5">
                 {tr('Active Referrals & Triage Volume by Department', 'Qaybaha Caafimaadka ee Ugu Badan', 'حجم الإحالات الطبية النشطة حسب القسم', 'በየክፍሉ ያሉ ንቁ የህክምና ሪፈራሎች')}
               </p>
             </div>
-            <div className="p-3 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-2xl shadow-inner">
-              <Stethoscope size={22} />
+            <div className="p-3 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-2xl shadow-inner shrink-0">
+              <Stethoscope size={20} />
             </div>
           </div>
           <div className="flex-1 min-h-0">
@@ -355,79 +383,174 @@ export const Dashboard = () => {
       </div>
 
       {/* Tertiary Clinical Operations & Real-time Audit Log */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col justify-between space-y-6">
-          <div className="space-y-1">
-            <h4 className="text-lg font-black text-gray-900 dark:text-white uppercase tracking-tight">
-              {tr('Clinical Operations Pulse', 'Xaaladda Adeegyada Caafimaadka', 'نبض العمليات السريرية والطبية', 'የህክምና አገልግሎት ሁኔታ')}
-            </h4>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              {tr('Medical board & interpreter readiness', 'Diyaargarowga turjubaannada iyo shaybaarka', 'جاهزية اللجنة الطبية والمترجمين والمختبر', 'የህክምና ቦርድ እና ተርጓሚዎች ዝግጁነት')}
-            </p>
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 sm:gap-8">
+        <div className="bg-white dark:bg-slate-800 p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700 shadow-sm flex flex-col justify-between space-y-6">
+          <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-700/60">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
+                  {tr('Live Readiness', 'Xaaladda Tooska Ah', 'جاهزية العمليات الحية', 'የቀጥታ ስራዎች ዝግጁነት')}
+                </span>
+                <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 tracking-wider uppercase hidden sm:inline">
+                  {tr('Real-Time Telemetry', 'Kormeerka Tooska Ah', 'مراقبة العمليات الطبية', 'የቀጥታ ክትትል')}
+                </span>
+              </div>
+              <h4 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight flex items-center gap-2">
+                {tr('Clinical Operations Pulse', 'Xaaladda Adeegyada Caafimaadka', 'نبض العمليات السريرية والطبية', 'የህክምና አገልግሎት ሁኔታ')}
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
+                {tr(
+                  'Medical board, certified interpreters, and urgent triage readiness',
+                  'Kormeerka diyaargarowga guddiga dhakhaatiirta, turjubaannada & shaybaarka',
+                  'متابعة جاهزية اللجنة الطبية، المترجمين، وتنبيهات الفرز العاجل',
+                  'የህክምና ቦርድ፣ የቋንቋ ተርጓሚዎች እና የአስቸኳይ ሪፈራል ዝግጁነት'
+                )}
+              </p>
+            </div>
+            <div className="p-2.5 rounded-2xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800/40 shrink-0 shadow-sm">
+              <Activity size={20} className="animate-pulse" />
+            </div>
           </div>
 
-          <div className="space-y-4">
-            <div className="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl flex items-center justify-between border border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-purple-50 dark:bg-purple-900/30 text-purple-600 rounded-xl">
-                  <Languages size={18} />
+          <div className="space-y-3.5 pt-1">
+            {/* Certified Medical Interpreters */}
+            <div className="p-4 bg-slate-50/80 dark:bg-slate-900/50 rounded-2xl sm:rounded-3xl border border-slate-200/70 dark:border-slate-800 hover:border-purple-300 dark:hover:border-purple-800/60 transition-all hover:shadow-sm group">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="p-2.5 rounded-2xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 border border-purple-100 dark:border-purple-900/50 group-hover:scale-105 transition-transform shrink-0 shadow-xs">
+                    <Languages size={20} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-xs font-black text-slate-900 dark:text-white truncate">
+                        {tr('Certified Medical Interpreters (CMI)', 'Turjubaannada Caafimaadka (CMI)', 'المترجمون الطبيون المعتمدون (CMI)', 'የተመሰከረላቸው የህክምና ተርጓሚዎች (CMI)')}
+                      </p>
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300">
+                        {tr('Bilingual SLA', 'Adeegga SLA', 'مستوى الخدمة', 'የአገልግሎት ደረጃ')}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+                        SOM ⇄ ENG
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+                        SOM ⇄ TUR
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
+                        ARA ⇄ ENG
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs font-bold text-gray-900 dark:text-white">
-                    {tr('Certified Medical Interpreters', 'Turjubaannada Caafimaadka', 'المترجمون الطبيون المعتمدون', 'የተመሰከረላቸው የህክምና ተርጓሚዎች')}
+                <div className="text-right rtl:text-left shrink-0">
+                  <span className="text-2xl font-black text-purple-600 dark:text-purple-400 tabular-nums leading-none">
+                    {translators.length}
+                  </span>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1">
+                    {tr('Active CMI', 'Diyaar Ah', 'نشط', 'ንቁ')}
                   </p>
-                  <p className="text-[10px] text-gray-400">Somali • Turkish • Arabic • English</p>
                 </div>
               </div>
-              <span className="text-lg font-black text-purple-600 dark:text-purple-400 tabular-nums">
-                {translators.length}
-              </span>
             </div>
 
-            <div className="p-4 bg-rose-50/60 dark:bg-rose-950/20 rounded-2xl flex items-center justify-between border border-rose-100 dark:border-rose-900/30">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-rose-100 dark:bg-rose-900/40 text-rose-600 rounded-xl">
-                  <AlertTriangle size={18} />
+            {/* Critical Diagnostic & Lab Alerts */}
+            <div className={`p-4 rounded-2xl sm:rounded-3xl border transition-all hover:shadow-sm group ${
+              criticalReportsCount > 0 
+                ? 'bg-rose-50/80 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900/50' 
+                : 'bg-slate-50/80 dark:bg-slate-900/50 border-slate-200/70 dark:border-slate-800'
+            }`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className={`p-2.5 rounded-2xl border group-hover:scale-105 transition-transform shrink-0 shadow-xs ${
+                    criticalReportsCount > 0 
+                      ? 'bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/60 animate-pulse' 
+                      : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/50'
+                  }`}>
+                    <AlertTriangle size={20} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className={`text-xs font-black truncate ${
+                        criticalReportsCount > 0 ? 'text-rose-950 dark:text-rose-200' : 'text-slate-900 dark:text-white'
+                      }`}>
+                        {tr('Critical Diagnostic & Lab Alerts', 'Jawaabaha Degdegga Ah (Critical Lab)', 'تنبيهات المختبر والفحوصات الحرجة', 'አስቸኳይ የላብራቶሪ ውጤቶች')}
+                      </p>
+                      {criticalReportsCount > 0 ? (
+                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-200/80 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 animate-pulse">
+                          {tr('Action Required', 'Faragelin Degdeg Ah', 'إجراء فوري مطلوب', 'አስቸኳይ እርምጃ')}
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
+                          {tr('All Clear', 'Waa Deggan Tahay', 'مستقر', 'ሁሉም ሰላም')}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
+                      {criticalReportsCount > 0 
+                        ? tr('Requires immediate specialist doctor review & triage intervention', 'Waxay u baahan tahay eegis dhakhtar takhasus ah oo degdeg ah', 'تتطلب تدخلاً ومراجعة فورية من الطبيب الاستشاري', 'አስቸኳይ የስፔሻሊስት ሐኪም ክትትል የሚሻ') 
+                        : tr('No critical lab flags across patient dossiers', 'Ma jiraan digniino shaybaar oo degdeg ah hadda', 'لا توجد فحوصات حرجة معلقة حالياً', 'ምንም ያልተፈቱ አስቸኳይ ማስጠንቀቂያዎች የሉም')}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs font-bold text-rose-900 dark:text-rose-300">
-                    {tr('Critical Diagnostic Alerts', 'Jawaabaha Degdegga Ah (Critical Lab)', 'تنبيهات الفحوصات الحرجة والعاجلة', 'አስቸኳይ የላብራቶሪ ማስጠንቀቂያዎች')}
-                  </p>
-                  <p className="text-[10px] text-rose-700/80 dark:text-rose-400">
-                    {tr('Immediate clinical action', 'U baahan faragelin dhakhtar', 'يتطلب تدخلاً طبياً فورياً', 'አፋጣኝ የህክምና ክትትል የሚሻ')}
+                <div className="text-right rtl:text-left shrink-0">
+                  <span className={`text-2xl font-black tabular-nums leading-none ${
+                    criticalReportsCount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'
+                  }`}>
+                    {criticalReportsCount}
+                  </span>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1">
+                    {tr('Alerts', 'Digniin', 'تنبيه', 'ማስጠንቀቂያ')}
                   </p>
                 </div>
               </div>
-              <span className="text-lg font-black text-rose-600 dark:text-rose-400 tabular-nums">
-                {criticalReportsCount}
-              </span>
             </div>
 
-            <div className="p-4 bg-emerald-50/60 dark:bg-emerald-950/20 rounded-2xl flex items-center justify-between border border-emerald-100 dark:border-emerald-900/30">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 rounded-xl">
-                  <CheckCircle2 size={18} />
+            {/* PHI & HIPAA Compliance / Security */}
+            <div className="p-4 bg-emerald-50/60 dark:bg-emerald-950/20 rounded-2xl sm:rounded-3xl border border-emerald-100 dark:border-emerald-900/30 hover:border-emerald-300 dark:hover:border-emerald-800/60 transition-all hover:shadow-sm group">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="p-2.5 rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 group-hover:scale-105 transition-transform shrink-0 shadow-xs">
+                    <ShieldCheck size={20} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-xs font-black text-emerald-950 dark:text-emerald-200 truncate">
+                        {tr('PHI & HIPAA Cryptographic Shield', 'Ilaalinta Xogta Bukaanka (PHI & HIPAA)', 'حماية بيانات المرضى وسرية HIPAA', 'የታካሚ መረጃ ምስጢራዊነት (PHI & HIPAA)')}
+                      </p>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-[9px] font-black text-emerald-700 dark:text-emerald-300 uppercase tracking-wider">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        {tr('Verified', 'La Xaqiijiyay', 'معتمد', 'የተረጋገጠ')}
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-medium text-emerald-800/80 dark:text-emerald-400/90 mt-1 line-clamp-1">
+                      {tr(
+                        'Role-scoped RBAC, immutable audit trails, and zero-leakage guarantee',
+                        'Helitaan xaddidan (RBAC), diiwaanka falalka oo aan la beddeli karin',
+                        'صلاحيات وصول دقيقة وسجلات تدقيق غير قابلة للتعديل',
+                        'ደህንነቱ የተጠበቀ የታካሚ መረጃ አያያዝ'
+                      )}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs font-bold text-emerald-900 dark:text-emerald-300">{t('systemHealth')}</p>
-                  <p className="text-[10px] text-emerald-700/80 dark:text-emerald-400">
-                    {tr('PHI & HIPAA Audit Protected', 'Xogta Bukaanka Waa Xafidan Tahay (PHI)', 'بيانات المرضى محمية ومؤمنة بالكامل', 'የታካሚ መረጃ ደህንነት የተጠበቀ (PHI)')}
+                <div className="text-right rtl:text-left shrink-0">
+                  <span className="text-2xl font-black text-emerald-700 dark:text-emerald-400 tabular-nums leading-none">
+                    99.9%
+                  </span>
+                  <p className="text-[10px] font-bold text-emerald-600/70 dark:text-emerald-500 uppercase tracking-wider mt-1">
+                    {tr('SLA Score', 'Heerka SLA', 'المعيار', 'ውጤት')}
                   </p>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-[10px] font-black text-emerald-700 dark:text-emerald-300 uppercase tracking-wider">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                99.9%
-              </span>
             </div>
           </div>
         </div>
 
         {/* Recent Real-Time Clinical Activity Log */}
-        <div className="lg:col-span-2 bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col justify-between">
+        <div className="xl:col-span-2 bg-white dark:bg-slate-800 p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700 shadow-sm flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-6">
-              <div>
+            <div className="flex items-center justify-between gap-3 mb-6">
+              <div className="min-w-0">
                 <h4 className="text-lg font-black text-gray-900 dark:text-white uppercase tracking-tight">
                   {t('recentActivity')}
                 </h4>
@@ -435,7 +558,7 @@ export const Dashboard = () => {
                   {t('recentActivitySub')}
                 </p>
               </div>
-              <div className="p-2.5 bg-gray-50 dark:bg-slate-700 text-gray-500 dark:text-gray-400 rounded-xl">
+              <div className="p-2.5 bg-gray-50 dark:bg-slate-700 text-gray-500 dark:text-gray-400 rounded-xl shrink-0">
                 <Clock size={18} />
               </div>
             </div>
@@ -446,13 +569,13 @@ export const Dashboard = () => {
                 return (
                   <div 
                     key={log.id} 
-                    className="p-3.5 bg-gray-50/70 dark:bg-slate-900/40 rounded-2xl flex items-center justify-between gap-4 border border-gray-100 dark:border-slate-800"
+                    className="p-3.5 bg-gray-50/70 dark:bg-slate-900/40 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 border border-gray-100 dark:border-slate-800"
                   >
-                    <div className="flex items-center gap-3 overflow-hidden">
+                    <div className="flex items-center gap-3 overflow-hidden min-w-0">
                       <span className={`px-2.5 py-1 text-[9px] font-black uppercase rounded-lg border shrink-0 ${badge.color}`}>
                         {badge.label}
                       </span>
-                      <div className="overflow-hidden">
+                      <div className="overflow-hidden min-w-0">
                         <p className="text-xs font-bold text-gray-800 dark:text-gray-200 truncate">
                           {log.details}
                         </p>
@@ -461,7 +584,7 @@ export const Dashboard = () => {
                         </p>
                       </div>
                     </div>
-                    <span className="text-[10px] font-bold text-gray-400 tabular-nums shrink-0">
+                    <span className="text-[10px] font-bold text-gray-400 tabular-nums shrink-0 self-end sm:self-center">
                       {log.timestamp}
                     </span>
                   </div>

@@ -17,7 +17,8 @@ import {
   Search,
   Briefcase,
   Wallet,
-  HeartPulse
+  HeartPulse,
+  ShieldCheck
 } from 'lucide-react';
 import { DataProvider, useData } from './services/dataService';
 import { getInitialsAvatar } from './constants';
@@ -114,13 +115,18 @@ const LayoutContent = () => {
   const [sidebarSearch, setSidebarSearch] = useState('');
   const [globalSearch, setGlobalSearch] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
         setIsSearchOpen(false);
+      }
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setIsUserMenuOpen(false);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -130,6 +136,7 @@ const LayoutContent = () => {
         setIsSearchOpen(true);
       } else if (event.key === 'Escape') {
         setIsSearchOpen(false);
+        setIsUserMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -420,8 +427,8 @@ const LayoutContent = () => {
               )}
             </div>
             <div className={`flex flex-col transition-opacity duration-200 ${isSidebarCollapsed && !isMobileMenuOpen ? 'opacity-0 w-0 hidden' : 'opacity-100'}`}>
-              <span className="text-lg font-black tracking-tighter text-gray-900 dark:text-white leading-none truncate max-w-[165px]" title={getUniversityDisplayName(universityInfo, theme.language)}>
-                {getUniversityDisplayName(universityInfo, theme.language)}
+              <span className="text-lg font-black tracking-tighter text-gray-900 dark:text-white leading-none truncate max-w-[190px]" title={getUniversityDisplayName(universityInfo, theme?.language)}>
+                {getUniversityDisplayName(universityInfo, theme?.language)}
               </span>
               <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-600 dark:text-blue-400 mt-1.5 truncate max-w-[165px]" title={t('enterprise')}>
                 {t('enterprise')}
@@ -520,24 +527,6 @@ const LayoutContent = () => {
                </nav>
              </div>
            ))}
-        </div>
-
-        {/* Footer Sidebar (Logout Only) */}
-        <div className="mt-auto p-6 border-t border-gray-100 dark:border-slate-700 shrink-0">
-            <button 
-                onClick={() => logout()} 
-                className={`flex items-center gap-3 w-full p-4 rounded-2xl transition-all group ${
-                    isSidebarCollapsed && !isMobileMenuOpen 
-                    ? 'justify-center text-gray-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 hover:text-rose-500' 
-                    : 'justify-start bg-rose-50 dark:bg-rose-900/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/30'
-                }`}
-                title={t('signOut')}
-            >
-                <LogOut size={isSidebarCollapsed && !isMobileMenuOpen ? 24 : 22} className={isRTL ? 'rotate-180' : ''} />
-                {(!isSidebarCollapsed || isMobileMenuOpen) && (
-                    <span className="font-black text-sm uppercase tracking-wider">{t('signOut')}</span>
-                )}
-            </button>
         </div>
       </aside>
       
@@ -655,27 +644,160 @@ const LayoutContent = () => {
                 {unreadNotifications > 0 && <div className="absolute top-2 right-2 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-white dark:border-slate-800 animate-pulse"></div>}
              </button>
              <div className="hidden sm:block h-8 w-px bg-gray-200 dark:border-slate-700 mx-0.5"></div>
-             <div onClick={() => {
-                 setActiveTab('settings');
-                 startTransition(() => {
-                     setCurrentView('settings');
-                     setActiveTab(null);
-                 });
-             }} className="flex items-center gap-3 pl-1.5 pr-1.5 sm:pr-3 py-1.5 rounded-2xl hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-all cursor-pointer group" title={t('identitySettings')}>
-                <div className={`text-${isRTL ? 'left' : 'right'} hidden xl:block`}>
-                   <p className="text-xs font-black text-gray-900 dark:text-white leading-tight truncate max-w-[130px]">{userProfile.name}</p>
-                   <p className="text-[9px] text-gray-500 dark:text-gray-400 font-black uppercase tracking-[0.2em] mt-0.5">{t('active')}</p>
-                </div>
-                <div className="relative shrink-0">
-                  <div className="w-10 h-10 rounded-2xl bg-gray-100 dark:bg-slate-700 overflow-hidden border-2 border-[var(--color-primary)] group-hover:ring-4 group-hover:ring-[var(--color-primary)]/10 transition-all shadow-sm">
-                     <img 
-                       src={(userProfile.avatarUrl && !userProfile.avatarUrl.includes('picsum.photos')) ? userProfile.avatarUrl : getInitialsAvatar(userProfile.name)} 
-                       alt={userProfile.name} 
-                       className="w-full h-full object-cover" 
-                     />
+             <div ref={userMenuRef} className="relative">
+                <button
+                   type="button"
+                   onClick={() => setIsUserMenuOpen(prev => !prev)}
+                   className="flex items-center gap-2.5 pl-1.5 pr-1.5 sm:pr-3 py-1.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-slate-700/60 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30 transition-all cursor-pointer group"
+                   aria-expanded={isUserMenuOpen}
+                   aria-haspopup="true"
+                   title={theme.language === 'so' ? 'Xogta Isticmaalaha & Nidaamka' : 'User Account & Profile Menu'}
+                >
+                   <div className={`text-${isRTL ? 'left' : 'right'} hidden xl:block`}>
+                      <p className="text-xs font-black text-gray-900 dark:text-white leading-tight truncate max-w-[130px]">{userProfile.name}</p>
+                      <p className="text-[9px] text-gray-500 dark:text-gray-400 font-black uppercase tracking-[0.2em] mt-0.5">{t('active')}</p>
+                   </div>
+                   <div className="relative shrink-0">
+                     <div className="w-10 h-10 rounded-2xl bg-gray-100 dark:bg-slate-700 overflow-hidden border-2 border-[var(--color-primary)] group-hover:ring-4 group-hover:ring-[var(--color-primary)]/10 transition-all shadow-sm">
+                        <img 
+                          src={(userProfile.avatarUrl && !userProfile.avatarUrl.includes('picsum.photos')) ? userProfile.avatarUrl : getInitialsAvatar(userProfile.name)} 
+                          alt={userProfile.name} 
+                          className="w-full h-full object-cover" 
+                        />
+                     </div>
+                     <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-slate-800 rounded-full" title="Online / Active" />
+                   </div>
+                   <ChevronDown size={16} className={`text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-200 transition-transform duration-200 hidden sm:block ${isUserMenuOpen ? 'rotate-180 text-[var(--color-primary)]' : ''}`} />
+                </button>
+
+                {/* Dropdown Menu */}
+                {isUserMenuOpen && (
+                  <div 
+                    className={`absolute ${isRTL ? 'left-0' : 'right-0'} mt-2.5 w-80 sm:w-88 bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-gray-100 dark:border-slate-700/80 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200`}
+                  >
+                    {/* User Header / Hero */}
+                    <div className="p-4 sm:p-5 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white relative overflow-hidden">
+                      <div className="absolute -right-10 -bottom-10 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
+                      <div className="flex items-start gap-3.5 relative z-10">
+                        <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl overflow-hidden border-2 border-white/20 shadow-md shrink-0 bg-white/10">
+                          <img 
+                            src={(userProfile.avatarUrl && !userProfile.avatarUrl.includes('picsum.photos')) ? userProfile.avatarUrl : getInitialsAvatar(userProfile.name)} 
+                            alt={userProfile.name} 
+                            className="w-full h-full object-cover" 
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                              {t('active')}
+                            </span>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-white/10 text-white/90 border border-white/10 truncate max-w-[130px]">
+                              {currentUser?.role || userProfile.role || 'Staff'}
+                            </span>
+                          </div>
+                          <h4 className="text-sm font-black text-white mt-1.5 truncate" title={userProfile.name}>
+                            {userProfile.name}
+                          </h4>
+                          <p className="text-xs text-white/70 truncate font-mono mt-0.5" title={userProfile.email || currentUser?.email}>
+                            {userProfile.email || currentUser?.email || 'user@medibridge.internal'}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Security / Username badge row */}
+                      <div className="mt-3.5 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-white/80">
+                        <span className="font-mono text-white/60 truncate max-w-[140px]">
+                          @{currentUser?.username || 'user'}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-emerald-300 font-bold text-[10px]">
+                          <ShieldCheck size={13} />
+                          <span>HIPAA / PHI Secure</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Navigation Quick Links */}
+                    <div className="p-2 space-y-1">
+                      <button
+                        onClick={() => {
+                          setIsUserMenuOpen(false);
+                          setActiveTab('settings');
+                          startTransition(() => {
+                            setCurrentView('settings');
+                            setActiveTab(null);
+                          });
+                        }}
+                        className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-slate-700/60 text-gray-700 dark:text-gray-200 transition-colors text-left rtl:text-right group cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+                            <SettingsIcon size={16} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                              {theme.language === 'so' ? 'Profile-ka & Dejinta' : theme.language === 'ar' ? 'الملف الشخصي والإعدادات' : 'Profile & Settings'}
+                            </p>
+                            <p className="text-[10px] text-gray-400 dark:text-gray-400 truncate">
+                              {theme.language === 'so' ? 'Maamul macluumaadkaaga & nidaamka' : theme.language === 'ar' ? 'إدارة بياناتك الشخصية' : 'Manage account & preferences'}
+                            </p>
+                          </div>
+                        </div>
+                        <ChevronRight size={14} className="text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-200 rtl:rotate-180 shrink-0" />
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setIsUserMenuOpen(false);
+                          setActiveTab('notifications');
+                          startTransition(() => {
+                            setCurrentView('notifications');
+                            setActiveTab(null);
+                          });
+                        }}
+                        className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-slate-700/60 text-gray-700 dark:text-gray-200 transition-colors text-left rtl:text-right group cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0 relative">
+                            <Bell size={16} />
+                            {unreadNotifications > 0 && (
+                              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-rose-500 rounded-full" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                              {theme.language === 'so' ? 'Ogeysiisyada Nidaamka' : theme.language === 'ar' ? 'إشعارات النظام' : 'System Notifications'}
+                            </p>
+                            <p className="text-[10px] text-gray-400 dark:text-gray-400 truncate">
+                              {unreadNotifications > 0 
+                                ? (theme.language === 'so' ? `${unreadNotifications} cusub` : `${unreadNotifications} unread`)
+                                : (theme.language === 'so' ? 'Dhammaan waa la akhriyay' : 'All caught up')}
+                            </p>
+                          </div>
+                        </div>
+                        {unreadNotifications > 0 && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300">
+                            {unreadNotifications}
+                          </span>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Logout / Sign Out Footer Button */}
+                    <div className="p-2.5 bg-gray-50/80 dark:bg-slate-800/80 border-t border-gray-100 dark:border-slate-700/80">
+                      <button
+                        onClick={() => {
+                          setIsUserMenuOpen(false);
+                          logout();
+                        }}
+                        className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-2xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 hover:text-rose-700 dark:hover:text-rose-300 font-black text-xs transition-all cursor-pointer shadow-sm group"
+                      >
+                        <LogOut size={16} className={`group-hover:translate-x-0.5 transition-transform ${isRTL ? 'rotate-180 group-hover:-translate-x-0.5' : ''}`} />
+                        <span>{t('signOut')}</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <ChevronDown size={16} className="text-gray-400 group-hover:text-gray-600 transition-colors hidden sm:block" />
+                )}
              </div>
           </div>
         </header>

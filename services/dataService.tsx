@@ -4653,14 +4653,16 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const userProfile = useMemo<UserProfile>(() => {
     if (!currentUser) {
       return {
-        name: 'Dr. Liban Farah (Chief Medical Admin)',
+        name: 'Dr. Liban Farah',
         role: 'Admin',
         email: 'admin@medibridge.health',
         avatarUrl: ''
       };
     }
     const cleanEmail = (!currentUser.email || currentUser.email.toLowerCase().includes('university')) ? 'admin@medibridge.health' : currentUser.email;
-    const cleanName = (!currentUser.fullName || currentUser.fullName.toLowerCase().includes('university')) ? 'Dr. Liban Farah (Super Admin)' : currentUser.fullName;
+    const cleanName = (!currentUser.fullName || currentUser.fullName.toLowerCase().includes('university')) 
+      ? 'Dr. Liban Farah' 
+      : currentUser.fullName.replace(/\s*\([^)]*\)\s*$/, '');
     return {
       name: cleanName || currentUser.username,
       role: currentUser.role || 'Admin',

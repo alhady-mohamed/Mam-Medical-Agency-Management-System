@@ -61,15 +61,20 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className={`bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full ${sizeClasses[size]} overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]`}>
-        <div className="flex items-center justify-between p-4 border-b dark:border-slate-700 flex-shrink-0">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h3>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
-            <X size={20} />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
+      <div className={`bg-white dark:bg-slate-800 rounded-3xl shadow-2xl w-full ${sizeClasses[size]} overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[92vh] border border-gray-100 dark:border-slate-700/80`}>
+        <div className="flex items-center justify-between px-6 py-4.5 border-b border-gray-100 dark:border-slate-700/80 flex-shrink-0 bg-gray-50/70 dark:bg-slate-800/80 backdrop-blur-xs">
+          <h3 className="text-base sm:text-lg font-black tracking-tight text-gray-900 dark:text-white">{title}</h3>
+          <button 
+            type="button"
+            onClick={onClose} 
+            className="p-2 rounded-xl text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+            aria-label="Close modal"
+          >
+            <X size={18} />
           </button>
         </div>
-        <div className="p-4 overflow-y-auto">
+        <div className="p-5 sm:p-7 overflow-y-auto custom-scrollbar">
           {children}
         </div>
       </div>

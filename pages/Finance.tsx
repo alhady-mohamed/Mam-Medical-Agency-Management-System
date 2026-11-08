@@ -711,8 +711,8 @@ export const Finance = () => {
         </div>
 
         {/* Navigation Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-8 border-t border-gray-50 dark:border-slate-700 relative z-10">
-          <div className="flex flex-wrap bg-gray-50 dark:bg-slate-900/50 p-1.5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-inner">
+        <div className="flex items-center justify-between gap-4 pt-6 border-t border-gray-50 dark:border-slate-700 relative z-10 overflow-x-auto">
+          <div className="flex flex-nowrap items-center gap-1.5 bg-gray-50 dark:bg-slate-900/50 p-1.5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-inner overflow-x-auto max-w-full">
             {[
               { id: 'Overview', icon: LayoutDashboard },
               { id: 'Payment List', icon: ListOrdered },
@@ -724,13 +724,13 @@ export const Finance = () => {
               <button 
                 key={tab.id} 
                 onClick={() => setActiveView(tab.id as FinanceTab)} 
-                className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black tracking-wide transition-all whitespace-nowrap ${
+                className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black tracking-wide transition-all whitespace-nowrap shrink-0 ${
                   activeView === tab.id 
                   ? 'bg-white dark:bg-slate-800 text-indigo-600 shadow-md border border-slate-100 dark:border-slate-700' 
                   : 'text-gray-400 hover:text-gray-600'
                 }`}
               >
-                <tab.icon size={16} />
+                <tab.icon size={16} className="shrink-0" />
                 <span>{getTabLabel(tab.id as FinanceTab)}</span>
               </button>
             ))}

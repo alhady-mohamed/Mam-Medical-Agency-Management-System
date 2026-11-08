@@ -122,49 +122,44 @@ export interface UniversityInfo {
 }
 
 export const getUniversityDisplayName = (universityInfo?: Partial<UniversityInfo> | null, language?: string): string => {
+  const lang = (language || 'en').toLowerCase().trim();
   const rawName = universityInfo?.name?.trim() || '';
-  const isLegacyOrDefault =
-    !rawName ||
-    rawName === 'University Name' ||
-    rawName.toLowerCase().includes('edubahsan') ||
-    rawName.toLowerCase() === 'medi-bridge enterprise';
-  const defaultName = isLegacyOrDefault ? 'Medi-Bridge Enterprise' : rawName;
+  const rawNameEn = universityInfo?.nameEn?.trim() || '';
+  const rawNameSo = universityInfo?.nameSo?.trim() || '';
+  const rawNameAr = universityInfo?.nameAr?.trim() || '';
+  const rawNameAm = universityInfo?.nameAm?.trim() || '';
 
-  if (language === 'ar') {
-    if (universityInfo?.nameAr && universityInfo.nameAr.trim() !== '' && !universityInfo.nameAr.includes('إيدوباحساني')) {
-      return universityInfo.nameAr.trim();
+  const isStale = (val?: string) => !val || val.toLowerCase().includes('edubahsan') || val.toLowerCase().includes('university name');
+
+  if (lang === 'so') {
+    if (rawNameSo && !isStale(rawNameSo)) {
+      return rawNameSo;
     }
-    if (isLegacyOrDefault || defaultName.toLowerCase().includes('medi-bridge')) {
-      return 'ميدي-بريدج للرعاية الطبية';
-    }
-    return defaultName;
+    return 'Xarunta Caafimaadka Medi-Bridge';
   }
 
-  if (language === 'so') {
-    if (universityInfo?.nameSo && universityInfo.nameSo.trim() !== '' && !universityInfo.nameSo.toLowerCase().includes('edubahsan')) {
-      return universityInfo.nameSo.trim();
+  if (lang === 'ar') {
+    if (rawNameAr && !rawNameAr.includes('إيدوباحساني') && !rawNameAr.includes('جامعة')) {
+      return rawNameAr;
     }
-    if (isLegacyOrDefault || defaultName.toLowerCase().includes('medi-bridge')) {
-      return 'Xarunta Caafimaadka Medi-Bridge';
-    }
-    return defaultName;
+    return 'مركز ميدي-بريدج للرعاية الطبية';
   }
 
-  if (language === 'am') {
-    if (universityInfo?.nameAm && universityInfo.nameAm.trim() !== '') {
-      return universityInfo.nameAm.trim();
+  if (lang === 'am') {
+    if (rawNameAm && !isStale(rawNameAm)) {
+      return rawNameAm;
     }
-    if (isLegacyOrDefault || defaultName.toLowerCase().includes('medi-bridge')) {
-      return 'ሜዲ-ብሪጅ የህክምና ማዕከል';
-    }
-    return defaultName;
+    return 'ሜዲ-ብሪጅ የህክምና ማዕከል';
   }
 
-  if (universityInfo?.nameEn && universityInfo.nameEn.trim() !== '' && !universityInfo.nameEn.toLowerCase().includes('edubahsan')) {
-    return universityInfo.nameEn.trim();
+  // English ('en') or any other language
+  if (rawNameEn && !isStale(rawNameEn)) {
+    return rawNameEn;
   }
-
-  return defaultName;
+  if (rawName && !isStale(rawName)) {
+    return rawName;
+  }
+  return 'Medi-Bridge Enterprise Hospital';
 };
 
 // ==========================================

@@ -110,7 +110,7 @@ export const INITIAL_SYSTEM_USERS: SystemUser[] = [
   {
     id: 'admin-1',
     username: 'admin',
-    fullName: 'Dr. Liban Farah (Super Admin)',
+    fullName: 'Dr. Liban Farah',
     email: 'admin@medibridge.health',
     password: 'admin',
     role: 'Admin',
@@ -120,7 +120,7 @@ export const INITIAL_SYSTEM_USERS: SystemUser[] = [
   {
     id: 'cmo-1',
     username: 'doctor',
-    fullName: 'Prof. Dr.Hodan Duale (CMO)',
+    fullName: 'Prof. Dr. Hodan Duale',
     email: 'cmo@medibridge.health',
     password: 'password',
     role: 'Chief Medical Officer',
@@ -130,7 +130,7 @@ export const INITIAL_SYSTEM_USERS: SystemUser[] = [
   {
     id: 'triage-1',
     username: 'triage',
-    fullName: 'Amina Warsame (Triage Lead)',
+    fullName: 'Amina Warsame',
     email: 'triage@medibridge.health',
     password: 'password',
     role: 'Triage Officer',
