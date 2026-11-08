@@ -3,6 +3,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useCa
 
 import { collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
+import { enqueuePatientAction } from './offlineSyncService';
 
 function getCachedData<T>(key: string, fallback: T[]): T[] {
   if (typeof window === 'undefined') return fallback;
@@ -5220,10 +5221,54 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   }, [classes, calculateClassLevel]);
 
-  // --- Medical CRUD Actions ---
-  const addPatient = (p: Patient) => { addpatientsDb(p); logAction('CREATE', 'Patient', `Registered patient ${p.fullName} (${p.patientCode})`, 'Patients -> Registry'); };
-  const updatePatient = (p: Patient) => { updatepatientsDb(p); logAction('UPDATE', 'Patient', `Updated clinical file for ${p.fullName} [${p.caseStatus}]`, 'Patients -> Triage'); };
-  const deletePatient = (id: string) => { removepatientsDb(id); logAction('DELETE', 'Patient', `Removed patient record ID: ${id}`, 'Patients -> Registry'); };
+  // --- Medical CRUD Actions (Offline-Aware with Service Worker Background Sync) ---
+  const addPatient = (p: Patient) => {
+    const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+    const pRecord: Patient = {
+      ...p,
+      isOfflineDraft: isOffline,
+    };
+    addpatientsDb(pRecord);
+    logAction('CREATE', 'Patient', `Registered patient ${p.fullName} (${p.patientCode})${isOffline ? ' [OFFLINE QUEUED]' : ''}`, 'Patients -> Registry');
+    if (isOffline) {
+      enqueuePatientAction('CREATE_PATIENT', pRecord, {
+        id: currentUser?.id,
+        name: currentUser?.name,
+        role: currentUser?.role
+      }).catch(console.warn);
+    }
+  };
+
+  const updatePatient = (p: Patient) => {
+    const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+    const pRecord: Patient = {
+      ...p,
+      ...(isOffline ? { isOfflineDraft: true } : {}),
+    };
+    updatepatientsDb(pRecord);
+    logAction('UPDATE', 'Patient', `Updated clinical file for ${p.fullName} [${p.caseStatus}]${isOffline ? ' [OFFLINE QUEUED]' : ''}`, 'Patients -> Triage');
+    if (isOffline) {
+      enqueuePatientAction('UPDATE_PATIENT', pRecord, {
+        id: currentUser?.id,
+        name: currentUser?.name,
+        role: currentUser?.role
+      }).catch(console.warn);
+    }
+  };
+
+  const deletePatient = (id: string) => {
+    const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+    const targetPatient = patients.find(p => p.id === id);
+    removepatientsDb(id);
+    logAction('DELETE', 'Patient', `Removed patient record ID: ${id}${isOffline ? ' [OFFLINE QUEUED]' : ''}`, 'Patients -> Registry');
+    if (isOffline && targetPatient) {
+      enqueuePatientAction('DELETE_PATIENT', targetPatient, {
+        id: currentUser?.id,
+        name: currentUser?.name,
+        role: currentUser?.role
+      }).catch(console.warn);
+    }
+  };
 
   const addDoctor = (d: MedicalDoctor) => { adddoctorsDb(d); logAction('CREATE', 'Doctor', `Added specialist ${d.fullName} (${d.specialty})`, 'Doctors & Translators -> Specialists'); };
   const updateDoctor = (d: MedicalDoctor) => { updatedoctorsDb(d); logAction('UPDATE', 'Doctor', `Updated specialist ${d.fullName}`, 'Doctors & Translators -> Specialists'); };

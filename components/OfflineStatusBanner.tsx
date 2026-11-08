@@ -1,34 +1,38 @@
 import React, { useState, useEffect } from 'react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { WifiOff, RefreshCw, CheckCircle2, Wifi } from 'lucide-react';
+import { useOfflineSync } from '../hooks/useOfflineSync';
+import { WifiOff, RefreshCw, CheckCircle2, Wifi, CloudUpload, Database } from 'lucide-react';
 
 interface OfflineStatusBannerProps {
   lang?: string;
 }
 
 export const OfflineStatusBanner: React.FC<OfflineStatusBannerProps> = ({ lang = 'so' }) => {
-  const { isOnline, wasOffline, isSyncing, lastSyncTime } = useOnlineStatus();
+  const { isOnline, wasOffline } = useOnlineStatus();
+  const { queue, pendingCount, isSyncing, lastSyncResult, triggerSync } = useOfflineSync();
   const [showSyncSuccess, setShowSyncSuccess] = useState(false);
-  const [isManualSyncing, setIsManualSyncing] = useState(false);
+  const [syncedCountDisplay, setSyncedCountDisplay] = useState(0);
 
   useEffect(() => {
-    // When syncing finishes and we're back online, show success pill for 3.5 seconds
-    if (!isSyncing && isOnline && wasOffline) {
+    // When syncing finishes and we're back online with synced items, show success pill
+    if (lastSyncResult && lastSyncResult.syncedCount > 0) {
+      setSyncedCountDisplay(lastSyncResult.syncedCount);
       setShowSyncSuccess(true);
       const timer = setTimeout(() => {
         setShowSyncSuccess(false);
-      }, 3500);
+      }, 4500);
       return () => clearTimeout(timer);
     }
-  }, [isSyncing, isOnline, wasOffline]);
+  }, [lastSyncResult]);
 
-  const handleManualSync = () => {
-    setIsManualSyncing(true);
-    setTimeout(() => {
-      setIsManualSyncing(false);
+  const handleManualSync = async () => {
+    if (!isOnline) return;
+    const res = await triggerSync();
+    if (res.syncedCount > 0) {
+      setSyncedCountDisplay(res.syncedCount);
       setShowSyncSuccess(true);
-      setTimeout(() => setShowSyncSuccess(false), 3000);
-    }, 1500);
+      setTimeout(() => setShowSyncSuccess(false), 4000);
+    }
   };
 
   const texts = {
@@ -85,6 +89,12 @@ export const OfflineStatusBanner: React.FC<OfflineStatusBannerProps> = ({ lang =
             </div>
           </div>
           <div className="flex items-center gap-3 shrink-0">
+            {pendingCount > 0 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-950/60 border border-amber-400/40 text-amber-200 font-bold text-[11px] shadow-sm">
+                <Database size={12} className="text-amber-300" />
+                <span>{pendingCount} {lang === 'so' ? 'Bukaan Sugaya Sync' : `${pendingCount} Queued Records`}</span>
+              </span>
+            )}
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-300/30 font-semibold text-[11px]">
               <span className="w-2 h-2 rounded-full bg-amber-300 animate-ping" />
               Service Worker Active
@@ -96,7 +106,7 @@ export const OfflineStatusBanner: React.FC<OfflineStatusBannerProps> = ({ lang =
   }
 
   // Case 2: When syncing after reconnecting or manual sync
-  if (isSyncing || isManualSyncing) {
+  if (isSyncing) {
     return (
       <div 
         role="status"
@@ -108,11 +118,15 @@ export const OfflineStatusBanner: React.FC<OfflineStatusBannerProps> = ({ lang =
             <RefreshCw size={15} className="animate-spin text-blue-200 shrink-0" />
             <div>
               <span className="font-bold">{t.syncingTitle} </span>
-              <span className="text-blue-100">{t.syncingDesc}</span>
+              <span className="text-blue-100">
+                {pendingCount > 0 
+                  ? (lang === 'so' ? `Waxaa la sync-gareynayaa ${pendingCount} diiwaan bukaan oo offline lagu qoray...` : `Synchronizing ${pendingCount} offline patient records...`)
+                  : t.syncingDesc}
+              </span>
             </div>
           </div>
           <span className="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full">
-            Auto-Sync
+            Service Worker Auto-Sync
           </span>
         </div>
       </div>
@@ -130,7 +144,11 @@ export const OfflineStatusBanner: React.FC<OfflineStatusBannerProps> = ({ lang =
         <CheckCircle2 size={16} className="text-emerald-200 shrink-0" />
         <div>
           <p className="font-bold">{t.syncSuccessTitle}</p>
-          <p className="text-[11px] text-emerald-100">{t.syncSuccessDesc}</p>
+          <p className="text-[11px] text-emerald-100">
+            {syncedCountDisplay > 0
+              ? (lang === 'so' ? `${syncedCountDisplay} diiwaan bukaan ayaa si toos ah loogu diray database-ka dhexe.` : `${syncedCountDisplay} patient records were synced to central database.`)
+              : t.syncSuccessDesc}
+          </p>
         </div>
       </div>
     );

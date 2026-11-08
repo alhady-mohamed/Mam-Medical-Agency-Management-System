@@ -221,6 +221,28 @@ export interface Patient {
   totalBilled?: number;
   totalPaid?: number;
   avatarUrl?: string;
+  isOfflineDraft?: boolean;
+  offlineSyncedAt?: string;
+}
+
+export type OfflineSyncAction = 'CREATE_PATIENT' | 'UPDATE_PATIENT' | 'DELETE_PATIENT' | 'RECORD_VITALS';
+
+export interface OfflineSyncItem {
+  id: string;
+  action: OfflineSyncAction;
+  collection: 'patients';
+  patientId: string;
+  patientCode: string;
+  patientName: string;
+  data: any;
+  createdAt: string;
+  clinicianId?: string;
+  clinicianName?: string;
+  clinicianRole?: string;
+  status: 'pending' | 'syncing' | 'synced' | 'failed';
+  attempts: number;
+  errorMessage?: string;
+  deviceInfo?: string;
 }
 
 export interface MedicalDoctor {

@@ -1,6 +1,12 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { initServiceWorker } from './services/swService';
+import { initOfflineSyncEngine } from './services/offlineSyncService';
+
+// Initialize Service Worker and Clinician Offline Synchronization Engine
+initServiceWorker();
+initOfflineSyncEngine();
 
 // Suppress React 18.3+ warnings about defaultProps in third-party libraries like recharts
 const originalConsoleError = console.error;

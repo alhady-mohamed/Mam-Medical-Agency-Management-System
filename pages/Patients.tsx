@@ -23,9 +23,16 @@ import {
   X,
   Building2,
   Calendar,
-  CreditCard
+  CreditCard,
+  Wifi,
+  WifiOff,
+  CloudUpload,
+  RefreshCw,
+  Database
 } from 'lucide-react';
 import { useData } from '../services/dataService';
+import { useOfflineSync } from '../hooks/useOfflineSync';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { Patient, CaseStatus, TriagePriority } from '../types';
 import { getInitialsAvatar } from '../constants';
 
@@ -104,6 +111,19 @@ export const Patients: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [specialtyFilter, setSpecialtyFilter] = useState<string>('All');
   const [priorityFilter, setPriorityFilter] = useState<string>('All');
+
+  // Clinician Offline Synchronization State
+  const { isOnline } = useOnlineStatus();
+  const {
+    queue: offlineQueue,
+    pendingCount,
+    isSyncing: isOfflineSyncing,
+    triggerSync,
+    dismiss: dismissOfflineItem,
+    clear: clearOfflineQueue
+  } = useOfflineSync();
+  const [isOfflineModalOpen, setIsOfflineModalOpen] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [triagePatient, setTriagePatient] = useState<Patient | null>(null);
@@ -246,13 +266,20 @@ export const Patients: React.FC = () => {
         specialtyRequired: formData.requiredSpecialty,
         languagePairRequired: formData.requiredLanguagePair,
         triagePriority: formData.priority,
-        countryCity: formData.city
+        countryCity: formData.city,
+        isOfflineDraft: !isOnline
       };
       updatePatient(updated);
       addNotification({
-        title: isSo ? 'Xogta Bukaanka Waa La Cusboonaysiiyay' : 'Patient Dossier Updated',
-        message: `${getPatName(updated)} (${updated.patientCode})`,
-        type: 'success'
+        title: !isOnline
+          ? (isSo ? 'Bukaanka Waa La Cusboonaysiiyay (Offline Vault)' : 'Patient Updated (Offline Vault)')
+          : (isSo ? 'Xogta Bukaanka Waa La Cusboonaysiiyay' : 'Patient Dossier Updated'),
+        message: !isOnline
+          ? (isSo
+            ? `${getPatName(updated)} (${updated.patientCode}) waxaa lagu keydiyay qalabkan. Waxaa si toos ah loogu sync-gareynayaa server-ka marka internet-ku soo laabto.`
+            : `${getPatName(updated)} was queued in offline vault and will sync automatically upon reconnection.`)
+          : `${getPatName(updated)} (${updated.patientCode})`,
+        type: !isOnline ? 'warning' : 'success'
       });
       setEditingPatient(null);
       setActiveTab('Patient Registry');
@@ -260,6 +287,7 @@ export const Patients: React.FC = () => {
     }
 
     const nextNum = patients.length + 105;
+    const isDeviceOffline = typeof navigator !== 'undefined' && !navigator.onLine;
     const newPatient: Patient = {
       id: `PAT-${nextNum}`,
       patientCode: `MB-PAT-2026-0${nextNum}`,
@@ -275,13 +303,20 @@ export const Patients: React.FC = () => {
       caseStatus: 'Pending Triage',
       registeredDate: new Date().toISOString().split('T')[0],
       registrationDate: new Date().toISOString().split('T')[0],
-      avatarUrl: getInitialsAvatar(formData.fullName)
+      avatarUrl: getInitialsAvatar(formData.fullName),
+      isOfflineDraft: isDeviceOffline
     };
     addPatient(newPatient);
     addNotification({
-      title: isSo ? 'Bukaan Cusub Waa La Diiwaan-geliyay' : 'New Patient Registered',
-      message: `${getPatName(newPatient)} (${newPatient.patientCode}) added to Triage Queue.`,
-      type: 'success'
+      title: isDeviceOffline
+        ? (isSo ? 'Bukaan Cusub (Offline La Duubay)' : 'New Patient Recorded (Offline Vault)')
+        : (isSo ? 'Bukaan Cusub Waa La Diiwaan-geliyay' : 'New Patient Registered'),
+      message: isDeviceOffline
+        ? (isSo
+          ? `${getPatName(newPatient)} (${newPatient.patientCode}) waxaa lagu keydiyay kaydka offline-ka. Waxaa si toos ah loogu sync-gareynayaa server-ka marka internet-ku soo laabto.`
+          : `${getPatName(newPatient)} (${newPatient.patientCode}) queued in local vault. Will sync automatically upon connection restore.`)
+        : `${getPatName(newPatient)} (${newPatient.patientCode}) added to Triage Queue.`,
+      type: isDeviceOffline ? 'warning' : 'success'
     });
     setActiveTab('Patient Registry');
   };
@@ -348,29 +383,101 @@ export const Patients: React.FC = () => {
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="flex flex-nowrap items-center gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl overflow-x-auto w-full sm:w-fit max-w-full">
-          {availableTabs.map(tab => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
+        {/* Navigation Tabs & Clinician Offline Sync Hub */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
+          <div className="flex flex-nowrap items-center gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl overflow-x-auto w-full sm:w-fit max-w-full">
+            {availableTabs.map(tab => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    if (tab.id !== 'New Patient Intake') setEditingPatient(null);
+                    setActiveTab(tab.id);
+                  }}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Icon size={15} className="shrink-0" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Clinician Offline Sync Center Controls */}
+          <div className="flex items-center gap-2 flex-wrap self-start lg:self-auto">
+            {/* Live Connection Pill */}
+            <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all ${
+              isOnline 
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-300' 
+                : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800/50 text-amber-700 dark:text-amber-300'
+            }`}>
+              {isOnline ? (
+                <>
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <Wifi size={13} className="text-emerald-600" />
+                  <span>{isSo ? 'Online (Synced)' : 'Online (Synced)'}</span>
+                </>
+              ) : (
+                <>
+                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+                  <WifiOff size={13} className="text-amber-600" />
+                  <span>{isSo ? 'Offline Vault Active' : 'Offline Vault Active'}</span>
+                </>
+              )}
+            </div>
+
+            {/* Offline Queue Badge & Hub Trigger */}
+            <button
+              onClick={() => setIsOfflineModalOpen(true)}
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border shadow-xs cursor-pointer ${
+                pendingCount > 0
+                  ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600 animate-pulse'
+                  : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700/70'
+              }`}
+              title={isSo ? 'Fur Xarunta Sync-ga Offline-ka' : 'Open Offline Sync Center'}
+            >
+              <Database size={14} className={pendingCount > 0 ? 'text-white' : 'text-blue-500'} />
+              <span>{isSo ? 'Xarunta Sync-ga' : 'Offline Sync Hub'}</span>
+              {pendingCount > 0 ? (
+                <span className="px-1.5 py-0.2 rounded-full bg-white text-amber-800 font-mono text-[10px] font-black">
+                  {pendingCount}
+                </span>
+              ) : (
+                <span className="px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px]">
+                  0
+                </span>
+              )}
+            </button>
+
+            {/* Quick Trigger Sync Button (if pending and online) */}
+            {pendingCount > 0 && isOnline && (
               <button
-                key={tab.id}
-                onClick={() => {
-                  if (tab.id !== 'New Patient Intake') setEditingPatient(null);
-                  setActiveTab(tab.id);
+                onClick={async () => {
+                  setSyncFeedback(isSo ? 'Waxaa socda sync...' : 'Syncing...');
+                  const res = await triggerSync();
+                  setSyncFeedback(isSo ? `Waa la sync-gareeyay ${res.syncedCount} bukaan!` : `Synced ${res.syncedCount} records!`);
+                  setTimeout(() => setSyncFeedback(null), 3000);
                 }}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-                  isActive
-                    ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
+                disabled={isOfflineSyncing}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs cursor-pointer disabled:opacity-50"
               >
-                <Icon size={15} className="shrink-0" />
-                <span>{tab.label}</span>
+                <RefreshCw size={13} className={isOfflineSyncing ? 'animate-spin' : ''} />
+                <span>{isOfflineSyncing ? (isSo ? 'Waa la dirayaa...' : 'Syncing...') : (isSo ? 'Sync Hadda' : 'Sync Now')}</span>
               </button>
-            );
-          })}
+            )}
+
+            {syncFeedback && (
+              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-300/40 animate-in fade-in">
+                {syncFeedback}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -552,8 +659,14 @@ export const Patients: React.FC = () => {
                             className="w-9 h-9 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                           />
                           <div>
-                            <div className="font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                              {getPatName(patient)}
+                            <div className="font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors flex items-center gap-1.5 flex-wrap">
+                              <span>{getPatName(patient)}</span>
+                              {patient.isOfflineDraft && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 shadow-xs">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                  <span>{isSo ? 'Offline Draft' : 'Offline Draft'}</span>
+                                </span>
+                              )}
                             </div>
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                               {patient.patientCode}
@@ -684,9 +797,17 @@ export const Patients: React.FC = () => {
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400">
-                          {patient.patientCode}
-                        </span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400">
+                            {patient.patientCode}
+                          </span>
+                          {patient.isOfflineDraft && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 shadow-xs">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                              <span>Offline Draft</span>
+                            </span>
+                          )}
+                        </div>
                         <h4 className="text-base font-black text-slate-900 dark:text-white mt-0.5">
                           {getPatName(patient)}
                         </h4>
@@ -767,6 +888,28 @@ export const Patients: React.FC = () => {
               </p>
             </div>
           </div>
+
+          {/* Offline Recording Notice for Clinicians */}
+          {!isOnline && (
+            <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-amber-500 text-white shrink-0 mt-0.5">
+                <WifiOff size={18} />
+              </div>
+              <div className="flex-1 text-xs">
+                <div className="font-bold uppercase tracking-wider text-amber-900 dark:text-amber-100 flex items-center gap-2">
+                  <span>{isSo ? 'Diiwaan-gelinta Internet La\'aanta (Offline Vault Active)' : 'Offline Clinical Recording Active'}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 text-[10px] font-black">
+                    IndexedDB Device Vault
+                  </span>
+                </div>
+                <p className="mt-1 text-amber-700 dark:text-amber-300 leading-relaxed">
+                  {isSo
+                    ? 'Internet-ku hadda waa go\'an yahay. Xogta bukaankan iyo calaamadaha nolosha (Vitals) waxaa si toos ah loogu keydinayaa kaydka offline-ka ee qalabkan. Isla marka xidhiidhka shabakaddu soo laabto, Service Worker-ka nidaamku wuxuu si toos ah ugu sync-gareynayaa database-ka dhexe.'
+                    : 'Your device is currently offline. This patient intake record and vital signs will be safely stored in your browser\'s local offline vault (IndexedDB). When network connection is restored, the Service Worker will sync it automatically to the central database.'}
+                </p>
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleCreateOrUpdatePatient} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1016,11 +1159,16 @@ export const Patients: React.FC = () => {
               </button>
               <button
                 type="submit"
-                className="px-6 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
+                className={`px-6 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm transition-all flex items-center gap-2 ${
+                  !isOnline ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20' : 'bg-blue-600 hover:bg-blue-700'
+                }`}
               >
-                {editingPatient
-                  ? (isSo ? 'Keydi Isbeddelka Bukaanka' : 'Save Patient Updates')
-                  : (isSo ? 'Diiwaan-geli Bukaanka Cusub' : 'Register Patient & Queue for Triage')}
+                {!isOnline && <Database size={14} className="text-amber-200" />}
+                <span>
+                  {editingPatient
+                    ? (!isOnline ? (isSo ? 'Keydi Isbeddelka (Offline Vault)' : 'Save to Offline Vault') : (isSo ? 'Keydi Isbeddelka Bukaanka' : 'Save Patient Updates'))
+                    : (!isOnline ? (isSo ? 'Diiwaan-geli (Offline Queue)' : 'Record Patient (Offline Queue)') : (isSo ? 'Diiwaan-geli Bukaanka Cusub' : 'Register Patient & Queue for Triage'))}
+                </span>
               </button>
             </div>
           </form>
@@ -1066,6 +1214,12 @@ export const Patients: React.FC = () => {
                         </span>
                         {getPriorityBadge(getPatPriority(selectedPatient))}
                         {getStatusBadge(selectedPatient.caseStatus)}
+                        {selectedPatient.isOfflineDraft && (
+                          <span className="px-2.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/30 text-amber-300 font-bold text-xs flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                            <span>{isSo ? 'Gal Offline ah (Sugaya Sync)' : 'Offline Draft (Pending Sync)'}</span>
+                          </span>
+                        )}
                         <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/30 text-rose-300 font-bold text-xs">
                           {isSo ? 'Dhiigga:' : 'Blood:'} {selectedPatient.bloodGroup}
                         </span>
@@ -1093,6 +1247,32 @@ export const Patients: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {/* Offline Warning Strip (if draft) */}
+              {selectedPatient.isOfflineDraft && (
+                <div className="bg-amber-500/10 border-b border-amber-500/20 p-3.5 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2.5 text-amber-800 dark:text-amber-200 font-medium">
+                    <Database size={16} className="text-amber-600 shrink-0" />
+                    <span>
+                      {isSo
+                        ? 'Bukaankan waxaa lagu diiwaan-geliyay qalabkan internet la\'aan. Wuxuu si toos ah ugu sync-garoobayaa server-ka marka la helo shabakad.'
+                        : 'This patient record was logged on this device while offline. It will automatically synchronize with the central database when online.'}
+                    </span>
+                  </div>
+                  {isOnline && (
+                    <button
+                      onClick={async () => {
+                        await triggerSync();
+                        setSelectedPatient(prev => prev ? { ...prev, isOfflineDraft: false } : null);
+                      }}
+                      className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 flex items-center gap-1.5 shadow-xs cursor-pointer"
+                    >
+                      <RefreshCw size={12} className={isOfflineSyncing ? 'animate-spin' : ''} />
+                      <span>{isSo ? 'Sync Hadda' : 'Sync Now'}</span>
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* Body Content: Structured 4-Section Dossier */}
               <div className="p-6 space-y-6">
@@ -1538,6 +1718,190 @@ export const Patients: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: CLINICIAN OFFLINE SYNCHRONIZATION CENTER */}
+      {isOfflineModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col">
+            {/* Header */}
+            <div className="p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between border-b border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-3 rounded-2xl bg-amber-500/20 border border-amber-400/30 text-amber-300">
+                  <Database size={24} />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-lg font-black tracking-tight">
+                      {isSo ? 'Xarunta Isku-Dhafka Offline-ka ee Dhakhaatiirta' : 'Clinician Offline Synchronization Center'}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-400/30">
+                      Service Worker Active
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    {isSo
+                      ? 'Diiwaannada bukaannada lagu keydiyay kaydka IndexedDB ee qalabkan intii internet-ku go\'naa.'
+                      : 'Local patient records stored in IndexedDB on this device awaiting automatic cloud sync.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsOfflineModalOpen(false)}
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors"
+                title={isSo ? 'Xir' : 'Close'}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Status & Sync Stats Strip */}
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500">{isSo ? 'Xaaladda Xidhiidhka:' : 'Network Connection:'}</span>
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-bold text-[11px] ${
+                    isOnline 
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' 
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                  }`}>
+                    <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`}></span>
+                    <span>{isOnline ? (isSo ? 'Xidhiidhku Waa Shaqaynayaa (Online)' : 'Online (Ready to Sync)') : (isSo ? 'Internet La\'aan (Offline)' : 'Offline (Local Vault Active)')}</span>
+                  </span>
+                </div>
+                <div className="text-slate-400">|</div>
+                <div className="flex items-center gap-1.5 font-bold text-slate-700 dark:text-slate-300">
+                  <span>{isSo ? 'Diiwaanno Sugaya:' : 'Queued Records:'}</span>
+                  <span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 font-mono">
+                    {pendingCount}
+                  </span>
+                </div>
+              </div>
+
+              {pendingCount > 0 && isOnline && (
+                <button
+                  onClick={async () => {
+                    const res = await triggerSync();
+                    setSyncFeedback(isSo ? `Waa la sync-gareeyay ${res.syncedCount} bukaan!` : `Successfully synced ${res.syncedCount} records!`);
+                    setTimeout(() => setSyncFeedback(null), 3500);
+                  }}
+                  disabled={isOfflineSyncing}
+                  className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw size={13} className={isOfflineSyncing ? 'animate-spin' : ''} />
+                  <span>{isOfflineSyncing ? (isSo ? 'Waa la sync-gareynayaa...' : 'Syncing...') : (isSo ? 'Sync Hadda (Push)' : 'Sync Now (Push)')}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Queue List Content */}
+            <div className="p-6 overflow-y-auto max-h-[50vh] space-y-3">
+              {offlineQueue.length === 0 ? (
+                <div className="text-center py-12 px-4 space-y-3">
+                  <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 mx-auto flex items-center justify-center">
+                    <CheckCircle2 size={32} />
+                  </div>
+                  <div>
+                    <h4 className="text-base font-bold text-slate-900 dark:text-white">
+                      {isSo ? 'Dhammaan Diiwaannadu Waa Diyaar & La Mideeyay' : 'All Clinical Records are Synchronized'}
+                    </h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto mt-1 leading-relaxed">
+                      {isSo
+                        ? 'Majiraan diiwaanno bukaan oo ku harsan queue-ga offline-ka. Dhammaan galalka cusub iyo wax-ka-beddelada waxay si nabad ah ugu jiraan database-ka dhexe.'
+                        : 'No pending records in local device queue. All patient intakes, vitals, and triage updates are committed to the central database.'}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+                    <span>{isSo ? 'Diiwaannada Sugaya Isku-xidhka (Pending Queue)' : 'Pending Offline Items'}</span>
+                    <span className="font-mono">{offlineQueue.length} {isSo ? 'Kiis' : 'Items'}</span>
+                  </div>
+                  {offlineQueue.map(item => (
+                    <div
+                      key={item.id}
+                      className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex items-start justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
+                            item.action === 'CREATE_PATIENT'
+                              ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                              : item.action === 'UPDATE_PATIENT'
+                              ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                              : 'bg-rose-500/10 text-rose-600 border border-rose-500/20'
+                          }`}>
+                            {item.action === 'CREATE_PATIENT' ? (isSo ? 'Diiwaan Bukaan Cusub' : 'New Patient Intake') : (isSo ? 'Wax ka beddel' : 'Dossier Update')}
+                          </span>
+                          <span className="font-mono text-slate-400 font-bold">{item.patientCode}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 text-[10px] font-bold">
+                            {item.status === 'syncing' ? (isSo ? 'Socda...' : 'Syncing...') : (isSo ? 'Sugaya' : 'Pending')}
+                          </span>
+                        </div>
+                        <div className="font-bold text-sm text-slate-900 dark:text-white">
+                          {item.patientName}
+                        </div>
+                        <div className="text-[11px] text-slate-500 flex items-center gap-3">
+                          <span className="flex items-center gap-1">
+                            <Clock size={11} />
+                            <span>{new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • {new Date(item.createdAt).toLocaleDateString()}</span>
+                          </span>
+                          <span>•</span>
+                          <span>Clinician: <strong>{item.clinicianName || 'Medical Officer'}</strong></span>
+                        </div>
+                        {item.errorMessage && (
+                          <div className="text-rose-500 text-[11px] font-semibold pt-1">
+                            ⚠️ {item.errorMessage}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={() => dismissOfflineItem(item.id)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                          title={isSo ? 'Ka saar Queue-ga' : 'Dismiss Queue Item'}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="text-slate-500">
+                {isSo
+                  ? 'Service Worker-ku wuxuu si toos ah u daaran yahay marka internet-ku soo laabto.'
+                  : 'Service Worker background sync triggers automatically upon network recovery.'}
+              </div>
+              <div className="flex items-center gap-2">
+                {offlineQueue.length > 0 && (
+                  <button
+                    onClick={() => {
+                      if (window.confirm(isSo ? 'Ma hubtaa inaad masaxdo dhammaan xogta sugaysa sync-ga?' : 'Clear all queued offline records?')) {
+                        clearOfflineQueue();
+                      }
+                    }}
+                    className="px-3.5 py-2 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                  >
+                    {isSo ? 'Masax Queue-ga' : 'Clear Queue'}
+                  </button>
+                )}
+                <button
+                  onClick={() => setIsOfflineModalOpen(false)}
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors cursor-pointer"
+                >
+                  {isSo ? 'Xir' : 'Close'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
