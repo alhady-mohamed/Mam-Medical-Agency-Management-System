@@ -1466,11 +1466,11 @@ export const Patients: React.FC = () => {
                     <div className="flex items-center justify-between">
                       <h5 className="font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                         <FileText size={14} className="text-blue-500" />
-                        <span>{isSo ? '4. Ballamaha (SOAP) & Jawaabaha Shaybaarka' : '4. Linked Consultations (SOAP) & Lab Diagnostics'}</span>
+                        <span>{isSo ? '4. Safarka Daryeelka (Baadhitaan, Daweyn, Qalliin & La-socod) & Shaybaarka' : '4. Clinical Care Journey (Diagnostics, Treatment, Surgery & Follow-Up)'}</span>
                       </h5>
                       <div className="flex items-center gap-2">
                         <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold">
-                          {patientAppointments.length} {isSo ? 'Ballamo' : 'Consults'}
+                          {patientAppointments.length} {isSo ? 'Daryeel & Ballamo' : 'Care Encounters'}
                         </span>
                         <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
                           {patientReports.length} {isSo ? 'Shaybaar' : 'Lab Reports'}
@@ -1530,7 +1530,7 @@ export const Patients: React.FC = () => {
                     </h5>
                     <div className="space-y-1.5 pt-1">
                       <div className="flex justify-between text-slate-500">
-                        <span>{isSo ? 'Khidmadda La-talinta:' : 'Consultation Fee:'}</span>
+                        <span>{isSo ? 'Khidmadda Daryeelka & Daweynta Dhakhtarka:' : 'Doctor Care & Treatment Fee:'}</span>
                         <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">${selectedPatient.consultationFee ?? 150}</span>
                       </div>
                       <div className="flex justify-between text-slate-500">

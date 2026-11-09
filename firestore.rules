@@ -37,33 +37,9 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create, update, delete: if isSignedIn() && isValidId(reportId);
     }
-    match /students/{studentId} {
-      allow read: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && isValidId(studentId);
-    }
-    match /instructors/{instructorId} {
-      allow read: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && isValidId(instructorId);
-    }
-    match /courses/{courseId} {
-      allow read: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && isValidId(courseId);
-    }
     match /systemUsers/{userId} {
       allow read: if isSignedIn();
       allow create, update, delete: if isSignedIn() && isValidId(userId);
-    }
-    match /exams/{examId} {
-      allow read: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && isValidId(examId);
-    }
-    match /examResults/{resultId} {
-      allow read: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && isValidId(resultId);
-    }
-    match /attendance/{attId} {
-      allow read: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && isValidId(attId);
     }
     match /behaviorRecords/{recId} {
       allow read: if isSignedIn();
@@ -76,22 +52,6 @@ service cloud.firestore {
     match /accountingPeriods/{periodId} {
       allow read: if isSignedIn();
       allow create, update, delete: if isSignedIn() && isValidId(periodId);
-    }
-    match /faculties/{facId} {
-      allow read: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && isValidId(facId);
-    }
-    match /rooms/{roomId} {
-      allow read: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && isValidId(roomId);
-    }
-    match /shifts/{shiftId} {
-      allow read: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && isValidId(shiftId);
-    }
-    match /classes/{classId} {
-      allow read: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && isValidId(classId);
     }
     match /roleDefinitions/{roleId} {
       allow read: if isSignedIn();
@@ -124,14 +84,6 @@ service cloud.firestore {
     match /settings/{settingId} {
       allow read: if isSignedIn();
       allow create, update, delete: if isSignedIn() && isValidId(settingId);
-    }
-    match /certificates/{certId} {
-      allow read: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && isValidId(certId);
-    }
-    match /certificateTemplates/{tplId} {
-      allow read: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && isValidId(tplId);
     }
   }
 }

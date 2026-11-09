@@ -202,7 +202,7 @@ const TRANSLATIONS = {
   en: {
     dashboard: 'Clinical Dashboard',
     patients: 'Patients & Triage',
-    appointments: 'Appointments & SOAP',
+    appointments: 'Clinical Care & Follow-Up',
     'doctors-translators': 'Doctors & Translators',
     diagnostics: 'Diagnostic & Lab Results',
     students: 'Patients',
@@ -1255,7 +1255,7 @@ const TRANSLATIONS = {
   so: {
     dashboard: 'Warbixinta Guud',
     patients: 'Bukaannada & Triage',
-    appointments: 'Ballamaha & La-talinta',
+    appointments: 'Daryeelka, Daweynta & Dabagalka',
     'doctors-translators': 'Dhakhaatiirta & Turjubaannada',
     diagnostics: 'Jawaabaha Baadhitaanada',
     students: 'Bukaannada',

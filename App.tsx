@@ -32,7 +32,6 @@ import { Settings } from './pages/Settings';
 import { Login } from './pages/Login';
 import { Management } from './pages/Management';
 import { Landing } from './pages/Landing';
-import { PublicAcademics } from './pages/PublicAcademics';
 import { Notifications } from './pages/Notifications';
 import { OfflineStatusBanner } from './components/OfflineStatusBanner';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -82,7 +81,6 @@ const LayoutContent = () => {
   });
   
   const [showLogin, setShowLogin] = useState(false);
-  const [showPublicAcademics, setShowPublicAcademics] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   
   const [isPending, startTransition] = useTransition();
@@ -346,15 +344,10 @@ const LayoutContent = () => {
       <>
         <OfflineStatusBanner lang={theme.language} />
         {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
-        {showPublicAcademics ? (
-          <PublicAcademics 
-            onBack={() => setShowPublicAcademics(false)} 
-            onLogin={() => { setShowPublicAcademics(false); setShowLogin(true); }} 
-          />
-        ) : (!isLandingPageEnabled || showLogin) ? (
+        {(!isLandingPageEnabled || showLogin) ? (
           <Login onBack={isLandingPageEnabled ? () => setShowLogin(false) : undefined} />
         ) : (
-          <Landing onLogin={() => setShowLogin(true)} onAcademics={() => setShowPublicAcademics(true)} />
+          <Landing onLogin={() => setShowLogin(true)} />
         )}
       </>
     );

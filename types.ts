@@ -316,9 +316,23 @@ export interface Appointment {
   date: string;
   time: string;
   durationMinutes?: number;
-  type: 'In-Person Clinic' | 'Telemedicine Video Consult' | 'Tele-Medicine Video' | 'International Referral Review' | 'International Board Review' | 'Follow-up Checkup' | 'Follow-Up';
-  status: 'Scheduled' | 'Checked-In' | 'In Consultation' | 'Completed' | 'Cancelled';
+  type: 
+    | 'Diagnostic Workup & Clinical Evaluation'
+    | 'Specialized Treatment & Surgery'
+    | 'In-Person Hospital Admission'
+    | 'Post-Treatment Follow-Up & Monitoring'
+    | 'Telemedicine Video Consult'
+    | 'International Board Review'
+    | 'In-Person Clinic'
+    | 'Tele-Medicine Video'
+    | 'Follow-Up'
+    | string;
+  status: 'Scheduled' | 'Checked-In' | 'In Consultation' | 'In Treatment / Surgery' | 'Post-Procedure Recovery' | 'Completed' | 'Cancelled';
   roomOrLink: string;
+  clinicalScope?: 'Diagnostic Workup' | 'Surgical & Interventional Treatment' | 'Hospital In-Patient Care' | 'Post-Procedure Follow-Up & Monitoring' | 'Specialist Consultation';
+  treatmentPlanSummary?: string;
+  followUpTimeline?: string;
+  accompanimentRequired?: boolean;
   soapSubjective?: string;
   soapObjective?: string;
   soapAssessment?: string;
@@ -328,6 +342,7 @@ export interface Appointment {
   doctorStampVerified?: boolean;
   doctorDigitalStamp?: string;
   consultationFee?: number;
+  medicalCareFee?: number;
   notes?: string;
 }
 

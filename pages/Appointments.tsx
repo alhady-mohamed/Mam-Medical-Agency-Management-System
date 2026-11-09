@@ -53,9 +53,9 @@ export const Appointments: React.FC = () => {
 
   const availableTabs = useMemo(() => {
     const tabs = [
-      { id: 'Schedule & Queue', label: isSo ? 'Jadwalka Ballamaha & Safka' : 'Schedule & Queue', icon: Calendar },
-      { id: 'Clinical SOAP Consult', label: isSo ? 'La-talinta Dhakhtarka (SOAP)' : 'Clinical SOAP Consult', icon: Stethoscope },
-      { id: 'E-Prescriptions', label: isSo ? 'Warqadaha Daawada (E-Rx)' : 'E-Prescriptions', icon: Pill }
+      { id: 'Schedule & Queue', label: isSo ? 'Jadwalka Daryeelka & Ballamaha' : 'Care Encounters & Schedule', icon: Calendar },
+      { id: 'Clinical SOAP Consult', label: isSo ? 'Baadhitaanka, Daweynta & SOAP' : 'Clinical Workup, Treatment & SOAP', icon: Stethoscope },
+      { id: 'E-Prescriptions', label: isSo ? 'Warqadaha Daawada & Qorshaha' : 'E-Prescriptions & Care Regimen', icon: Pill }
     ];
     return tabs.filter(tab => canAccessTab('appointments', tab.id));
   }, [canAccessTab, isSo]);
@@ -90,15 +90,18 @@ export const Appointments: React.FC = () => {
     instructions: ''
   });
 
-  // New Appointment Form State
+  // New Clinical Encounter / Treatment Care Form State
   const [newAptForm, setNewAptForm] = useState({
     patientId: patients[0]?.id || '',
     doctorId: doctors[0]?.id || '',
     translatorId: translators[0]?.id || '',
     date: new Date().toISOString().split('T')[0],
     time: '10:30 AM',
-    type: 'Tele-Medicine Video' as Appointment['type'],
-    roomOrLink: 'Medi-Bridge Tele-Consult Room #1'
+    type: 'Diagnostic Workup & Clinical Evaluation' as Appointment['type'],
+    clinicalScope: 'Diagnostic Workup' as NonNullable<Appointment['clinicalScope']>,
+    treatmentPlanSummary: '',
+    followUpTimeline: 'Weekly follow-up and monitoring',
+    roomOrLink: 'Medi-Bridge Hospital Wing A / Diagnostic Suite #2'
   });
 
   const handleSelectAppointmentForConsult = (apt: Appointment) => {
@@ -189,17 +192,21 @@ export const Appointments: React.FC = () => {
       date: newAptForm.date,
       time: newAptForm.time,
       type: newAptForm.type,
+      clinicalScope: newAptForm.clinicalScope,
+      treatmentPlanSummary: newAptForm.treatmentPlanSummary,
+      followUpTimeline: newAptForm.followUpTimeline,
       status: 'Scheduled',
       roomOrLink: newAptForm.roomOrLink,
       doctorDigitalStamp: doc.digitalStampCode,
       prescriptions: [],
-      consultationFee: doc.consultationFee
+      consultationFee: doc.consultationFee,
+      medicalCareFee: doc.consultationFee
     };
     addAppointment(created);
     setShowNewModal(false);
     addNotification({
-      title: isSo ? 'Ballan Cusub Waa La Qabtay' : 'New Consultation Scheduled',
-      message: `${created.patientName} with ${created.doctorName} on ${created.date} at ${created.time}`,
+      title: isSo ? 'Daryeel Caafimaad / Ballan Cusub Waa La Diiwaan-geliyay' : 'Clinical Encounter & Care Scheduled',
+      message: `${created.patientName} with ${created.doctorName} — ${created.type}`,
       type: 'success'
     });
   };
@@ -230,12 +237,12 @@ export const Appointments: React.FC = () => {
           </div>
           <div>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              {isSo ? 'Ballamaha Bukaanka, SOAP & Warqadaha Daawada' : 'Appointments, Clinical SOAP & E-Prescriptions'}
+              {isSo ? 'Daryeelka Caafimaadka, Daweynta, SOAP & Dabagalka' : 'Clinical Encounters, Treatment, SOAP & Follow-Up'}
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               {isSo
-                ? 'Jadwalka la-talinta dhakhaatiirta, diiwaanka SOAP (ICD-10), iyo warqadaha daawada rasmiga ah'
-                : 'Schedule specialist consultations, document structured SOAP notes with ICD-10 indexing, and issue stamped e-prescriptions'}
+                ? 'Isku-xidhka bukaanka, dhakhtarka iyo turjubaanka ee baadhitaanka, qalliinka, daweynta, iyo la-socodka joogtada ah ee xaaladda caafimaad'
+                : 'Connecting patient, specialist, and medical interpreter across diagnostic workup, surgical care, inpatient admission, and post-treatment monitoring'}
             </p>
           </div>
         </div>
@@ -1264,32 +1271,89 @@ export const Appointments: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Nooca La-talinta' : 'Consultation Mode'}
+                    {isSo ? 'Nooca Daryeelka & Ujeeddada Booqashada (Clinical Encounter Scope) *' : 'Clinical Service Scope & Encounter Type *'}
                   </label>
                   <select
                     value={newAptForm.type}
                     onChange={e => setNewAptForm({ ...newAptForm, type: e.target.value as Appointment['type'] })}
-                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                   >
-                    <option value="Tele-Medicine Video">Tele-Medicine Video</option>
-                    <option value="In-Person Clinic">In-Person Clinic</option>
-                    <option value="International Board Review">International Board Review</option>
-                    <option value="Follow-Up">Follow-Up</option>
+                    <option value="Diagnostic Workup & Clinical Evaluation">
+                      {isSo ? '🔬 Baadhitaan & Qiimeyn Caafimaad (Diagnostic Workup & Evaluation)' : '🔬 Diagnostic Workup & Clinical Evaluation'}
+                    </option>
+                    <option value="Specialized Treatment & Surgery">
+                      {isSo ? '💉 Daweyn & Qalliin Takhasus leh (Specialized Treatment & Surgery)' : '💉 Specialized Treatment & Surgery'}
+                    </option>
+                    <option value="In-Person Hospital Admission">
+                      {isSo ? '🏥 Jiifis & Daaweyn Cisbitaalka Dhexdiisa (In-Patient Admission)' : '🏥 In-Person Hospital Admission'}
+                    </option>
+                    <option value="Post-Treatment Follow-Up & Monitoring">
+                      {isSo ? '📋 Dabagal Caafimaad & La-socodka Xaaladda (Post-Treatment Follow-Up)' : '📋 Post-Treatment Follow-Up & Monitoring'}
+                    </option>
+                    <option value="In-Person Clinic">
+                      {isSo ? '🩺 Booqasho Toos ah oo Dhakhtar (In-Person Clinical Exam)' : '🩺 In-Person Clinical Exam'}
+                    </option>
+                    <option value="Tele-Medicine Video">
+                      {isSo ? '📹 La-talin Muuqaal ah & Turjumaad (Tele-Medicine Video)' : '📹 Tele-Medicine Video & Translation'}
+                    </option>
+                    <option value="International Board Review">
+                      {isSo ? '🌍 Dib-u-eegista Guddiga Caafimaadka ee Caalamiga' : '🌍 International Referral Board Review'}
+                    </option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Qolka ama Linkiga' : 'Clinic Room / Tele-Link'}
+                    {isSo ? 'Qeybta Cisbitaalka / Qolka Qalliinka / Waadhka / Linkiga' : 'Hospital Wing / Operating Room / Ward / Tele-Link'}
                   </label>
                   <input
                     type="text"
                     value={newAptForm.roomOrLink}
                     onChange={e => setNewAptForm({ ...newAptForm, roomOrLink: e.target.value })}
+                    placeholder="e.g., Surgery Suite #3, Oncology Ward 4B, or Tele-Link"
                     className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                   />
+                </div>
+              </div>
+
+              {/* Comprehensive Care Coordination Note */}
+              <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-900/40 text-xs space-y-2">
+                <div className="flex items-center gap-2 font-bold text-indigo-900 dark:text-indigo-200">
+                  <Stethoscope size={15} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <span>{isSo ? 'Daryeelka Buuxa ee Bukaanka (Baadhitaan, Daweyn, Qalliin & La-socod)' : 'Full Continuum of Care (Diagnostics, Surgery, Ward & Follow-Up)'}</span>
+                </div>
+                <p className="text-[11px] text-indigo-700 dark:text-indigo-300 leading-relaxed">
+                  {isSo
+                    ? 'Turjubaanka caafimaadka iyo dhakhtarku waxay bukaanka wehelinayaan inta lagu guda jiro baadhitaannada shaybaarka iyo sawirrada (CT/MRI), qalliinka takhasuska ah, jiifiska cisbitaalka, iyo dabagalka joogtada ah ee xaaladdiisa.'
+                    : 'The medical interpreter and specialist doctor accompany the patient through diagnostic labs/imaging, surgical interventions, inpatient recovery, and ongoing post-procedure monitoring.'}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400 mb-1">
+                      {isSo ? 'Jadwalka Dabagalka & La-socodka Xaaladda' : 'Follow-Up & Monitoring Timeline'}
+                    </label>
+                    <input
+                      type="text"
+                      value={newAptForm.followUpTimeline}
+                      onChange={e => setNewAptForm({ ...newAptForm, followUpTimeline: e.target.value })}
+                      placeholder={isSo ? 'Tusaale: 7 Maalmood kadib qalliinka, dabagal bil kasta' : 'e.g., 7 days post-op, then monthly review'}
+                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400 mb-1">
+                      {isSo ? 'Qorshaha Daweynta & Ujeeddada Qalliinka' : 'Treatment & Surgical Procedure Scope'}
+                    </label>
+                    <input
+                      type="text"
+                      value={newAptForm.treatmentPlanSummary}
+                      onChange={e => setNewAptForm({ ...newAptForm, treatmentPlanSummary: e.target.value })}
+                      placeholder={isSo ? 'Tusaale: Coronary angioplasty, biopsy, ama physical therapy' : 'e.g., Diagnostic angiogram, stent placement, post-op rehab'}
+                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    />
+                  </div>
                 </div>
               </div>
 
