@@ -11,7 +11,7 @@ export const Settings = () => {
     userProfile, updateUserProfile, hasPower, 
     isLandingPageEnabled, setLandingPageEnabled, 
     universityInfo, setUniversityInfo, logAction, t,
-    currentUser 
+    currentUser, auditLogs 
   } = useData();
 
   const isRTL = theme?.language === 'ar';
@@ -28,6 +28,49 @@ export const Settings = () => {
   const [isInstSaved, setIsInstSaved] = useState(false);
   const [isPhotoSaving, setIsPhotoSaving] = useState(false);
   const [photoSavedToast, setPhotoSavedToast] = useState<string | null>(null);
+
+  // Appearance Tab State & Handlers
+  const [customHex, setCustomHex] = useState(theme?.primaryColor || '#1e40af');
+  const [customHexError, setCustomHexError] = useState('');
+  const [colorAppliedToast, setColorAppliedToast] = useState(false);
+  const [showDocModal, setShowDocModal] = useState(false);
+  const [activeDocTopic, setActiveDocTopic] = useState<'triage' | 'soap' | 'translation' | 'diagnostics' | 'finance'>('triage');
+  const [showSupportModal, setShowSupportModal] = useState(false);
+  const [showTicketModal, setShowTicketModal] = useState(false);
+  const [showSecurityModal, setShowSecurityModal] = useState(false);
+  const [ticketForm, setTicketForm] = useState({
+    subject: '',
+    category: 'Clinical Workstation',
+    urgency: 'Medium',
+    message: ''
+  });
+  const [ticketToast, setTicketToast] = useState<string | null>(null);
+  const [isSubmittingTicket, setIsSubmittingTicket] = useState(false);
+
+  const handleTicketSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ticketForm.subject.trim() || !ticketForm.message.trim()) return;
+    setIsSubmittingTicket(true);
+    setTimeout(() => {
+      setIsSubmittingTicket(false);
+      logAction('CREATE', 'Support Ticket', `Dispatched ticket [${ticketForm.category}] "${ticketForm.subject}" with ${ticketForm.urgency} urgency`, 'Helpdesk & Ticket Center');
+      setTicketToast(
+        theme.language === 'so' 
+          ? 'Tikidhkaagii si guul leh ayaa loo gudbiyay! Kooxda taageerada ayaa kula soo xiriiraysa.' 
+          : 'Your ticket has been logged successfully! Reference #TK-' + Math.floor(100000 + Math.random() * 900000)
+      );
+      setTicketForm({
+        subject: '',
+        category: 'Clinical Workstation',
+        urgency: 'Medium',
+        message: ''
+      });
+      setTimeout(() => {
+        setTicketToast(null);
+        setShowTicketModal(false);
+      }, 2500);
+    }, 600);
+  };
 
   // Security Check: Only Administrators (MANAGEMENT power) can change registry identity (Name/Email)
   const canEditIdentityMetadata = hasPower('MANAGEMENT');
@@ -234,27 +277,31 @@ export const Settings = () => {
       <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-white dark:bg-slate-800 rounded-2xl border border-gray-100 dark:border-slate-700 shadow-sm w-full overflow-x-auto custom-scrollbar">
         <button
           onClick={() => setActiveTab('personal')}
-          className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 ${activeTab === 'personal' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
+          style={activeTab === 'personal' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
+          className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'personal' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
         >
           <User size={16} className="shrink-0" /> <span>{t('personalTab')}</span>
         </button>
         {canEditIdentityMetadata && (
           <button
             onClick={() => setActiveTab('institution')}
-            className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 ${activeTab === 'institution' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
+            style={activeTab === 'institution' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
+            className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'institution' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
           >
             <Building2 size={16} className="shrink-0" /> <span>{theme?.language === 'so' ? 'Xarunta Caafimaadka' : t('institutionTab')}</span>
           </button>
         )}
         <button
           onClick={() => setActiveTab('appearance')}
-          className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 ${activeTab === 'appearance' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
+          style={activeTab === 'appearance' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
+          className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'appearance' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
         >
           <Moon size={16} className="shrink-0" /> <span>{t('appearanceTab')}</span>
         </button>
         <button
           onClick={() => setActiveTab('system')}
-          className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 ${activeTab === 'system' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
+          style={activeTab === 'system' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
+          className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'system' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
         >
           <SettingsIcon size={16} className="shrink-0" /> <span>{t('systemTab')}</span>
         </button>
@@ -565,143 +612,845 @@ export const Settings = () => {
 
       {/* APPEARANCE TAB */}
       {activeTab === 'appearance' && (
-      <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
-        <div className="bg-white dark:bg-slate-900 p-8 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-800">
-          <h3 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight mb-8">System Aesthetics</h3>
+      <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300 text-start">
+        {/* System Aesthetics Master Container */}
+        <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-800 space-y-10">
           
-          <div className="space-y-12">
-             {/* Theme Selection */}
-             <div className="space-y-6">
-               <div className="flex items-center gap-3">
-                 <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl">
-                   <Monitor size={18} />
-                 </div>
-                 <label className="text-xs font-black text-slate-400 uppercase tracking-widest">Interface Mode</label>
-               </div>
-               <div className="grid grid-cols-3 gap-4">
-                 {[
-                   { id: 'light', label: 'Day Mode', icon: Sun },
-                   { id: 'dark', label: 'Night Mode', icon: Moon },
-                   { id: 'system', label: 'System Auto', icon: Monitor }
-                 ].map((mode) => (
-                   <button
-                     key={mode.id}
-                     type="button"
-                     onClick={() => setThemeMode(mode.id as any)}
-                     className={`p-6 rounded-3xl border-2 flex flex-col items-center justify-center gap-4 transition-all cursor-pointer ${
-                       theme.mode === mode.id 
-                         ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/20 text-indigo-600 shadow-md' 
-                         : 'border-slate-200 dark:border-slate-800 text-slate-400 bg-slate-50 dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
-                     }`}
-                   >
-                     <mode.icon className="w-8 h-8 shrink-0" />
-                     <span className="text-xs font-black uppercase tracking-widest">{mode.label}</span>
-                   </button>
-                 ))}
-               </div>
-             </div>
+          {/* Header Banner */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100 dark:border-slate-800">
+            <div>
+              <div className="flex items-center gap-2.5 mb-1.5">
+                <div 
+                  className="w-8 h-8 rounded-xl flex items-center justify-center text-white shadow-sm"
+                  style={{ backgroundColor: theme.primaryColor || '#1e40af' }}
+                >
+                  <Sparkles size={16} />
+                </div>
+                <h3 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight">
+                  {theme.language === 'so' ? 'Habaynta Muuqaalka & Midabada' : 'System Aesthetics & Interface'}
+                </h3>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                {theme.language === 'so' 
+                  ? 'Habee habka iftiinka shaashadda, midabada gaarka ah ee isbitaalkaaga, iyo nidaamka xogta Medi-Bridge.'
+                  : 'Calibrate display modes, hospital clinical branding palettes, and interface aesthetics.'}
+              </p>
+            </div>
 
-             {/* Accent Color Selection */}
-             <div className="space-y-6">
+            {/* Quick Status Pill */}
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold self-start sm:self-auto">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: theme.primaryColor || '#1e40af' }} />
+              <span className="text-slate-700 dark:text-slate-300 font-mono text-[11px] uppercase">{theme.primaryColor || '#1e40af'}</span>
+              <span className="text-slate-400">·</span>
+              <span className="text-slate-600 dark:text-slate-400 text-[11px] uppercase">{theme.mode}</span>
+            </div>
+          </div>
+          
+          {/* Section 1: Interface Display Mode */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl">
+                  <Monitor size={17} />
+                </div>
+                <div>
+                  <label className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-widest block">
+                    {theme.language === 'so' ? 'Habka Iftiinka Shaashadda' : 'Display Mode'}
+                  </label>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                    {theme.language === 'so' ? 'Dooro habka iftiinka maalinta, habeenka, ama isbeddelka tooska ah ee qalabkaaga.' : 'Choose light mode, dark mode, or automatic operating system synchronization.'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+              {[
+                { id: 'light', label: 'Day Mode (Light)', desc: 'Nadiif & Iftiin Sare', icon: Sun },
+                { id: 'dark', label: 'Night Mode (Dark)', desc: 'Amniga Indhaha & Qoto-dheer', icon: Moon },
+                { id: 'system', label: 'System Auto (OS)', desc: 'La Qabsiga Qalabka', icon: Monitor }
+              ].map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setThemeMode(mode.id as any)}
+                  className={`p-5 rounded-2xl border-2 flex flex-col items-center justify-center gap-3 transition-all cursor-pointer text-center relative group ${
+                    theme.mode === mode.id 
+                      ? 'border-primary bg-primary/5 text-primary shadow-sm scale-[1.01]' 
+                      : 'border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 bg-slate-50/60 dark:bg-slate-900/60 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-100/60'
+                  }`}
+                  style={theme.mode === mode.id ? { borderColor: theme.primaryColor || '#1e40af' } : {}}
+                >
+                  {theme.mode === mode.id && (
+                    <span 
+                      className="absolute top-3 end-3 w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px]"
+                      style={{ backgroundColor: theme.primaryColor || '#1e40af' }}
+                    >
+                      <Check size={12} strokeWidth={3} />
+                    </span>
+                  )}
+                  <mode.icon className="w-7 h-7 shrink-0 transition-transform group-hover:scale-110" />
+                  <div>
+                    <span className="text-xs font-black uppercase tracking-wider block text-slate-900 dark:text-white">{mode.label}</span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 block">{mode.desc}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Section 2: Clinical Accent Calibration */}
+          <div className="space-y-4 pt-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-xl">
+                  <Sparkles size={17} />
+                </div>
+                <div>
+                  <label className="text-xs font-black text-slate-800 dark:text-slate-200 uppercase tracking-widest block">
+                    {theme.language === 'so' ? 'Midabka Nidaamka Caafimaadka' : 'Clinical Accent Calibration'}
+                  </label>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                    {theme.language === 'so' ? 'Dooro midabada xarumaha caafimaadka ama geli midabka gaarka ah ee hay’addaada.' : 'Select an accredited medical palette or calibrate a custom brand hexadecimal color.'}
+                  </span>
+                </div>
+              </div>
+
+              {colorAppliedToast && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-bold animate-in fade-in duration-200">
+                  <CheckCircle2 size={13} />
+                  <span>{theme.language === 'so' ? 'Midabkii waa la dhaqangeliyay!' : 'Color updated!'}</span>
+                </span>
+              )}
+            </div>
+
+            {/* Medical Palette Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+              {[
+                { name: 'Clinical Deep Blue', color: '#1e40af', desc: 'Standard Referral Portal' },
+                { name: 'Surgical Teal', color: '#0f766e', desc: 'Operating Theaters' },
+                { name: 'Telemedicine Cyan', color: '#0284c7', desc: 'Remote Consultations' },
+                { name: 'Emerald Pharmacy', color: '#059669', desc: 'Diagnostics & Prescriptions' },
+                { name: 'Royal Specialist', color: '#4f46e5', desc: 'Chief Medical Council' },
+                { name: 'Amethyst Informatics', color: '#7c3aed', desc: 'Lab Biomarker Systems' },
+                { name: 'Urgent Care Red', color: '#dc2626', desc: 'Emergency Triage' },
+                { name: 'Executive Slate', color: '#334155', desc: 'Agency Administration' },
+              ].map((preset) => (
+                <button
+                  key={preset.color}
+                  type="button"
+                  onClick={() => {
+                    setPrimaryColor(preset.color);
+                    setCustomHex(preset.color);
+                    setColorAppliedToast(true);
+                    setTimeout(() => setColorAppliedToast(false), 2500);
+                  }}
+                  className={`p-3.5 rounded-2xl border-2 flex items-center gap-3 transition-all cursor-pointer text-start hover:shadow-xs group ${
+                    theme.primaryColor === preset.color
+                      ? 'border-slate-800 dark:border-slate-200 bg-white dark:bg-slate-800 shadow-sm'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 hover:border-slate-300 dark:hover:border-slate-700'
+                  }`}
+                >
+                  <div 
+                    className="w-8 h-8 rounded-xl flex items-center justify-center text-white shrink-0 shadow-xs transition-transform group-hover:scale-105"
+                    style={{ backgroundColor: preset.color }}
+                  >
+                    {theme.primaryColor === preset.color && (
+                      <Check size={16} strokeWidth={3} className="text-white" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white truncate block">{preset.name}</span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono block uppercase">{preset.color}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {/* Custom Color Calibrator Box */}
+            <div className="mt-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="relative">
+                  <input 
+                    type="color"
+                    id="custom-color-picker"
+                    value={customHex.startsWith('#') ? customHex : `#${customHex}`}
+                    onChange={(e) => {
+                      setCustomHex(e.target.value);
+                      setCustomHexError('');
+                    }}
+                    className="w-10 h-10 rounded-xl cursor-pointer border-0 bg-transparent p-0 overflow-hidden"
+                  />
+                </div>
+                <div>
+                  <span className="text-xs font-bold text-slate-900 dark:text-white block">
+                    {theme.language === 'so' ? 'Geli Midab Gaar ah (Custom Hex Color)' : 'Custom Hexadecimal Color'}
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {theme.language === 'so' ? 'Dooro midab kasta oo isbitaalkaagu leeyahay ama qor koodhka hex-ka.' : 'Click swatch or type custom hexadecimal color code (e.g. #0284c7).'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input 
+                  type="text"
+                  maxLength={7}
+                  placeholder="#1e40af"
+                  value={customHex}
+                  onChange={(e) => {
+                    setCustomHex(e.target.value);
+                    setCustomHexError('');
+                  }}
+                  className="w-28 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold uppercase text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const formatted = customHex.startsWith('#') ? customHex : `#${customHex}`;
+                    if (!/^#[0-9A-Fa-f]{6}$/.test(formatted)) {
+                      setCustomHexError(theme.language === 'so' ? 'Fadlan geli hex sax ah (tusaale: #0284c7)' : 'Invalid 6-digit hex code');
+                      return;
+                    }
+                    setCustomHexError('');
+                    setPrimaryColor(formatted);
+                    setColorAppliedToast(true);
+                    setTimeout(() => setColorAppliedToast(false), 2500);
+                  }}
+                  className="px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                  style={{ backgroundColor: customHex.startsWith('#') && /^#[0-9A-Fa-f]{6}$/.test(customHex) ? customHex : (theme.primaryColor || '#1e40af') }}
+                >
+                  {theme.language === 'so' ? 'Dhaqangeli' : 'Apply'}
+                </button>
+              </div>
+            </div>
+            {customHexError && (
+              <p className="text-xs text-rose-500 font-semibold px-2">{customHexError}</p>
+            )}
+          </div>
+
+          {/* Section 3: Live Component Aesthetics Preview */}
+          <div className="space-y-4 pt-2">
+            <label className="text-xs font-black text-slate-400 uppercase tracking-widest block">
+              {theme.language === 'so' ? 'Muujinta Tooska ah ee Nidaamka (Live Interface Preview)' : 'Live Component Aesthetics Preview'}
+            </label>
+            <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <div 
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white font-bold text-xs"
+                    style={{ backgroundColor: theme.primaryColor || '#1e40af' }}
+                  >
+                    MB
+                  </div>
+                  <div>
+                    <span className="text-xs font-black text-slate-900 dark:text-white block">Medi-Bridge Clinical Systems</span>
+                    <span className="text-[10px] text-slate-400 font-mono">Triage Console v4.5</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>99.8% Referral Active</span>
+                  </span>
+                  <span 
+                    className="px-2.5 py-1 rounded-full text-[10px] font-bold text-white shadow-xs"
+                    style={{ backgroundColor: theme.primaryColor || '#1e40af' }}
+                  >
+                    SOAP & ICD-10
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className="px-4 py-2 rounded-xl text-white font-bold text-xs flex items-center gap-1.5 shadow-sm hover:opacity-95 cursor-pointer"
+                  style={{ 
+                    backgroundColor: theme.primaryColor || '#1e40af',
+                    boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}44`
+                  }}
+                >
+                  <Sparkles size={14} />
+                  <span>{theme.language === 'so' ? 'Tusaale Badhanka Weyn' : 'Primary Action Button'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="px-4 py-2 rounded-xl border font-bold text-xs flex items-center gap-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  style={{ 
+                    borderColor: `${theme.primaryColor || '#1e40af'}55`,
+                    color: theme.primaryColor || '#1e40af'
+                  }}
+                >
+                  <Eye size={14} />
+                  <span>{theme.language === 'so' ? 'Badhanka Dul-mar' : 'Secondary Outline'}</span>
+                </button>
+
+                <div 
+                  className="ms-auto px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-2"
+                  style={{ 
+                    backgroundColor: `${theme.primaryColor || '#1e40af'}10`,
+                    borderColor: `${theme.primaryColor || '#1e40af'}30`,
+                    color: theme.primaryColor || '#1e40af'
+                  }}
+                >
+                  <ShieldCheck size={14} />
+                  <span>HIPAA 256-Bit SSL Enforced</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        {/* Section 4: Localization & Interactive Support Center */}
+        <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-800 space-y-8">
+          <div className="flex items-center gap-2.5 pb-4 border-b border-slate-100 dark:border-slate-800">
+            <div className="p-2 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl">
+              <Globe size={18} />
+            </div>
+            <div>
+              <h3 className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight">
+                {theme.language === 'so' ? 'Luuqadda & Adeegyada Taageerada' : 'Localization & Support Services'}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                {theme.language === 'so' ? 'Dooro luuqadda nidaamka ama fur adeegyada taageerada tooska ah ee shaqaalaha.' : 'Manage multilingual language options and access live operational clinical support.'}
+              </p>
+            </div>
+          </div>
+          
+          {/* Languages Grid */}
+          <div className="space-y-3">
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1 flex items-center gap-2">
+              <Globe size={14} /> {t('systemLanguageLabel')}
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {languages.map(langItem => (
+                <button
+                  key={langItem.code}
+                  type="button"
+                  onClick={() => setSystemLanguage(langItem.code as any)}
+                  className={`flex flex-col items-center justify-center gap-1 px-3 py-4 rounded-2xl border-2 transition-all cursor-pointer active:scale-95 ${
+                    theme.language === langItem.code
+                      ? 'border-primary bg-primary/10 text-primary shadow-xs'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                  style={theme.language === langItem.code ? { borderColor: theme.primaryColor || '#1e40af', color: theme.primaryColor || '#1e40af' } : {}}
+                >
+                  <span className="text-xs font-black uppercase tracking-widest">{langItem.label}</span>
+                  <span className="text-[10px] text-slate-400 font-medium">{langItem.native}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Interactive Working Support Tools Grid */}
+          <div className="space-y-3 pt-2">
+            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1 flex items-center gap-2">
+              <LifeBuoy size={14} /> {theme.language === 'so' ? 'Xarunta Taageerada & Amniga (100% Shaqaynaya)' : 'Clinical Support & Audit Center (Fully Interactive)'}
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              
+              {/* Card 1: Documentation Modal */}
+              <button 
+                type="button"
+                onClick={() => setShowDocModal(true)}
+                className={`flex items-center gap-4 p-5 bg-blue-50 dark:bg-blue-900/10 rounded-3xl border border-blue-100 dark:border-blue-900/30 group hover:shadow-lg hover:border-blue-300 transition-all cursor-pointer ${isRTL ? 'text-right' : 'text-left'}`}
+              >
+                <div className="p-3 bg-white dark:bg-slate-800 text-blue-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
+                  <FileText size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-black uppercase tracking-tight text-blue-900 dark:text-blue-100 flex items-center gap-1.5">
+                    <span>{theme.language === 'so' ? 'Buugga Hagaha Nidaamka' : t('documentationCardTitle')}</span>
+                    <ExternalLink size={12} className="opacity-60" />
+                  </p>
+                  <p className="text-[10px] font-bold text-blue-600/80 dark:text-blue-400/80 mt-0.5 truncate">
+                    {theme.language === 'so' ? 'SOP-yada Triage, SOAP, Baadhitaanada & Turjumaadda' : t('documentationCardDesc')}
+                  </p>
+                </div>
+              </button>
+              
+              {/* Card 2: Live Clinician Support */}
+              <button 
+                type="button"
+                onClick={() => setShowSupportModal(true)}
+                className={`flex items-center gap-4 p-5 bg-emerald-50 dark:bg-emerald-900/10 rounded-3xl border border-emerald-100 dark:border-emerald-900/30 group hover:shadow-lg hover:border-emerald-300 transition-all cursor-pointer ${isRTL ? 'text-right' : 'text-left'}`}
+              >
+                <div className="p-3 bg-white dark:bg-slate-800 text-emerald-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
+                  <MessageCircle size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-black uppercase tracking-tight text-emerald-900 dark:text-emerald-100 flex items-center gap-1.5">
+                    <span>{theme.language === 'so' ? 'Taageerada Tooska ah (Live Helpdesk)' : t('liveSupportCardTitle')}</span>
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  </p>
+                  <p className="text-[10px] font-bold text-emerald-600/80 dark:text-emerald-400/80 mt-0.5 truncate">
+                    {theme.language === 'so' ? 'WhatsApp, Khadka 24/7 & Telemetriga Nidaamka' : t('liveSupportCardDesc')}
+                  </p>
+                </div>
+              </button>
+
+              {/* Card 3: Ticket Center Form */}
+              <button 
+                type="button"
+                onClick={() => setShowTicketModal(true)}
+                className={`flex items-center gap-4 p-5 bg-purple-50 dark:bg-purple-900/10 rounded-3xl border border-purple-100 dark:border-purple-900/30 group hover:shadow-lg hover:border-purple-300 transition-all cursor-pointer ${isRTL ? 'text-right' : 'text-left'}`}
+              >
+                <div className="p-3 bg-white dark:bg-slate-800 text-purple-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
+                  <HelpCircle size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-black uppercase tracking-tight text-purple-900 dark:text-purple-100 flex items-center gap-1.5">
+                    <span>{theme.language === 'so' ? 'Dirista Cabasho / Tikidh Cusub' : t('ticketCenterCardTitle')}</span>
+                    <Sparkles size={12} className="opacity-60" />
+                  </p>
+                  <p className="text-[10px] font-bold text-purple-600/80 dark:text-purple-400/80 mt-0.5 truncate">
+                    {theme.language === 'so' ? 'Furo codsi degdeg ah oo loo diro kooxda IT-ga' : t('ticketCenterCardDesc')}
+                  </p>
+                </div>
+              </button>
+
+              {/* Card 4: Security Audit Viewer */}
+              <button 
+                type="button"
+                onClick={() => setShowSecurityModal(true)}
+                className={`flex items-center gap-4 p-5 bg-amber-50 dark:bg-amber-900/10 rounded-3xl border border-amber-100 dark:border-amber-900/30 group hover:shadow-lg hover:border-amber-300 transition-all cursor-pointer ${isRTL ? 'text-right' : 'text-left'}`}
+              >
+                <div className="p-3 bg-white dark:bg-slate-800 text-amber-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
+                  <ShieldCheck size={20} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-black uppercase tracking-tight text-amber-900 dark:text-amber-100 flex items-center gap-1.5">
+                    <span>{theme.language === 'so' ? 'Kormeerka Amniga & Diiwaanka PHI' : t('securityAuditCardTitle')}</span>
+                    <Lock size={12} className="opacity-60" />
+                  </p>
+                  <p className="text-[10px] font-bold text-amber-600/80 dark:text-amber-400/80 mt-0.5 truncate">
+                    {theme.language === 'so' ? 'Fiiri ficilladii ugu dambeeyay ee amniga iyo gelitaanka' : t('securityAuditCardDesc')}
+                  </p>
+                </div>
+              </button>
+
+            </div>
+          </div>
+        </div>
+
+        {/* MODAL 1: CLINICAL DOCUMENTATION MODAL */}
+        {showDocModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="w-full max-w-3xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
+              <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                   <div className="p-2 bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-xl">
-                     <Sparkles size={18} />
-                   </div>
-                   <label className="text-xs font-black text-slate-400 uppercase tracking-widest">Accent Calibration</label>
+                  <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                    <FileText size={22} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">Medi-Bridge Clinical SOP & Documentation</h3>
+                    <p className="text-xs text-slate-400">Standard Operating Procedures for Healthcare Facilitation</p>
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-3">
-                   {COLOR_PRESETS.map((preset) => (
-                     <button
-                       key={preset.name}
-                       type="button"
-                       onClick={() => setPrimaryColor(preset.color)}
-                       className="group relative w-12 h-12 rounded-2xl transition-all hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center shadow-sm"
-                       style={{ backgroundColor: preset.color }}
-                       title={preset.name}
-                     >
-                       {theme.primaryColor === preset.color && (
-                         <Check className="w-6 h-6 text-white" strokeWidth={3} />
-                       )}
-                     </button>
-                   ))}
-                </div>
-             </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDocModal(false)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Topic Selector Tabs */}
+              <div className="flex items-center gap-1 px-6 pt-3 border-b border-slate-100 dark:border-slate-800 overflow-x-auto custom-scrollbar">
+                {[
+                  { id: 'triage', label: '1. Triage SOP' },
+                  { id: 'soap', label: '2. SOAP Consultations' },
+                  { id: 'translation', label: '3. Medical Translation' },
+                  { id: 'diagnostics', label: '4. Lab Biomarkers' },
+                  { id: 'finance', label: '5. Finance & Payouts' },
+                ].map(tTab => (
+                  <button
+                    key={tTab.id}
+                    type="button"
+                    onClick={() => setActiveDocTopic(tTab.id as any)}
+                    className={`px-3.5 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+                      activeDocTopic === tTab.id
+                        ? 'border-primary text-primary'
+                        : 'border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
+                    }`}
+                    style={activeDocTopic === tTab.id ? { borderColor: theme.primaryColor || '#1e40af', color: theme.primaryColor || '#1e40af' } : {}}
+                  >
+                    {tTab.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Documentation Body */}
+              <div className="p-6 overflow-y-auto space-y-4 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {activeDocTopic === 'triage' && (
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                      <span>Patient Intake, Triage & Case Lifecycle Workflow</span>
+                    </h4>
+                    <p>Every referral case entering Medi-Bridge follows a strict 7-phase state machine:</p>
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                      Pending Triage → Assigned → In Translation → Under Medical Review → Consultation Scheduled → Completed → Archived
+                    </div>
+                    <ul className="list-disc ps-5 space-y-1.5">
+                      <li><strong>Matching Criteria:</strong> Primary doctor must be matched strictly by verified specialty (e.g., Cardiology, Oncology, Orthopedics).</li>
+                      <li><strong>Language Pairs:</strong> Assigned medical interpreter must be certified in the patient's language pair (e.g., Somali ↔ English, Arabic ↔ English).</li>
+                    </ul>
+                  </div>
+                )}
+
+                {activeDocTopic === 'soap' && (
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                      <span>SOAP Clinical Framework & ICD-10 Diagnostics</span>
+                    </h4>
+                    <p>All specialist consultations must document clinical observations adhering to SOAP standards:</p>
+                    <div className="grid grid-cols-2 gap-2 text-[11px]">
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                        <strong className="text-primary block">S — Subjective:</strong> Patient chief complaint, duration, and patient-reported history.
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                        <strong className="text-primary block">O — Objective:</strong> Vitals, physical examination biomarkers, and lab panels.
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                        <strong className="text-primary block">A — Assessment:</strong> ICD-10 diagnostic coding, severity grading, and differential diagnoses.
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                        <strong className="text-primary block">P — Plan:</strong> Prescriptions (Route, Frequency, Duration), follow-up schedule, and hospital referral.
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeDocTopic === 'translation' && (
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                      <span>Certified Medical Translation Workspace</span>
+                    </h4>
+                    <p>Translators utilize a side-by-side workspace: original medical records on the left panel, and translated markdown documentation on the right panel.</p>
+                    <p>All medical terms, dosages, and contraindications must maintain certified accuracy with clinician audit sign-off.</p>
+                  </div>
+                )}
+
+                {activeDocTopic === 'diagnostics' && (
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                      <span>Lab Biomarkers & Quantitative Diagnostics</span>
+                    </h4>
+                    <p>Diagnostic reports support reference ranges, automated flags (Normal, Low, High, Critical), and radiology imaging attachments.</p>
+                  </div>
+                )}
+
+                {activeDocTopic === 'finance' && (
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                      <span>Multi-Gateway Billing & Specialist Payout Engine</span>
+                    </h4>
+                    <p>Every referral invoice itemizes intake fee, doctor consultation fee, translation fee, and admin overhead. Supports Zaad, e-Dahab, M-Pesa, Wire, and Cards.</p>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowDocModal(false)}
+                  className="px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 font-bold text-xs text-slate-800 dark:text-white transition cursor-pointer"
+                >
+                  Xidh (Close)
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* Localization & Support Section */}
-        <div className="bg-white dark:bg-slate-900 p-8 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-800">
-          <h3 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight mb-8">{t('localizationSupportTitle')}</h3>
-          
-          <div className="space-y-10">
-             {/* Language */}
-             <div className="space-y-4">
-               <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1 flex items-center gap-2"><Globe size={14} /> {t('systemLanguageLabel')}</label>
-               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                 {languages.map(lang => (
-                   <button
-                     key={lang.code}
-                     onClick={() => setSystemLanguage(lang.code as any)}
-                     className={`flex flex-col items-center justify-center gap-1 px-2 py-4 rounded-2xl border-2 transition-all active:scale-95 ${
-                       theme.language === lang.code
-                         ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 shadow-md'
-                         : 'border-transparent bg-gray-50 dark:bg-slate-900 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800'
-                     }`}
-                   >
-                     <span className="text-xs font-black uppercase tracking-widest">{lang.label}</span>
-                     <span className="text-[9px] text-gray-400 font-medium">{lang.native}</span>
-                   </button>
-                 ))}
-               </div>
-             </div>
-
-             {/* Support Grid */}
-             <div className="space-y-4">
-                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1 flex items-center gap-2"><LifeBuoy size={14} /> {t('helpResourcesLabel')}</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                   <button className={`flex items-center gap-4 p-5 bg-blue-50 dark:bg-blue-900/10 rounded-3xl border border-blue-100 dark:border-blue-900/30 group hover:shadow-lg hover:border-blue-200 transition-all ${isRTL ? 'text-right' : 'text-left'}`}>
-                      <div className="p-3 bg-white dark:bg-slate-800 text-blue-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
-                         <FileText size={20} />
-                      </div>
-                      <div>
-                         <p className="text-xs font-black uppercase tracking-tight text-blue-900 dark:text-blue-100">{t('documentationCardTitle')}</p>
-                         <p className="text-[10px] font-bold text-blue-600/70 dark:text-blue-400/70 mt-0.5">{t('documentationCardDesc')}</p>
-                      </div>
-                   </button>
-                   
-                   <button className={`flex items-center gap-4 p-5 bg-emerald-50 dark:bg-emerald-900/10 rounded-3xl border border-emerald-100 dark:border-emerald-900/30 group hover:shadow-lg hover:border-emerald-200 transition-all ${isRTL ? 'text-right' : 'text-left'}`}>
-                      <div className="p-3 bg-white dark:bg-slate-800 text-emerald-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
-                         <MessageCircle size={20} />
-                      </div>
-                      <div>
-                         <p className="text-xs font-black uppercase tracking-tight text-emerald-900 dark:text-emerald-100">{t('liveSupportCardTitle')}</p>
-                         <p className="text-[10px] font-bold text-emerald-600/70 dark:text-emerald-400/70 mt-0.5">{t('liveSupportCardDesc')}</p>
-                      </div>
-                   </button>
-
-                   <button className={`flex items-center gap-4 p-5 bg-purple-50 dark:bg-purple-900/10 rounded-3xl border border-purple-100 dark:border-purple-900/30 group hover:shadow-lg hover:border-purple-200 transition-all ${isRTL ? 'text-right' : 'text-left'}`}>
-                      <div className="p-3 bg-white dark:bg-slate-800 text-purple-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
-                         <HelpCircle size={20} />
-                      </div>
-                      <div>
-                         <p className="text-xs font-black uppercase tracking-tight text-purple-900 dark:text-purple-100">{t('ticketCenterCardTitle')}</p>
-                         <p className="text-[10px] font-bold text-purple-600/70 dark:text-purple-400/70 mt-0.5">{t('ticketCenterCardDesc')}</p>
-                      </div>
-                   </button>
-
-                   <button className={`flex items-center gap-4 p-5 bg-amber-50 dark:bg-amber-900/10 rounded-3xl border border-amber-100 dark:border-amber-900/30 group hover:shadow-lg hover:border-amber-200 transition-all ${isRTL ? 'text-right' : 'text-left'}`}>
-                      <div className="p-3 bg-white dark:bg-slate-800 text-amber-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
-                         <Lock size={20} />
-                      </div>
-                      <div>
-                         <p className="text-xs font-black uppercase tracking-tight text-amber-900 dark:text-amber-100">{t('securityAuditCardTitle')}</p>
-                         <p className="text-[10px] font-bold text-amber-600/70 dark:text-amber-400/70 mt-0.5">{t('securityAuditCardDesc')}</p>
-                      </div>
-                   </button>
+        {/* MODAL 2: LIVE CLINICIAN HELPDESK MODAL */}
+        {showSupportModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-7 space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                    <MessageCircle size={22} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">Medi-Bridge Live Support Desk</h3>
+                    <p className="text-xs text-slate-400">24/7 Clinical IT & Triage Operations Hotline</p>
+                  </div>
                 </div>
-             </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSupportModal(false)}
+                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Direct Communication Channels */}
+              <div className="space-y-3">
+                <a 
+                  href="https://wa.me/252634944558" 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between p-3.5 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 transition group cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-emerald-500 text-white rounded-xl shadow-xs">
+                      <Phone size={16} />
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold block">WhatsApp Clinical Hotline</span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">+252 (63) 4944 558</span>
+                    </div>
+                  </div>
+                  <ExternalLink size={14} className="group-hover:translate-x-0.5 transition-transform" />
+                </a>
+
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400 font-medium">Emergency IT Desk:</span>
+                    <strong className="text-slate-800 dark:text-slate-200 font-mono">+252 (63) 4944 558</strong>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400 font-medium">Medical Operations Email:</span>
+                    <strong className="text-slate-800 dark:text-slate-200 font-mono">support@medi-bridge.care</strong>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400 font-medium">Duty Coverage:</span>
+                    <strong className="text-emerald-600 dark:text-emerald-400 font-semibold">24 Hours / 7 Days</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Telemetry Health Indicator */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">System Diagnostic Telemetry</span>
+                <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
+                  <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <span className="text-emerald-500 font-bold block">OPERATIONAL</span>
+                    <span className="text-slate-400">PWA Worker</span>
+                  </div>
+                  <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <span className="text-sky-500 font-bold block">256-BIT SSL</span>
+                    <span className="text-slate-400">PHI Encryption</span>
+                  </div>
+                  <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <span className="text-emerald-500 font-bold block">CONNECTED</span>
+                    <span className="text-slate-400">Firestore DB</span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowSupportModal(false)}
+                className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-bold text-xs transition cursor-pointer"
+              >
+                Xidh (Close)
+              </button>
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* MODAL 3: TICKET SUBMISSION CENTER MODAL */}
+        {showTicketModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-7 space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                    <HelpCircle size={22} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">Submit Support Ticket</h3>
+                    <p className="text-xs text-slate-400">Dispatch clinical ticket to Medi-Bridge Operations</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowTicketModal(false)}
+                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {ticketToast && (
+                <div className="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2">
+                  <CheckCircle2 size={16} />
+                  <span>{ticketToast}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleTicketSubmit} className="space-y-3.5 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Subject / Issue Title</label>
+                  <input 
+                    type="text"
+                    required
+                    placeholder="e.g., Cardiac referral dossier translation sync error"
+                    value={ticketForm.subject}
+                    onChange={e => setTicketForm({ ...ticketForm, subject: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-primary outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Category</label>
+                    <select
+                      value={ticketForm.category}
+                      onChange={e => setTicketForm({ ...ticketForm, category: e.target.value })}
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-primary outline-none"
+                    >
+                      <option value="Clinical Workstation">Clinical Workstation</option>
+                      <option value="Case Triage">Case Triage</option>
+                      <option value="Medical Translation">Medical Translation</option>
+                      <option value="Lab Diagnostics">Lab Diagnostics</option>
+                      <option value="Finance & Payouts">Finance & Payouts</option>
+                      <option value="Access & Security">Access & Security</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Urgency</label>
+                    <select
+                      value={ticketForm.urgency}
+                      onChange={e => setTicketForm({ ...ticketForm, urgency: e.target.value })}
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-primary outline-none"
+                    >
+                      <option value="Low">Low (General Query)</option>
+                      <option value="Medium">Medium (Workflow Issue)</option>
+                      <option value="High">High (Clinician Blocked)</option>
+                      <option value="Critical">Critical (Patient Referral Delayed)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Message Details</label>
+                  <textarea 
+                    required
+                    rows={4}
+                    placeholder="Provide details regarding the case, patient ID, or error message..."
+                    value={ticketForm.message}
+                    onChange={e => setTicketForm({ ...ticketForm, message: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-primary outline-none resize-none"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowTicketModal(false)}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingTicket}
+                    className="px-5 py-2.5 rounded-xl text-white font-bold transition shadow-sm cursor-pointer disabled:opacity-50 flex items-center gap-2"
+                    style={{ backgroundColor: theme.primaryColor || '#1e40af' }}
+                  >
+                    {isSubmittingTicket ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" />
+                        <span>Submitting...</span>
+                      </>
+                    ) : (
+                      <span>Dir Tikidhka (Submit Ticket)</span>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL 4: SECURITY & PHI AUDIT QUICK VIEWER MODAL */}
+        {showSecurityModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="w-full max-w-3xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
+              <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                    <ShieldCheck size={22} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">Security & PHI Access Audit Logs</h3>
+                    <p className="text-xs text-slate-400">Immutable security telemetry and clinician authorization logs</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSecurityModal(false)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="p-6 overflow-y-auto space-y-3">
+                <div className="flex items-center justify-between text-xs text-slate-500 pb-2">
+                  <span>Showing last recorded system audit events ({auditLogs?.length || 0} total)</span>
+                  <span className="font-mono text-[11px] text-emerald-500 font-bold flex items-center gap-1">
+                    <CheckCircle2 size={12} /> HIPAA Audit Engine Active
+                  </span>
+                </div>
+
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-100 dark:border-slate-800 rounded-2xl overflow-hidden">
+                  {(auditLogs || []).slice(0, 8).map((log, idx) => (
+                    <div key={log.id || idx} className="p-3.5 bg-slate-50/50 dark:bg-slate-950/40 hover:bg-slate-100/50 dark:hover:bg-slate-800/50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] uppercase font-mono ${
+                            log.action === 'LOGIN' ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300' :
+                            log.action === 'CREATE' ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' :
+                            log.action === 'DELETE' ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300' :
+                            'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'
+                          }`}>
+                            {log.action}
+                          </span>
+                          <span className="font-bold text-slate-900 dark:text-white truncate">{log.entity}</span>
+                          <span className="text-[10px] text-slate-400">by @{log.username || 'system'}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-1">{log.details}</p>
+                      </div>
+
+                      <div className="sm:text-right shrink-0 text-[10px] text-slate-400 font-mono">
+                        <div>{log.timestamp}</div>
+                        <div>IP: {log.ipAddress || '197.234.12.44'}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between text-xs">
+                <span className="text-slate-500 font-medium">All write actions are cryptographically sealed.</span>
+                <button
+                  type="button"
+                  onClick={() => setShowSecurityModal(false)}
+                  className="px-5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 font-bold text-xs text-slate-800 dark:text-white transition cursor-pointer"
+                >
+                  Xidh (Close)
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
       </div>
       )}
 

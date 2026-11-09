@@ -56,8 +56,9 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       portalTitle: 'Xarunta Maamulka Caafimaadka & Adeegga Bukaanka',
       subTitle: 'Nidaamka Isku-dhafan ee Caafimaadka Medi-Bridge Enterprise',
       institutionDesc: 'Medi-Bridge Enterprise waa nidaam caafimaad oo isku xidha diiwaanka bukaannada, ballamaha dhakhaatiirta takhasuska ah, turjubaannada caafimaadka, iyo jawaabaha shaybaarka.',
-      signInTitle: 'Gelitaanka Nidaamka Caafimaadka',
-      signInDesc: 'Geli aqoonsigaaga shaqo si aad u gasho nidaamka Medi-Bridge (Default: admin / admin123).',
+      accessBadge: 'Albaabka Caafimaadka ee Rasmiga ah',
+      signInTitle: 'Ku Soo Dhowow Medi-Bridge',
+      signInDesc: 'Fadlan geli aqoonsigaaga rasmiga ah ee shaqaalaha caafimaadka si aad u gasho diiwaanka iyo adeegyada bukaan-socodka.',
       quickDemo: 'Dooro Aqoonsi Tijaabo:',
       adminRole: 'Maamule Guud (Admin)',
       registrarRole: 'Madaxa Caafimaadka (CMO)',
@@ -92,8 +93,9 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       portalTitle: 'Medi-Bridge Enterprise Medical Platform',
       subTitle: 'Clinical Triage, Specialist Consultations, Lab Diagnostics & Medical Translation',
       institutionDesc: 'Medi-Bridge Enterprise powers patient intake, specialist doctor SOAP consultations, bilingual medical interpretation, and diagnostic lab reporting.',
-      signInTitle: 'Clinical Portal Sign In',
-      signInDesc: 'Enter your medical workstation credentials to access Medi-Bridge (Default: admin / admin123).',
+      accessBadge: 'Authorized Clinical Portal',
+      signInTitle: 'Welcome to Medi-Bridge',
+      signInDesc: 'Please enter your authorized medical clinician credentials to access patient dossiers and clinical records.',
       quickDemo: 'Quick Demo Access:',
       adminRole: 'System Admin',
       registrarRole: 'Chief Medical Officer',
@@ -128,8 +130,9 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       portalTitle: 'منصة ميدي-بريدج للرعاية الطبية والتنسيق العلاجي',
       subTitle: 'إدارة المرضى، المواعيد، الفحوصات المخبرية والترجمة الطبية',
       institutionDesc: 'نظام ميدي-بريدج المتكامل لإدارة ملفات المرضى، استشارات الأطباء المختصين، الترجمة الطبية الفورية، ونتائج المختبر والأشعة.',
-      signInTitle: 'تسجيل الدخول للمنظومة الطبية',
-      signInDesc: 'يرجى إدخال اسم المستخدم وكلمة المرور للوصول إلى لوحة التحكم الطبية (افتراضي: admin / admin123).',
+      accessBadge: 'البوابة الطبية المعتمدة',
+      signInTitle: 'مرحباً بك في ميدي-بريدج',
+      signInDesc: 'يرجى إدخال بيانات الاعتماد الطبية المعتمدة للوصول إلى ملفات المرضى وسجلات الاستشارات.',
       quickDemo: 'بيانات تجريبية سريعة:',
       adminRole: 'مدير النظام (Admin)',
       registrarRole: 'المدير الطبي (CMO)',
@@ -164,8 +167,9 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       portalTitle: 'ሜዲ-ብሪጅ የህክምና አስተዳደር ስርዓት',
       subTitle: 'የታካሚዎች ምዝገባ፣ የዶክተሮች ቀጠሮ እና የላብራቶሪ ውጤቶች',
       institutionDesc: 'ሜዲ-ብሪጅ የታካሚዎችን መዝገብ፣ የስፔሻሊስት ዶክተሮች ምክክር፣ የህክምና ትርጉም እና የላብራቶሪ ውጤቶችን በአንድ ላይ የሚያስተዳድር ዘመናዊ ስርዓት ነው።',
-      signInTitle: 'ወደ ህክምና ስርዓቱ ግባ',
-      signInDesc: 'እባክዎ የተጠቃሚ ስምዎን እና የይለፍ ቃልዎን ያስገቡ (ነባሪ፡ admin / admin123)።',
+      accessBadge: 'ኦፊሴላዊ የህክምና መግቢያ',
+      signInTitle: 'ወደ ሜዲ-ብሪጅ እንኳን ደህና መጡ',
+      signInDesc: 'የታካሚዎችን መዝገብ እና የህክምና ፋይሎችን ለመድረስ እባክዎ የተፈቀደልዎትን መለያ ያስገቡ።',
       quickDemo: 'የሙከራ መለያዎች:',
       adminRole: 'ዋና አስተዳዳሪ (Admin)',
       registrarRole: 'ዋና የህክምና ኃላፊ',
@@ -405,20 +409,20 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
               />
 
               {/* Form Header */}
-              <div className="text-start space-y-2 mb-6 relative z-10">
-                <div className="flex items-center justify-between">
+              <div className="text-center space-y-2 mb-6 relative z-10 flex flex-col items-center">
+                <div className="flex items-center justify-between w-full">
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-slate-200 text-xs font-semibold backdrop-blur-md">
                     <Sparkles size={12} className="text-amber-400" />
-                    <span>Clinical Access Portal</span>
+                    <span>{curr.accessBadge}</span>
                   </div>
 
                   <span className="text-[11px] font-semibold text-slate-400">v4.5 Enterprise</span>
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight pt-1">
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight pt-1 text-center w-full">
                   {curr.signInTitle}
                 </h2>
-                <p className="text-xs sm:text-[13px] text-slate-300 font-normal leading-relaxed">
+                <p className="text-xs sm:text-[13px] text-slate-300 font-normal leading-relaxed text-center max-w-md mx-auto">
                   {curr.signInDesc}
                 </p>
               </div>
