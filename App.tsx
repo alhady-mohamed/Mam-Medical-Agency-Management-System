@@ -403,16 +403,16 @@ const LayoutContent = () => {
       <aside 
         className={`
           fixed lg:static inset-y-0 ${isRTL ? 'right-0 border-l' : 'left-0 border-r'} z-50 
-          bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 
+          bg-slate-950 dark:bg-slate-950 border-slate-800 dark:border-slate-800 
           transform transition-all duration-300 ease-in-out flex flex-col 
           ${isMobileMenuOpen ? 'translate-x-0 w-80' : isRTL ? 'lg:translate-x-0 translate-x-full' : 'lg:translate-x-0 -translate-x-full'}
-          ${isSidebarCollapsed && !isMobileMenuOpen ? 'lg:w-28' : 'lg:w-80'}
+          ${isSidebarCollapsed && !isMobileMenuOpen ? 'lg:w-24' : 'lg:w-80'}
         `}
       >
         {/* Sidebar Header */}
-        <div className={`flex items-center h-24 border-b border-gray-100 dark:border-slate-700 shrink-0 relative ${isSidebarCollapsed && !isMobileMenuOpen ? 'justify-center px-0' : 'justify-between px-8'}`}>
+        <div className={`flex items-center h-24 border-b border-slate-800 shrink-0 relative ${isSidebarCollapsed && !isMobileMenuOpen ? 'justify-center px-0' : 'justify-between px-8'}`}>
           <div className="flex items-center gap-4 overflow-hidden">
-            <div className="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br from-[var(--color-primary)] to-indigo-600 flex items-center justify-center text-white font-black text-2xl shadow-lg shadow-indigo-500/20 overflow-hidden">
+            <div className="w-12 h-12 shrink-0 rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center text-white font-black text-2xl shadow-lg shadow-indigo-500/20 overflow-hidden">
               {universityInfo?.logoUrl ? (
                 <img src={universityInfo.logoUrl} alt="Logo" className="w-full h-full object-cover" />
               ) : (
@@ -420,36 +420,36 @@ const LayoutContent = () => {
               )}
             </div>
             <div className={`flex flex-col transition-opacity duration-200 ${isSidebarCollapsed && !isMobileMenuOpen ? 'opacity-0 w-0 hidden' : 'opacity-100'}`}>
-              <span className="text-lg font-black tracking-tighter text-gray-900 dark:text-white leading-none truncate max-w-[190px]" title={getUniversityDisplayName(universityInfo, theme?.language)}>
+              <span className="text-sm font-black tracking-tight text-white leading-none truncate max-w-[190px]" title={getUniversityDisplayName(universityInfo, theme?.language)}>
                 {getUniversityDisplayName(universityInfo, theme?.language)}
               </span>
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-600 dark:text-blue-400 mt-1.5 truncate max-w-[165px]" title={t('enterprise')}>
+              <span className="text-[9px] font-black uppercase tracking-[0.2em] text-blue-400 mt-2 truncate max-w-[165px]" title={t('enterprise')}>
                 {t('enterprise')}
               </span>
             </div>
           </div>
           
-          <button onClick={() => setIsMobileMenuOpen(false)} className="lg:hidden p-1 text-gray-400 hover:text-gray-600 transition-colors"><X size={20} /></button>
+          <button onClick={() => setIsMobileMenuOpen(false)} className="lg:hidden p-1 text-slate-400 hover:text-white transition-colors"><X size={20} /></button>
           
           {/* Desktop Collapse Toggle */}
           <button 
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)} 
             title={isSidebarCollapsed ? t('expandSidebar') : t('collapseSidebar')}
-            className={`hidden lg:flex absolute ${isRTL ? '-left-3 rotate-180' : '-right-3'} top-1/2 -translate-y-1/2 w-6 h-6 bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 rounded-full items-center justify-center text-gray-500 dark:text-gray-300 hover:text-[var(--color-primary)] hover:border-[var(--color-primary)] shadow-sm transition-all z-50`}
+            className={`hidden lg:flex absolute ${isRTL ? '-left-3 rotate-180' : '-right-3'} top-1/2 -translate-y-1/2 w-6 h-6 bg-slate-900 border border-slate-700 rounded-full items-center justify-center text-slate-400 hover:text-white hover:border-slate-500 shadow-sm transition-all z-50`}
           >
             {isSidebarCollapsed ? <ChevronRight size={12} /> : <ChevronLeft size={12} />}
           </button>
         </div>
         
-        {/* Quick Search (Expanded Only) */}
+        {/* Quick Search */}
         {!isSidebarCollapsed && !isMobileMenuOpen && (
           <div className="px-6 pt-8 pb-4">
             <div className="relative group">
-              <Search className={`absolute ${isRTL ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[var(--color-primary)] transition-colors`} size={16} />
+              <Search className={`absolute ${isRTL ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-indigo-400 transition-colors`} size={16} />
               <input 
                 type="text" 
                 placeholder={t('findModule')}
-                className={`w-full ${isRTL ? 'pr-11 pl-4' : 'pl-11 pr-4'} py-3 bg-gray-50 dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-[var(--color-primary)]/10 transition-all`}
+                className={`w-full ${isRTL ? 'pr-11 pl-4' : 'pl-11 pr-4'} py-3 bg-slate-900 rounded-2xl border border-slate-800 text-slate-300 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all`}
                 value={sidebarSearch}
                 onChange={e => setSidebarSearch(e.target.value)}
               />
@@ -462,9 +462,9 @@ const LayoutContent = () => {
            {Object.entries(groupedItems).map(([category, items]) => (items as typeof navItems).length > 0 && (
              <div key={category}>
                {!isSidebarCollapsed && !sidebarSearch && (
-                 <p className="px-5 mb-3 text-[10px] font-black text-gray-400 uppercase tracking-widest opacity-60">{category}</p>
+                 <p className="px-5 mb-3 text-[10px] font-black text-slate-600 uppercase tracking-widest">{category}</p>
                )}
-               <nav className="space-y-2">
+               <nav className="space-y-1">
                  {(items as typeof navItems).map((item) => {
                    const Icon = item.icon;
                    const isActive = displayedView === item.id;
@@ -484,35 +484,35 @@ const LayoutContent = () => {
                        className={`
                          w-full flex items-center transition-all group relative
                          ${collapsed 
-                           ? 'justify-center p-4 rounded-2xl' 
-                           : 'justify-between px-5 py-4 rounded-2xl'
+                           ? 'justify-center p-3 rounded-2xl' 
+                           : 'justify-between px-4 py-3 rounded-2xl'
                          }
                          ${isActive 
-                           ? 'bg-[var(--color-primary)] text-white shadow-xl shadow-[var(--color-primary)]/20' 
-                           : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-700/50 hover:text-gray-900 dark:hover:text-white'
+                           ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' 
+                           : 'text-slate-500 hover:bg-slate-900 hover:text-white'
                          }
                        `}
                      >
-                       <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-4'}`}>
+                       <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3'}`}>
                          <Icon 
-                            size={collapsed ? 26 : 22} 
+                            size={collapsed ? 22 : 18} 
                             strokeWidth={isActive ? 2.5 : 2} 
-                            className={`transition-transform duration-300 shrink-0 ${isActive && !collapsed ? 'scale-110' : 'group-hover:scale-110'}`} 
+                            className={`transition-transform duration-300 shrink-0`} 
                          />
                          {!collapsed && (
-                           <span className={`font-bold text-sm tracking-wide transition-all truncate ${isActive ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'}`}>
+                           <span className={`font-semibold text-sm tracking-wide transition-all truncate`}>
                              {item.label}
                            </span>
                          )}
                        </div>
                        
                        {!collapsed && isActive && (
-                          <div className="w-2 h-2 rounded-full bg-white/40 animate-pulse shrink-0"></div>
+                          <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></div>
                        )}
                        
                        {/* Collapsed Active Indicator */}
                        {collapsed && isActive && (
-                          <div className={`absolute ${isRTL ? 'right-0 rounded-l-full' : 'left-0 rounded-r-full'} top-1/2 -translate-y-1/2 w-1.5 h-10 bg-[var(--color-primary)]`}></div>
+                          <div className={`absolute ${isRTL ? 'right-0 rounded-l-full' : 'left-0 rounded-r-full'} top-1/2 -translate-y-1/2 w-1 h-8 bg-indigo-500`}></div>
                        )}
                      </button>
                    );

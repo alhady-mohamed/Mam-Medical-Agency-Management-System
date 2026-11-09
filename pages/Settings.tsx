@@ -565,113 +565,73 @@ export const Settings = () => {
 
       {/* APPEARANCE TAB */}
       {activeTab === 'appearance' && (
-      <>
-      <div className="bg-white dark:bg-slate-800 p-5 sm:p-8 rounded-2xl sm:rounded-[2rem] shadow-sm border border-gray-100 dark:border-slate-700 animate-in fade-in slide-in-from-bottom-4 duration-300">
-        <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight mb-6 sm:mb-8">{t('systemAestheticsTitle')}</h3>
+      <div className="bg-white dark:bg-slate-900 p-8 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-800 animate-in fade-in slide-in-from-bottom-4 duration-300">
+        <h3 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight mb-8">System Aesthetics</h3>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 lg:gap-12">
-           <div className="space-y-3 sm:space-y-4">
-             <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">{t('themeModeLabel')}</label>
-             <div className="grid grid-cols-3 gap-2 sm:gap-3.5">
-               <button
-                 type="button"
-                 onClick={() => setThemeMode('light')}
-                 className={`p-3 sm:p-5 rounded-2xl sm:rounded-3xl border-2 flex flex-col items-center justify-center gap-2 sm:gap-3 transition-all cursor-pointer min-w-0 ${
-                   theme.mode === 'light' 
-                     ? 'shadow-md font-bold' 
-                     : 'border-gray-100 dark:border-slate-700 text-gray-400 bg-gray-50/50 dark:bg-slate-900/50 hover:bg-gray-100 dark:hover:bg-slate-800'
-                 }`}
-                 style={theme.mode === 'light' ? { borderColor: theme.primaryColor, color: theme.primaryColor, backgroundColor: `${theme.primaryColor}14` } : {}}
-               >
-                 <Sun className="w-6 h-6 sm:w-8 sm:h-8 shrink-0 transition-transform group-hover:scale-110" />
-                 <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-center truncate max-w-full">{t('dayModeLabel')}</span>
-               </button>
-               <button
-                 type="button"
-                 onClick={() => setThemeMode('dark')}
-                 className={`p-3 sm:p-5 rounded-2xl sm:rounded-3xl border-2 flex flex-col items-center justify-center gap-2 sm:gap-3 transition-all cursor-pointer min-w-0 ${
-                   theme.mode === 'dark' 
-                     ? 'shadow-md font-bold' 
-                     : 'border-gray-100 dark:border-slate-700 text-gray-400 bg-gray-50/50 dark:bg-slate-900/50 hover:bg-gray-100 dark:hover:bg-slate-800'
-                 }`}
-                 style={theme.mode === 'dark' ? { borderColor: theme.primaryColor, color: theme.primaryColor, backgroundColor: `${theme.primaryColor}14` } : {}}
-               >
-                 <Moon className="w-6 h-6 sm:w-8 sm:h-8 shrink-0 transition-transform group-hover:scale-110" />
-                 <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-center truncate max-w-full">{t('midnightModeLabel')}</span>
-               </button>
-               <button
-                 type="button"
-                 onClick={() => setThemeMode('system')}
-                 className={`p-3 sm:p-5 rounded-2xl sm:rounded-3xl border-2 flex flex-col items-center justify-center gap-2 sm:gap-3 transition-all cursor-pointer min-w-0 ${
-                   theme.mode === 'system' 
-                     ? 'shadow-md font-bold' 
-                     : 'border-gray-100 dark:border-slate-700 text-gray-400 bg-gray-50/50 dark:bg-slate-900/50 hover:bg-gray-100 dark:hover:bg-slate-800'
-                 }`}
-                 style={theme.mode === 'system' ? { borderColor: theme.primaryColor, color: theme.primaryColor, backgroundColor: `${theme.primaryColor}14` } : {}}
-               >
-                 <Monitor className="w-6 h-6 sm:w-8 sm:h-8 shrink-0 transition-transform group-hover:scale-110" />
-                 <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-center truncate max-w-full">{t('systemModeLabel')}</span>
-               </button>
+        <div className="space-y-12">
+           {/* Theme Selection */}
+           <div className="space-y-6">
+             <div className="flex items-center gap-3">
+               <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl">
+                 <Monitor size={18} />
+               </div>
+               <label className="text-xs font-black text-slate-400 uppercase tracking-widest">Interface Mode</label>
+             </div>
+             <div className="grid grid-cols-3 gap-4">
+               {[
+                 { id: 'light', label: 'Day Mode', icon: Sun },
+                 { id: 'dark', label: 'Night Mode', icon: Moon },
+                 { id: 'system', label: 'System Auto', icon: Monitor }
+               ].map((mode) => (
+                 <button
+                   key={mode.id}
+                   type="button"
+                   onClick={() => setThemeMode(mode.id as any)}
+                   className={`p-6 rounded-3xl border-2 flex flex-col items-center justify-center gap-4 transition-all cursor-pointer ${
+                     theme.mode === mode.id 
+                       ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/20 text-indigo-600 shadow-md' 
+                       : 'border-slate-200 dark:border-slate-800 text-slate-400 bg-slate-50 dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
+                   }`}
+                 >
+                   <mode.icon className="w-8 h-8 shrink-0" />
+                   <span className="text-xs font-black uppercase tracking-widest">{mode.label}</span>
+                 </button>
+               ))}
              </div>
            </div>
 
+
            <div className="space-y-3 sm:space-y-4">
               <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">{t('accentCalibrationLabel')}</label>
-              <div className="grid grid-cols-5 gap-2 sm:gap-3">
+           {/* Accent Color Selection */}
+           <div className="space-y-6">
+              <div className="flex items-center gap-3">
+                 <div className="p-2 bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-xl">
+                   <Sparkles size={18} />
+                 </div>
+                 <label className="text-xs font-black text-slate-400 uppercase tracking-widest">Accent Calibration</label>
+              </div>
+              <div className="flex flex-wrap gap-3">
                  {COLOR_PRESETS.map((preset) => (
                    <button
                      key={preset.name}
                      type="button"
                      onClick={() => setPrimaryColor(preset.color)}
-                     className="group relative h-10 sm:h-12 rounded-xl sm:rounded-2xl transition-all hover:scale-105 active:scale-95 focus:outline-none shadow-xs sm:shadow-sm cursor-pointer flex items-center justify-center"
+                     className="group relative w-12 h-12 rounded-2xl transition-all hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center shadow-sm"
                      style={{ backgroundColor: preset.color }}
                      title={preset.name}
                    >
                      {theme.primaryColor === preset.color && (
-                       <span className="absolute inset-0 flex items-center justify-center text-white">
-                         <Check className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={3.5} />
-                       </span>
+                       <Check className="w-6 h-6 text-white" strokeWidth={3} />
                      )}
                    </button>
                  ))}
-                 
-                 {/* Custom Color Picker */}
-                 <div className="relative group h-10 sm:h-12 rounded-xl sm:rounded-2xl overflow-hidden shadow-xs sm:shadow-sm hover:scale-105 active:scale-95 transition-all border border-gray-200 dark:border-slate-700 cursor-pointer" title={t('customColorTooltip')}>
-                    <input
-                      type="color"
-                      value={theme.primaryColor}
-                      onChange={(e) => setPrimaryColor(e.target.value)}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                    />
-                    <div 
-                      className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                      style={{ backgroundColor: theme.primaryColor }}
-                    >
-                       {!COLOR_PRESETS.find(p => p.color === theme.primaryColor) && (
-                         <span className="text-white drop-shadow-md">
-                           <Check className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={3.5} />
-                         </span>
-                       )}
-                       {COLOR_PRESETS.find(p => p.color === theme.primaryColor) && (
-                         <span className="text-white drop-shadow-md">
-                           <SettingsIcon className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.5} />
-                         </span>
-                       )}
-                    </div>
-                 </div>
               </div>
-              <p className="text-[9px] font-black uppercase tracking-wider sm:tracking-widest text-gray-400 mt-2 flex flex-wrap items-center gap-1.5">
-                <span>{t('activeAccentLabel')}</span>
-                <span 
-                  className="font-bold px-2 py-0.5 sm:py-1 rounded-lg text-white text-[9px] sm:text-[10px] shadow-2xs"
-                  style={{ backgroundColor: theme.primaryColor }}
-                >
-                  {COLOR_PRESETS.find(p => p.color === theme.primaryColor)?.name || theme.primaryColor.toUpperCase()}
-                </span>
-              </p>
            </div>
         </div>
       </div>
+      </div>
+      )}
 
       {/* Localization & Support Section */}
       <div className="bg-white dark:bg-slate-800 p-8 rounded-[2rem] shadow-sm border border-gray-100 dark:border-slate-700">
@@ -746,7 +706,7 @@ export const Settings = () => {
            </div>
         </div>
       </div>
-      </>
+      </div>
       )}
 
       {/* SYSTEM TAB */}
