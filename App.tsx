@@ -655,9 +655,11 @@ const LayoutContent = () => {
                  )}
                </button>
              )}
-             <PWAInstallButton lang={theme.language} />
-             <LanguageSelector />
-             <ThemeDropdown />
+             <div className="hidden sm:flex items-center gap-2 sm:gap-3 shrink-0">
+               <PWAInstallButton lang={theme.language} />
+               <LanguageSelector />
+               <ThemeDropdown />
+             </div>
              <button onClick={() => {
                  setActiveTab('notifications');
                  startTransition(() => {

@@ -591,7 +591,8 @@ export const Settings = () => {
             <Button 
                type="submit" 
                disabled={isSaved}
-               className="h-12 px-10 rounded-2xl shadow-xl shadow-indigo-600/20 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-[10px] tracking-widest transition-all active:scale-95 flex items-center"
+               className="h-12 px-10 rounded-2xl shadow-xl text-white font-black uppercase text-[10px] tracking-widest transition-all active:scale-95 flex items-center hover:opacity-95"
+               style={{ backgroundColor: theme?.primaryColor || '#1e40af', boxShadow: `0 10px 25px ${(theme?.primaryColor || '#1e40af')}33` }}
             >
               {isSaved ? (
                 <>

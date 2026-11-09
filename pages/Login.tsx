@@ -347,7 +347,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
               <div className="relative z-20 mt-auto pt-8 space-y-4">
                 
                 {/* Frosted Glass Quote Card */}
-                <div className="backdrop-blur-xl bg-slate-950/70 border border-white/20 rounded-2xl p-4 sm:p-5 shadow-2xl text-start space-y-3">
+                <div className="hidden sm:block backdrop-blur-xl bg-slate-950/70 border border-white/20 rounded-2xl p-4 sm:p-5 shadow-2xl text-start space-y-3">
                   <div className="flex items-center gap-3">
                     <div 
                       className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-md border border-white/30"
@@ -386,21 +386,24 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                 </div>
 
                 {/* International Network Tags */}
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
-                  <span className="flex items-center gap-1 font-semibold text-white">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-center sm:justify-start gap-2 text-xs sm:text-[11px] text-slate-300 text-center sm:text-left">
+                  <div className="flex items-center justify-center sm:justify-start gap-1 font-semibold text-white shrink-0">
                     <Globe size={13} className="text-sky-400" />
                     <span>Cross-Border Referral:</span>
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-white/10 backdrop-blur-xs border border-white/15">Turkey</span>
-                  <span className="px-2 py-0.5 rounded-md bg-white/10 backdrop-blur-xs border border-white/15">India</span>
-                  <span className="px-2 py-0.5 rounded-md bg-white/10 backdrop-blur-xs border border-white/15">UAE</span>
-                  <span className="px-2 py-0.5 rounded-md bg-white/10 backdrop-blur-xs border border-white/15">Somalia</span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+                    <span className="px-2 py-0.5 rounded-md bg-white/10 backdrop-blur-xs border border-white/15">Turkey</span>
+                    <span className="px-2 py-0.5 rounded-md bg-white/10 backdrop-blur-xs border border-white/15">India</span>
+                    <span className="px-2 py-0.5 rounded-md bg-white/10 backdrop-blur-xs border border-white/15">UAE</span>
+                    <span className="px-2 py-0.5 rounded-md bg-white/10 backdrop-blur-xs border border-white/15">Somalia</span>
+                    <span className="px-2 py-0.5 rounded-md bg-white/10 backdrop-blur-xs border border-white/15">Ethiopia</span>
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Right Column: Modern Glassmorphic Login Form */}
-            <div className="lg:col-span-6 flex flex-col justify-center p-6 sm:p-10 lg:p-11 backdrop-blur-2xl bg-slate-900/80 border-t lg:border-t-0 lg:border-l border-white/10 relative">
+            <div className="lg:col-span-6 flex flex-col justify-center p-5 sm:p-10 lg:p-11 backdrop-blur-2xl bg-slate-900/80 border-t lg:border-t-0 lg:border-l border-white/10 relative">
               
               {/* Card Subtle Aura */}
               <div 
@@ -409,7 +412,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
               />
 
               {/* Form Header */}
-              <div className="text-center space-y-2 mb-6 relative z-10 flex flex-col items-center">
+              <div className="text-center space-y-1.5 mb-4 sm:mb-6 relative z-10 flex flex-col items-center">
                 <div className="flex items-center justify-between w-full">
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-slate-200 text-xs font-semibold backdrop-blur-md">
                     <Sparkles size={12} className="text-amber-400" />
@@ -419,7 +422,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                   <span className="text-[11px] font-semibold text-slate-400">v4.5 Enterprise</span>
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight pt-1 text-center w-full">
+                <h2 className="text-xl sm:text-3xl font-extrabold text-white tracking-tight pt-1 text-center w-full">
                   {curr.signInTitle}
                 </h2>
                 <p className="text-xs sm:text-[13px] text-slate-300 font-normal leading-relaxed text-center max-w-md mx-auto">
@@ -429,14 +432,14 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
 
               {/* Error Message */}
               {error && (
-                <div className="mb-5 p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs flex items-start gap-2.5 animate-in fade-in duration-200 backdrop-blur-md">
+                <div className="mb-4 p-3 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs flex items-start gap-2.5 animate-in fade-in duration-200 backdrop-blur-md">
                   <AlertCircle size={16} className="text-rose-400 shrink-0 mt-0.5" />
                   <p className="font-semibold leading-relaxed">{error}</p>
                 </div>
               )}
 
               {/* Login Form Inputs */}
-              <form onSubmit={handleSubmit} className="space-y-4 text-start relative z-10">
+              <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4 text-start relative z-10">
                 
                 {/* Username Input with Glass Container */}
                 <div className="space-y-1.5">
@@ -455,13 +458,13 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                       placeholder={curr.usernamePlaceholder}
                       value={username}
                       onChange={e => setUsername(e.target.value)}
-                      className="w-full ps-10 pe-4 py-3 rounded-2xl bg-slate-950/50 hover:bg-slate-950/70 border border-white/15 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/30 text-white placeholder-slate-500 text-sm font-medium transition-all backdrop-blur-md outline-none"
+                      className="w-full ps-10 pe-4 py-2.5 sm:py-3 rounded-2xl bg-slate-950/50 hover:bg-slate-950/70 border border-white/15 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/30 text-white placeholder-slate-500 text-sm font-medium transition-all backdrop-blur-md outline-none"
                     />
                   </div>
                 </div>
 
                 {/* Password Input with Show/Hide Toggle */}
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <label htmlFor="password-input" className="block text-xs font-semibold text-slate-200">
                       {curr.passwordLabel}
@@ -486,7 +489,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                       placeholder={curr.passwordPlaceholder}
                       value={password}
                       onChange={e => setPassword(e.target.value)}
-                      className="w-full ps-10 pe-11 py-3 rounded-2xl bg-slate-950/50 hover:bg-slate-950/70 border border-white/15 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/30 text-white placeholder-slate-500 text-sm font-medium transition-all backdrop-blur-md outline-none"
+                      className="w-full ps-10 pe-11 py-2.5 sm:py-3 rounded-2xl bg-slate-950/50 hover:bg-slate-950/70 border border-white/15 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/30 text-white placeholder-slate-500 text-sm font-medium transition-all backdrop-blur-md outline-none"
                     />
                     <button
                       type="button"
@@ -501,8 +504,8 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                 </div>
 
                 {/* Remember Me Checkbox */}
-                <div className="flex items-center justify-between pt-1">
-                  <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs text-slate-300 hover:text-white transition-colors">
+                <div className="flex items-center justify-between pt-0.5">
+                  <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-slate-300 hover:text-white transition-colors">
                     <input 
                       type="checkbox"
                       checked={rememberMe}
@@ -518,7 +521,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full h-12 mt-2 rounded-2xl active:scale-[0.99] text-white font-bold text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed group cursor-pointer shadow-lg hover:shadow-xl hover:brightness-105"
+                  className="w-full h-11 sm:h-12 mt-1 rounded-2xl active:scale-[0.99] text-white font-bold text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed group cursor-pointer shadow-lg hover:shadow-xl hover:brightness-105"
                   style={{ 
                     backgroundColor: theme.primaryColor || '#0284c7',
                     boxShadow: `0 10px 30px -4px ${(theme.primaryColor || '#0284c7')}88`
@@ -539,7 +542,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
               </form>
 
               {/* Bottom PHI Security Seal */}
-              <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-center gap-2 text-center text-slate-400 text-xs">
+              <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-center gap-2 text-center text-slate-400 text-xs">
                 <ShieldCheck size={15} className="shrink-0 text-emerald-400" />
                 <span className="font-semibold text-slate-300">{curr.restrictedNotice}</span>
               </div>
@@ -549,7 +552,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
         </div>
 
         {/* Global Operational Guarantee Strip below card */}
-        <div className="w-full max-w-5xl mx-auto mt-4 px-2 flex flex-wrap items-center justify-between text-xs text-slate-400 font-medium">
+        <div className="hidden sm:flex w-full max-w-5xl mx-auto mt-4 px-2 flex-wrap items-center justify-between text-xs text-slate-400 font-medium">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span className="text-slate-300 font-semibold">{institutionName}</span>
