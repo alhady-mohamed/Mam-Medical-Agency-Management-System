@@ -675,7 +675,7 @@ const LayoutContent = () => {
                 <button
                    type="button"
                    onClick={() => setIsUserMenuOpen(prev => !prev)}
-                   className="flex items-center gap-2.5 pl-1.5 pr-1.5 sm:pr-3 py-1.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-slate-700/60 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30 transition-all cursor-pointer group"
+                   className="flex items-center gap-1.5 sm:gap-2.5 p-1 sm:px-2 py-1 sm:py-1.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-slate-700/60 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30 transition-all cursor-pointer group shrink-0"
                    aria-expanded={isUserMenuOpen}
                    aria-haspopup="true"
                    title={theme.language === 'so' ? 'Xogta Isticmaalaha & Nidaamka' : 'User Account & Profile Menu'}
@@ -685,14 +685,14 @@ const LayoutContent = () => {
                       <p className="text-[9px] text-gray-500 dark:text-gray-400 font-black uppercase tracking-[0.2em] mt-0.5">{t('active')}</p>
                    </div>
                    <div className="relative shrink-0">
-                     <div className="w-10 h-10 rounded-2xl bg-gray-100 dark:bg-slate-700 overflow-hidden border-2 border-[var(--color-primary)] group-hover:ring-4 group-hover:ring-[var(--color-primary)]/10 transition-all shadow-sm">
+                     <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-2xl bg-gray-100 dark:bg-slate-700 overflow-hidden border-2 border-[var(--color-primary)] group-hover:ring-4 group-hover:ring-[var(--color-primary)]/10 transition-all shadow-sm">
                         <img 
                           src={(userProfile.avatarUrl && !userProfile.avatarUrl.includes('picsum.photos')) ? userProfile.avatarUrl : getInitialsAvatar(userProfile.name)} 
                           alt={userProfile.name} 
                           className="w-full h-full object-cover" 
                         />
                      </div>
-                     <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 border-2 border-white dark:border-slate-800 rounded-full" title="Online / Active" />
+                     <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-emerald-500 border-2 border-white dark:border-slate-800 rounded-full" title="Online / Active" />
                    </div>
                    <ChevronDown size={16} className={`text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-200 transition-transform duration-200 hidden sm:block ${isUserMenuOpen ? 'rotate-180 text-[var(--color-primary)]' : ''}`} />
                 </button>
@@ -700,13 +700,13 @@ const LayoutContent = () => {
                 {/* Dropdown Menu */}
                 {isUserMenuOpen && (
                   <div 
-                    className={`absolute ${isRTL ? 'left-0' : 'right-0'} mt-2.5 w-80 sm:w-88 bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-gray-100 dark:border-slate-700/80 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200`}
+                    className={`absolute ${isRTL ? 'left-0' : 'right-0'} mt-2 w-72 sm:w-80 bg-white dark:bg-slate-800 rounded-2xl sm:rounded-3xl shadow-2xl border border-gray-100 dark:border-slate-700/80 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200`}
                   >
                     {/* User Header / Hero */}
-                    <div className="p-4 sm:p-5 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white relative overflow-hidden">
+                    <div className="p-3.5 sm:p-5 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white relative overflow-hidden">
                       <div className="absolute -right-10 -bottom-10 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
-                      <div className="flex items-start gap-3.5 relative z-10">
-                        <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl overflow-hidden border-2 border-white/20 shadow-md shrink-0 bg-white/10">
+                      <div className="flex items-start gap-3 relative z-10">
+                        <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl overflow-hidden border-2 border-white/20 shadow-md shrink-0 bg-white/10">
                           <img 
                             src={(userProfile.avatarUrl && !userProfile.avatarUrl.includes('picsum.photos')) ? userProfile.avatarUrl : getInitialsAvatar(userProfile.name)} 
                             alt={userProfile.name} 
@@ -745,7 +745,7 @@ const LayoutContent = () => {
                     </div>
 
                     {/* Navigation Quick Links */}
-                    <div className="p-2 space-y-1">
+                    <div className="p-1.5 space-y-0.5">
                       <button
                         onClick={() => {
                           setIsUserMenuOpen(false);
@@ -755,22 +755,22 @@ const LayoutContent = () => {
                             setActiveTab(null);
                           });
                         }}
-                        className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-slate-700/60 text-gray-700 dark:text-gray-200 transition-colors text-left rtl:text-right group cursor-pointer"
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl sm:rounded-2xl hover:bg-gray-100 dark:hover:bg-slate-700/60 text-gray-700 dark:text-gray-200 transition-colors text-left rtl:text-right group cursor-pointer"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
-                            <SettingsIcon size={16} />
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+                            <SettingsIcon size={15} />
                           </div>
                           <div className="min-w-0">
                             <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
                               {theme.language === 'so' ? 'Profile-ka & Dejinta' : theme.language === 'ar' ? 'الملف الشخصي والإعدادات' : 'Profile & Settings'}
                             </p>
-                            <p className="text-[10px] text-gray-400 dark:text-gray-400 truncate">
+                            <p className="text-[9px] text-gray-400 dark:text-gray-400 truncate">
                               {theme.language === 'so' ? 'Maamul macluumaadkaaga & nidaamka' : theme.language === 'ar' ? 'إدارة بياناتك الشخصية' : 'Manage account & preferences'}
                             </p>
                           </div>
                         </div>
-                        <ChevronRight size={14} className="text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-200 rtl:rotate-180 shrink-0" />
+                        <ChevronRight size={13} className="text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-200 rtl:rotate-180 shrink-0" />
                       </button>
 
                       <button
@@ -782,11 +782,11 @@ const LayoutContent = () => {
                             setActiveTab(null);
                           });
                         }}
-                        className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-slate-700/60 text-gray-700 dark:text-gray-200 transition-colors text-left rtl:text-right group cursor-pointer"
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-xl sm:rounded-2xl hover:bg-gray-100 dark:hover:bg-slate-700/60 text-gray-700 dark:text-gray-200 transition-colors text-left rtl:text-right group cursor-pointer"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0 relative">
-                            <Bell size={16} />
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0 relative">
+                            <Bell size={15} />
                             {unreadNotifications > 0 && (
                               <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-rose-500 rounded-full" />
                             )}
@@ -795,7 +795,7 @@ const LayoutContent = () => {
                             <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
                               {theme.language === 'so' ? 'Ogeysiisyada Nidaamka' : theme.language === 'ar' ? 'إشعارات النظام' : 'System Notifications'}
                             </p>
-                            <p className="text-[10px] text-gray-400 dark:text-gray-400 truncate">
+                            <p className="text-[9px] text-gray-400 dark:text-gray-400 truncate">
                               {unreadNotifications > 0 
                                 ? (theme.language === 'so' ? `${unreadNotifications} cusub` : `${unreadNotifications} unread`)
                                 : (theme.language === 'so' ? 'Dhammaan waa la akhriyay' : 'All caught up')}
@@ -803,7 +803,7 @@ const LayoutContent = () => {
                           </div>
                         </div>
                         {unreadNotifications > 0 && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300">
+                          <span className="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-rose-100 text-rose-600 dark:bg-rose-900/40 dark:text-rose-300">
                             {unreadNotifications}
                           </span>
                         )}
@@ -811,15 +811,15 @@ const LayoutContent = () => {
                     </div>
 
                     {/* Logout / Sign Out Footer Button */}
-                    <div className="p-2.5 bg-gray-50/80 dark:bg-slate-800/80 border-t border-gray-100 dark:border-slate-700/80">
+                    <div className="p-2 bg-gray-50/80 dark:bg-slate-800/80 border-t border-gray-100 dark:border-slate-700/80">
                       <button
                         onClick={() => {
                           setIsUserMenuOpen(false);
                           logout();
                         }}
-                        className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-2xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 hover:text-rose-700 dark:hover:text-rose-300 font-black text-xs transition-all cursor-pointer shadow-sm group"
+                        className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl sm:rounded-2xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 hover:text-rose-700 dark:hover:text-rose-300 font-bold text-xs transition-all cursor-pointer shadow-xs group"
                       >
-                        <LogOut size={16} className={`group-hover:translate-x-0.5 transition-transform ${isRTL ? 'rotate-180 group-hover:-translate-x-0.5' : ''}`} />
+                        <LogOut size={15} className={`group-hover:translate-x-0.5 transition-transform ${isRTL ? 'rotate-180 group-hover:-translate-x-0.5' : ''}`} />
                         <span>{t('signOut')}</span>
                       </button>
                     </div>
