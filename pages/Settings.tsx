@@ -565,147 +565,143 @@ export const Settings = () => {
 
       {/* APPEARANCE TAB */}
       {activeTab === 'appearance' && (
-      <div className="bg-white dark:bg-slate-900 p-8 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-800 animate-in fade-in slide-in-from-bottom-4 duration-300">
-        <h3 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight mb-8">System Aesthetics</h3>
-        
-        <div className="space-y-12">
-           {/* Theme Selection */}
-           <div className="space-y-6">
-             <div className="flex items-center gap-3">
-               <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl">
-                 <Monitor size={18} />
-               </div>
-               <label className="text-xs font-black text-slate-400 uppercase tracking-widest">Interface Mode</label>
-             </div>
-             <div className="grid grid-cols-3 gap-4">
-               {[
-                 { id: 'light', label: 'Day Mode', icon: Sun },
-                 { id: 'dark', label: 'Night Mode', icon: Moon },
-                 { id: 'system', label: 'System Auto', icon: Monitor }
-               ].map((mode) => (
-                 <button
-                   key={mode.id}
-                   type="button"
-                   onClick={() => setThemeMode(mode.id as any)}
-                   className={`p-6 rounded-3xl border-2 flex flex-col items-center justify-center gap-4 transition-all cursor-pointer ${
-                     theme.mode === mode.id 
-                       ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/20 text-indigo-600 shadow-md' 
-                       : 'border-slate-200 dark:border-slate-800 text-slate-400 bg-slate-50 dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
-                   }`}
-                 >
-                   <mode.icon className="w-8 h-8 shrink-0" />
-                   <span className="text-xs font-black uppercase tracking-widest">{mode.label}</span>
-                 </button>
-               ))}
-             </div>
-           </div>
-
-
-           <div className="space-y-3 sm:space-y-4">
-              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1">{t('accentCalibrationLabel')}</label>
-           {/* Accent Color Selection */}
-           <div className="space-y-6">
-              <div className="flex items-center gap-3">
-                 <div className="p-2 bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-xl">
-                   <Sparkles size={18} />
+      <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+        <div className="bg-white dark:bg-slate-900 p-8 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-800">
+          <h3 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight mb-8">System Aesthetics</h3>
+          
+          <div className="space-y-12">
+             {/* Theme Selection */}
+             <div className="space-y-6">
+               <div className="flex items-center gap-3">
+                 <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl">
+                   <Monitor size={18} />
                  </div>
-                 <label className="text-xs font-black text-slate-400 uppercase tracking-widest">Accent Calibration</label>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                 {COLOR_PRESETS.map((preset) => (
+                 <label className="text-xs font-black text-slate-400 uppercase tracking-widest">Interface Mode</label>
+               </div>
+               <div className="grid grid-cols-3 gap-4">
+                 {[
+                   { id: 'light', label: 'Day Mode', icon: Sun },
+                   { id: 'dark', label: 'Night Mode', icon: Moon },
+                   { id: 'system', label: 'System Auto', icon: Monitor }
+                 ].map((mode) => (
                    <button
-                     key={preset.name}
+                     key={mode.id}
                      type="button"
-                     onClick={() => setPrimaryColor(preset.color)}
-                     className="group relative w-12 h-12 rounded-2xl transition-all hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center shadow-sm"
-                     style={{ backgroundColor: preset.color }}
-                     title={preset.name}
+                     onClick={() => setThemeMode(mode.id as any)}
+                     className={`p-6 rounded-3xl border-2 flex flex-col items-center justify-center gap-4 transition-all cursor-pointer ${
+                       theme.mode === mode.id 
+                         ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/20 text-indigo-600 shadow-md' 
+                         : 'border-slate-200 dark:border-slate-800 text-slate-400 bg-slate-50 dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
+                     }`}
                    >
-                     {theme.primaryColor === preset.color && (
-                       <Check className="w-6 h-6 text-white" strokeWidth={3} />
-                     )}
+                     <mode.icon className="w-8 h-8 shrink-0" />
+                     <span className="text-xs font-black uppercase tracking-widest">{mode.label}</span>
                    </button>
                  ))}
-              </div>
-           </div>
-        </div>
-      </div>
-      </div>
-      )}
-
-      {/* Localization & Support Section */}
-      <div className="bg-white dark:bg-slate-800 p-8 rounded-[2rem] shadow-sm border border-gray-100 dark:border-slate-700">
-        <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight mb-8">{t('localizationSupportTitle')}</h3>
-        
-        <div className="space-y-10">
-           {/* Language */}
-           <div className="space-y-4">
-             <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1 flex items-center gap-2"><Globe size={14} /> {t('systemLanguageLabel')}</label>
-             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-               {languages.map(lang => (
-                 <button
-                   key={lang.code}
-                   onClick={() => setSystemLanguage(lang.code as any)}
-                   className={`flex flex-col items-center justify-center gap-1 px-2 py-4 rounded-2xl border-2 transition-all active:scale-95 ${
-                     theme.language === lang.code
-                       ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 shadow-md'
-                       : 'border-transparent bg-gray-50 dark:bg-slate-900 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800'
-                   }`}
-                 >
-                   <span className="text-xs font-black uppercase tracking-widest">{lang.label}</span>
-                   <span className="text-[9px] text-gray-400 font-medium">{lang.native}</span>
-                 </button>
-               ))}
+               </div>
              </div>
-           </div>
 
-           {/* Support Grid */}
-           <div className="space-y-4">
-              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1 flex items-center gap-2"><LifeBuoy size={14} /> {t('helpResourcesLabel')}</label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                 <button className={`flex items-center gap-4 p-5 bg-blue-50 dark:bg-blue-900/10 rounded-3xl border border-blue-100 dark:border-blue-900/30 group hover:shadow-lg hover:border-blue-200 transition-all ${isRTL ? 'text-right' : 'text-left'}`}>
-                    <div className="p-3 bg-white dark:bg-slate-800 text-blue-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
-                       <FileText size={20} />
-                    </div>
-                    <div>
-                       <p className="text-xs font-black uppercase tracking-tight text-blue-900 dark:text-blue-100">{t('documentationCardTitle')}</p>
-                       <p className="text-[10px] font-bold text-blue-600/70 dark:text-blue-400/70 mt-0.5">{t('documentationCardDesc')}</p>
-                    </div>
-                 </button>
-                 
-                 <button className={`flex items-center gap-4 p-5 bg-emerald-50 dark:bg-emerald-900/10 rounded-3xl border border-emerald-100 dark:border-emerald-900/30 group hover:shadow-lg hover:border-emerald-200 transition-all ${isRTL ? 'text-right' : 'text-left'}`}>
-                    <div className="p-3 bg-white dark:bg-slate-800 text-emerald-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
-                       <MessageCircle size={20} />
-                    </div>
-                    <div>
-                       <p className="text-xs font-black uppercase tracking-tight text-emerald-900 dark:text-emerald-100">{t('liveSupportCardTitle')}</p>
-                       <p className="text-[10px] font-bold text-emerald-600/70 dark:text-emerald-400/70 mt-0.5">{t('liveSupportCardDesc')}</p>
-                    </div>
-                 </button>
-
-                 <button className={`flex items-center gap-4 p-5 bg-purple-50 dark:bg-purple-900/10 rounded-3xl border border-purple-100 dark:border-purple-900/30 group hover:shadow-lg hover:border-purple-200 transition-all ${isRTL ? 'text-right' : 'text-left'}`}>
-                    <div className="p-3 bg-white dark:bg-slate-800 text-purple-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
-                       <HelpCircle size={20} />
-                    </div>
-                    <div>
-                       <p className="text-xs font-black uppercase tracking-tight text-purple-900 dark:text-purple-100">{t('ticketCenterCardTitle')}</p>
-                       <p className="text-[10px] font-bold text-purple-600/70 dark:text-purple-400/70 mt-0.5">{t('ticketCenterCardDesc')}</p>
-                    </div>
-                 </button>
-
-                 <button className={`flex items-center gap-4 p-5 bg-amber-50 dark:bg-amber-900/10 rounded-3xl border border-amber-100 dark:border-amber-900/30 group hover:shadow-lg hover:border-amber-200 transition-all ${isRTL ? 'text-right' : 'text-left'}`}>
-                    <div className="p-3 bg-white dark:bg-slate-800 text-amber-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
-                       <Lock size={20} />
-                    </div>
-                    <div>
-                       <p className="text-xs font-black uppercase tracking-tight text-amber-900 dark:text-amber-100">{t('securityAuditCardTitle')}</p>
-                       <p className="text-[10px] font-bold text-amber-600/70 dark:text-amber-400/70 mt-0.5">{t('securityAuditCardDesc')}</p>
-                    </div>
-                 </button>
-              </div>
-           </div>
+             {/* Accent Color Selection */}
+             <div className="space-y-6">
+                <div className="flex items-center gap-3">
+                   <div className="p-2 bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-xl">
+                     <Sparkles size={18} />
+                   </div>
+                   <label className="text-xs font-black text-slate-400 uppercase tracking-widest">Accent Calibration</label>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                   {COLOR_PRESETS.map((preset) => (
+                     <button
+                       key={preset.name}
+                       type="button"
+                       onClick={() => setPrimaryColor(preset.color)}
+                       className="group relative w-12 h-12 rounded-2xl transition-all hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center shadow-sm"
+                       style={{ backgroundColor: preset.color }}
+                       title={preset.name}
+                     >
+                       {theme.primaryColor === preset.color && (
+                         <Check className="w-6 h-6 text-white" strokeWidth={3} />
+                       )}
+                     </button>
+                   ))}
+                </div>
+             </div>
+          </div>
         </div>
-      </div>
+
+        {/* Localization & Support Section */}
+        <div className="bg-white dark:bg-slate-900 p-8 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-800">
+          <h3 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight mb-8">{t('localizationSupportTitle')}</h3>
+          
+          <div className="space-y-10">
+             {/* Language */}
+             <div className="space-y-4">
+               <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1 flex items-center gap-2"><Globe size={14} /> {t('systemLanguageLabel')}</label>
+               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                 {languages.map(lang => (
+                   <button
+                     key={lang.code}
+                     onClick={() => setSystemLanguage(lang.code as any)}
+                     className={`flex flex-col items-center justify-center gap-1 px-2 py-4 rounded-2xl border-2 transition-all active:scale-95 ${
+                       theme.language === lang.code
+                         ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 shadow-md'
+                         : 'border-transparent bg-gray-50 dark:bg-slate-900 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800'
+                     }`}
+                   >
+                     <span className="text-xs font-black uppercase tracking-widest">{lang.label}</span>
+                     <span className="text-[9px] text-gray-400 font-medium">{lang.native}</span>
+                   </button>
+                 ))}
+               </div>
+             </div>
+
+             {/* Support Grid */}
+             <div className="space-y-4">
+                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-1 flex items-center gap-2"><LifeBuoy size={14} /> {t('helpResourcesLabel')}</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                   <button className={`flex items-center gap-4 p-5 bg-blue-50 dark:bg-blue-900/10 rounded-3xl border border-blue-100 dark:border-blue-900/30 group hover:shadow-lg hover:border-blue-200 transition-all ${isRTL ? 'text-right' : 'text-left'}`}>
+                      <div className="p-3 bg-white dark:bg-slate-800 text-blue-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
+                         <FileText size={20} />
+                      </div>
+                      <div>
+                         <p className="text-xs font-black uppercase tracking-tight text-blue-900 dark:text-blue-100">{t('documentationCardTitle')}</p>
+                         <p className="text-[10px] font-bold text-blue-600/70 dark:text-blue-400/70 mt-0.5">{t('documentationCardDesc')}</p>
+                      </div>
+                   </button>
+                   
+                   <button className={`flex items-center gap-4 p-5 bg-emerald-50 dark:bg-emerald-900/10 rounded-3xl border border-emerald-100 dark:border-emerald-900/30 group hover:shadow-lg hover:border-emerald-200 transition-all ${isRTL ? 'text-right' : 'text-left'}`}>
+                      <div className="p-3 bg-white dark:bg-slate-800 text-emerald-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
+                         <MessageCircle size={20} />
+                      </div>
+                      <div>
+                         <p className="text-xs font-black uppercase tracking-tight text-emerald-900 dark:text-emerald-100">{t('liveSupportCardTitle')}</p>
+                         <p className="text-[10px] font-bold text-emerald-600/70 dark:text-emerald-400/70 mt-0.5">{t('liveSupportCardDesc')}</p>
+                      </div>
+                   </button>
+
+                   <button className={`flex items-center gap-4 p-5 bg-purple-50 dark:bg-purple-900/10 rounded-3xl border border-purple-100 dark:border-purple-900/30 group hover:shadow-lg hover:border-purple-200 transition-all ${isRTL ? 'text-right' : 'text-left'}`}>
+                      <div className="p-3 bg-white dark:bg-slate-800 text-purple-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
+                         <HelpCircle size={20} />
+                      </div>
+                      <div>
+                         <p className="text-xs font-black uppercase tracking-tight text-purple-900 dark:text-purple-100">{t('ticketCenterCardTitle')}</p>
+                         <p className="text-[10px] font-bold text-purple-600/70 dark:text-purple-400/70 mt-0.5">{t('ticketCenterCardDesc')}</p>
+                      </div>
+                   </button>
+
+                   <button className={`flex items-center gap-4 p-5 bg-amber-50 dark:bg-amber-900/10 rounded-3xl border border-amber-100 dark:border-amber-900/30 group hover:shadow-lg hover:border-amber-200 transition-all ${isRTL ? 'text-right' : 'text-left'}`}>
+                      <div className="p-3 bg-white dark:bg-slate-800 text-amber-600 rounded-2xl shadow-sm group-hover:scale-110 transition-transform shrink-0">
+                         <Lock size={20} />
+                      </div>
+                      <div>
+                         <p className="text-xs font-black uppercase tracking-tight text-amber-900 dark:text-amber-100">{t('securityAuditCardTitle')}</p>
+                         <p className="text-[10px] font-bold text-amber-600/70 dark:text-amber-400/70 mt-0.5">{t('securityAuditCardDesc')}</p>
+                      </div>
+                   </button>
+                </div>
+             </div>
+          </div>
+        </div>
       </div>
       )}
 
