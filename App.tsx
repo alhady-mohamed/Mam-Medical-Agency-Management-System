@@ -41,6 +41,8 @@ import { HR } from './pages/HR';
 import { Button } from './components/ui';
 import { SplashScreen } from './components/SplashScreen';
 import { useInactivityTimeout } from './hooks/useInactivityTimeout';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { useOfflineSync } from './hooks/useOfflineSync';
 import { getUniversityDisplayName } from './types';
 
 type View =
@@ -62,6 +64,9 @@ const LayoutContent = () => {
     universityInfo, addNotification, logAction,
     patients, doctors, translators, appointments, diagnosticReports
   } = useData();
+
+  const { isOnline } = useOnlineStatus();
+  const { pendingCount, isSyncing } = useOfflineSync();
 
   // Monitor user inactivity and automatically trigger logout after 15 minutes
   useInactivityTimeout({
@@ -623,6 +628,32 @@ const LayoutContent = () => {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+             {(!isOnline || isSyncing || pendingCount > 0) && (
+               <button
+                 type="button"
+                 onClick={() => {
+                   window.dispatchEvent(new CustomEvent('medi_bridge_open_offline_panel'));
+                 }}
+                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border text-xs font-black transition-all cursor-pointer shadow-xs hover:scale-105 active:scale-95 ${
+                   !isOnline 
+                     ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100'
+                     : isSyncing 
+                     ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60 hover:bg-blue-100'
+                     : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                 }`}
+                 title={theme.language === 'so' ? 'Guji si aad u furto macluumaadka offline-ka' : 'Click to open offline & sync details'}
+               >
+                 <span className={`w-2 h-2 rounded-full ${!isOnline ? 'bg-amber-500 animate-ping' : 'bg-blue-500 animate-pulse'}`} />
+                 <span className="text-[11px] font-bold">
+                   {!isOnline ? (theme.language === 'so' ? 'Offline' : 'Offline') : (theme.language === 'so' ? 'Sync...' : 'Syncing')}
+                 </span>
+                 {pendingCount > 0 && (
+                   <span className="px-1.5 py-0.2 rounded-full bg-amber-600 text-white text-[9px] font-mono">
+                     {pendingCount}
+                   </span>
+                 )}
+               </button>
+             )}
              <PWAInstallButton lang={theme.language} />
              <LanguageSelector />
              <ThemeDropdown />
