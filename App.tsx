@@ -493,10 +493,11 @@ const LayoutContent = () => {
                            : 'justify-between px-4 py-3 rounded-2xl'
                          }
                          ${isActive 
-                           ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' 
+                           ? 'text-white shadow-lg' 
                            : 'text-slate-500 hover:bg-slate-900 hover:text-white'
                          }
                        `}
+                       style={isActive ? { backgroundColor: theme?.primaryColor || '#1e40af', boxShadow: `0 10px 25px ${(theme?.primaryColor || '#1e40af')}33` } : {}}
                      >
                        <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3'}`}>
                          <Icon 
@@ -517,7 +518,7 @@ const LayoutContent = () => {
                        
                        {/* Collapsed Active Indicator */}
                        {collapsed && isActive && (
-                          <div className={`absolute ${isRTL ? 'right-0 rounded-l-full' : 'left-0 rounded-r-full'} top-1/2 -translate-y-1/2 w-1 h-8 bg-indigo-500`}></div>
+                          <div className={`absolute ${isRTL ? 'right-0 rounded-l-full' : 'left-0 rounded-r-full'} top-1/2 -translate-y-1/2 w-1 h-8`} style={{ backgroundColor: theme?.primaryColor || '#1e40af' }}></div>
                        )}
                      </button>
                    );
