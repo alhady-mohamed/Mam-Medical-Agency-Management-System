@@ -251,30 +251,31 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       </div>
 
       {/* Top Utility Glass Header */}
-      <header className="relative z-20 w-full border-b border-white/10 bg-slate-950/70 backdrop-blur-xl px-4 sm:px-8 py-3.5 flex items-center justify-between transition-colors">
+      <header className="relative z-20 w-full border-b border-white/10 bg-slate-950/70 backdrop-blur-xl px-3 sm:px-8 py-3 flex items-center justify-between gap-2 transition-colors">
         {onBack ? (
           <button 
             onClick={onBack}
-            className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/10 hover:border-white/20 font-semibold text-xs transition-all shadow-sm group cursor-pointer backdrop-blur-md"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 hover:text-white border border-white/10 hover:border-white/20 font-semibold text-xs transition-all shadow-sm group cursor-pointer backdrop-blur-md shrink-0"
           >
             <ArrowLeft size={14} className={`${isRTL ? 'rotate-180 group-hover:translate-x-1' : 'group-hover:-translate-x-1'} transition-transform`} />
-            <span>{curr.backHome}</span>
+            <span className="hidden sm:inline">{curr.backHome}</span>
+            <span className="sm:hidden">Back</span>
           </button>
         ) : (
-          <div className="flex items-center gap-3 text-xs text-slate-300 font-semibold">
+          <div className="flex items-center gap-2.5 text-xs text-slate-300 font-semibold min-w-0">
             <div 
-              className="w-8 h-8 rounded-xl flex items-center justify-center text-white overflow-hidden shadow-md shrink-0 border border-white/20"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center text-white overflow-hidden shadow-md shrink-0 border border-white/20"
               style={{ backgroundColor: theme.primaryColor || '#0284c7' }}
             >
               {institutionLogo ? (
                 <img src={institutionLogo} alt={institutionName} className="w-full h-full object-cover" />
               ) : (
-                <Stethoscope size={16} className="text-white" />
+                <Stethoscope size={15} className="text-white" />
               )}
             </div>
-            <div>
-              <span className="font-bold text-white block text-sm tracking-tight">{institutionName}</span>
-              <span className="text-[10px] text-slate-400 block font-normal">Medi-Bridge Clinical Systems</span>
+            <div className="min-w-0">
+              <span className="font-bold text-white block text-xs sm:text-sm tracking-tight truncate max-w-[130px] sm:max-w-xs">{institutionName}</span>
+              <span className="text-[9px] sm:text-[10px] text-slate-400 block font-normal truncate">Clinical Systems</span>
             </div>
           </div>
         )}
@@ -288,8 +289,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
         </div>
 
         {/* Quick Language & Theme Controls */}
-        <div className="flex items-center gap-2">
-          <PWAInstallButton lang={lang} />
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <LanguageSelector />
           <ThemeDropdown />
         </div>
