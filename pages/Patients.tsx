@@ -409,75 +409,7 @@ export const Patients: React.FC = () => {
             })}
           </div>
 
-          {/* Clinician Offline Sync Center Controls */}
-          <div className="flex items-center gap-2 flex-wrap self-start lg:self-auto">
-            {/* Live Connection Pill */}
-            <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all ${
-              isOnline 
-                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-300' 
-                : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800/50 text-amber-700 dark:text-amber-300'
-            }`}>
-              {isOnline ? (
-                <>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <Wifi size={13} className="text-emerald-600" />
-                  <span>{isSo ? 'Online (Synced)' : 'Online (Synced)'}</span>
-                </>
-              ) : (
-                <>
-                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-                  <WifiOff size={13} className="text-amber-600" />
-                  <span>{isSo ? 'Offline Vault Active' : 'Offline Vault Active'}</span>
-                </>
-              )}
-            </div>
-
-            {/* Offline Queue Badge & Hub Trigger */}
-            <button
-              onClick={() => setIsOfflineModalOpen(true)}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border shadow-xs cursor-pointer ${
-                pendingCount > 0
-                  ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600 animate-pulse'
-                  : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700/70'
-              }`}
-              title={isSo ? 'Fur Xarunta Sync-ga Offline-ka' : 'Open Offline Sync Center'}
-            >
-              <Database size={14} className={pendingCount > 0 ? 'text-white' : 'text-blue-500'} />
-              <span>{isSo ? 'Xarunta Sync-ga' : 'Offline Sync Hub'}</span>
-              {pendingCount > 0 ? (
-                <span className="px-1.5 py-0.2 rounded-full bg-white text-amber-800 font-mono text-[10px] font-black">
-                  {pendingCount}
-                </span>
-              ) : (
-                <span className="px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px]">
-                  0
-                </span>
-              )}
-            </button>
-
-            {/* Quick Trigger Sync Button (if pending and online) */}
-            {pendingCount > 0 && isOnline && (
-              <button
-                onClick={async () => {
-                  setSyncFeedback(isSo ? 'Waxaa socda sync...' : 'Syncing...');
-                  const res = await triggerSync();
-                  setSyncFeedback(isSo ? `Waa la sync-gareeyay ${res.syncedCount} bukaan!` : `Synced ${res.syncedCount} records!`);
-                  setTimeout(() => setSyncFeedback(null), 3000);
-                }}
-                disabled={isOfflineSyncing}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw size={13} className={isOfflineSyncing ? 'animate-spin' : ''} />
-                <span>{isOfflineSyncing ? (isSo ? 'Waa la dirayaa...' : 'Syncing...') : (isSo ? 'Sync Hadda' : 'Sync Now')}</span>
-              </button>
-            )}
-
-            {syncFeedback && (
-              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-300/40 animate-in fade-in">
-                {syncFeedback}
-              </span>
-            )}
-          </div>
+          {/* Clinician Offline Sync Center Controls Removed per user request */}
         </div>
       </div>
 
