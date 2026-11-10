@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../services/dataService';
+import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { Instructor, LeaveRequest, JobVacancy, Transaction } from '../types';
 import { Button, Input, Modal, Select } from '../components/ui';
 import { 
@@ -535,15 +536,19 @@ export const HR = () => {
     <div dir={isRTL ? 'rtl' : 'ltr'} className={`space-y-8 pb-20 animate-in fade-in duration-500 ${isRTL ? 'text-right' : 'text-left'}`}>
       
       {/* Header */}
-      <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col gap-6">
-        <div className="flex items-center gap-6 w-full">
-           <div className="p-4 bg-indigo-600 text-white rounded-[1.5rem] shadow-xl shadow-indigo-600/20 shrink-0">
-              <Briefcase size={36} />
+      <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col gap-6 relative overflow-hidden">
+        <HeaderBannerWatermarkBg />
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 w-full relative z-10">
+           <div className="flex items-center gap-6 flex-1 min-w-0">
+             <div className="p-4 bg-indigo-600 text-white rounded-[1.5rem] shadow-xl shadow-indigo-600/20 shrink-0">
+                <Briefcase size={36} />
+             </div>
+             <div>
+                <h2 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight">{t('hrManagement')}</h2>
+                <p className="text-sm text-gray-500 font-medium italic">{t('hrSubtitle')}</p>
+             </div>
            </div>
-           <div>
-              <h2 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight">{t('hrManagement')}</h2>
-              <p className="text-sm text-gray-500 font-medium italic">{t('hrSubtitle')}</p>
-           </div>
+           <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Shaqaalaha Caafimaadka' : 'Medical HR'} />
         </div>
         
         <div className="flex flex-nowrap items-center gap-2 bg-gray-50 dark:bg-slate-900/50 p-1.5 rounded-2xl border border-gray-100 dark:border-slate-800 w-full sm:w-fit max-w-full overflow-x-auto pt-1.5">

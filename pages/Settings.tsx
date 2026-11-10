@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useData } from '../services/dataService';
+import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { COLOR_PRESETS, getInitialsAvatar } from '../constants';
 import { Moon, Sun, Monitor, Check, Camera, User, Mail, Briefcase, Save, Lock, Image as ImageIcon, Globe, LifeBuoy, MessageCircle, FileText, HelpCircle, Settings as SettingsIcon, Upload, Trash2, Loader2, HeartPulse, X, Database, Bell, ShieldCheck, Building2, Copy, CheckCircle2, Phone, MapPin, Sparkles, ExternalLink, Eye, Shield } from 'lucide-react';
 import { Button } from '../components/ui';
@@ -273,6 +274,25 @@ export const Settings = () => {
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-500 pb-20" dir={isRTL ? 'rtl' : 'ltr'}>
+      {/* Header Banner */}
+      <div className="bg-white dark:bg-slate-800 p-6 sm:p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative overflow-hidden">
+        <HeaderBannerWatermarkBg />
+        <div className="flex items-center gap-4 sm:gap-6 flex-1 min-w-0 relative z-10">
+          <div className="p-3.5 sm:p-4 bg-indigo-600 text-white rounded-2xl sm:rounded-[1.5rem] shadow-xl shadow-indigo-600/20 shrink-0">
+            <SettingsIcon size={32} />
+          </div>
+          <div>
+            <h2 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white tracking-tight">
+              {theme?.language === 'so' ? 'Dejinta Nidaamka & Profile-ka' : 'System Preferences & Settings'}
+            </h2>
+            <p className="text-xs sm:text-sm text-gray-500 font-medium italic mt-0.5">
+              {theme?.language === 'so' ? 'Maamul profile-kaaga, xarunta caafimaadka, luuqadaha, iyo muuqaalka' : 'Manage your personal account, health consultancy center branding, languages, and theme'}
+            </p>
+          </div>
+        </div>
+        <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Dejinta Medi-Bridge' : 'Medi-Bridge Settings'} />
+      </div>
+
       {/* Tabs Navigation */}
       <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-white dark:bg-slate-800 rounded-2xl border border-gray-100 dark:border-slate-700 shadow-sm w-full overflow-x-auto custom-scrollbar">
         <button

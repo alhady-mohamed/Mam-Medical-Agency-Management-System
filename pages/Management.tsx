@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useData, resolveDeviceMacForLog } from '../services/dataService';
+import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { SystemUser, AuditLog, RoleDefinition, TabAction, TabActionPermissions } from '../types';
 import { Button, Input, Modal, Select } from '../components/ui';
 import { SYSTEM_PAGES, getInitialsAvatar } from '../constants';
@@ -662,8 +663,9 @@ export const Management = () => {
     <div className="space-y-8 animate-in fade-in duration-500 pb-20" dir={isRTL ? 'rtl' : 'ltr'}>
       {/* Header Banner */}
       <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] shadow-sm border border-gray-100 dark:border-slate-700 flex flex-col xl:flex-row justify-between items-center gap-8 relative overflow-hidden">
-        <div className="flex items-center gap-6 relative z-10">
-           <div className="p-4 bg-indigo-600 text-white rounded-[1.5rem] shadow-xl shadow-indigo-600/20">
+        <HeaderBannerWatermarkBg />
+        <div className="flex items-center gap-6 relative z-10 flex-1 min-w-0">
+           <div className="p-4 bg-indigo-600 text-white rounded-[1.5rem] shadow-xl shadow-indigo-600/20 shrink-0">
               <ShieldAlert size={36} />
            </div>
            <div>
@@ -675,7 +677,8 @@ export const Management = () => {
               </p>
            </div>
         </div>
-        <div className="flex flex-wrap gap-3 relative z-10">
+        <div className="flex flex-wrap items-center gap-4 relative z-10">
+           <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Amniga & RBAC' : 'Security & RBAC'} />
            {canWriteRoles && (
               <Button variant="secondary" onClick={handleOpenAddRole} className="h-14 px-8 rounded-2xl text-indigo-600 font-black uppercase text-[10px] tracking-widest border-indigo-100 hover:bg-indigo-50 transition-all flex items-center gap-2">
                  <ListPlus size={18} /> {t('defineRolePreset')}

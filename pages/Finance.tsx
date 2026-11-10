@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../services/dataService';
+import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { Transaction, Student, Instructor, SystemUser, AccountingPeriod, PaymentIntegration } from '../types';
 import { Button, Input, Modal, Select } from '../components/ui';
 import { 
@@ -686,8 +687,9 @@ export const Finance = () => {
     <div className="space-y-8 pb-20 animate-in fade-in duration-500" dir={isRTL ? 'rtl' : 'ltr'}>
       {/* Header Container */}
       <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm relative overflow-hidden flex flex-col gap-10">
+        <HeaderBannerWatermarkBg />
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative z-10">
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-6 flex-1 min-w-0">
             <div className="p-4 bg-indigo-600 text-white rounded-[1.5rem] shadow-xl shadow-indigo-600/20 shrink-0">
               <Wallet size={40} />
             </div>
@@ -697,17 +699,20 @@ export const Finance = () => {
             </div>
           </div>
           
-          <Button 
-            onClick={() => { 
-              setFormData(initialFormData); 
-              setDraftId('REC-' + Math.random().toString(36).substr(2, 6).toUpperCase()); 
-              setIsModalOpen(true); 
-            }} 
-            className="h-16 px-10 rounded-2xl shadow-2xl shadow-indigo-500/20 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-xs tracking-wider transition-all active:scale-95 group shrink-0 flex items-center gap-3"
-          >
-            <Plus size={22} className="group-hover:rotate-90 transition-transform" />
-            <span>{t('addNewRecord')}</span>
-          </Button>
+          <div className="flex items-center gap-4 shrink-0">
+            <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Maaliyadda Caafimaadka' : 'Medical Finance'} />
+            <Button 
+              onClick={() => { 
+                setFormData(initialFormData); 
+                setDraftId('REC-' + Math.random().toString(36).substr(2, 6).toUpperCase()); 
+                setIsModalOpen(true); 
+              }} 
+              className="h-16 px-8 rounded-2xl shadow-2xl shadow-indigo-500/20 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-xs tracking-wider transition-all active:scale-95 group shrink-0 flex items-center gap-3"
+            >
+              <Plus size={22} className="group-hover:rotate-90 transition-transform" />
+              <span>{t('addNewRecord')}</span>
+            </Button>
+          </div>
         </div>
 
         {/* Navigation Bar */}

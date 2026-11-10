@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import {
   FlaskConical,
   Plus,
@@ -261,21 +262,25 @@ export const Diagnostics: React.FC = () => {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col gap-4 sm:gap-5 bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div className="flex items-start sm:items-center gap-3">
-          <div className="p-2.5 sm:p-3 rounded-xl bg-rose-600/10 text-rose-600 dark:text-rose-400 shrink-0">
-            <FlaskConical size={24} className="sm:w-6 sm:h-6" />
+      <div className="flex flex-col gap-4 sm:gap-5 bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+        <HeaderBannerWatermarkBg />
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-5 relative z-10">
+          <div className="flex items-start sm:items-center gap-3 flex-1 min-w-0">
+            <div className="p-2.5 sm:p-3 rounded-xl bg-rose-600/10 text-rose-600 dark:text-rose-400 shrink-0">
+              <FlaskConical size={24} className="sm:w-6 sm:h-6" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight leading-snug">
+                {isSo ? 'Jawaabaha Baadhitaanada Bukaanka (Lab & Raajada)' : 'Patient Diagnostic & Lab Results (Jawaabaha Baadhitaanada)'}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5">
+                {isSo
+                  ? 'Natiijooyinka shaybaarka dhiigga, raajada (MRI/CT/Echo), qiimeynta dhakhtarka, iyo turjumaadda Af-Soomaaliga'
+                  : 'Quantitative hematology & biochemistry panels, radiology imaging conclusions, and verified Somali patient translations'}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight leading-snug">
-              {isSo ? 'Jawaabaha Baadhitaanada Bukaanka (Lab & Raajada)' : 'Patient Diagnostic & Lab Results (Jawaabaha Baadhitaanada)'}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5">
-              {isSo
-                ? 'Natiijooyinka shaybaarka dhiigga, raajada (MRI/CT/Echo), qiimeynta dhakhtarka, iyo turjumaadda Af-Soomaaliga'
-                : 'Quantitative hematology & biochemistry panels, radiology imaging conclusions, and verified Somali patient translations'}
-            </p>
-          </div>
+          <HeaderBannerImage badgeText={isSo ? 'Shaybaarka & Raajada' : 'Diagnostic Lab'} />
         </div>
 
         {/* Navigation Tabs */}

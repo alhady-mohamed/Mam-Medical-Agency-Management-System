@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import {
   Calendar,
   Clock,
@@ -230,21 +231,25 @@ export const Appointments: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-5 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 shrink-0">
-            <Calendar size={26} />
+      <div className="flex flex-col gap-5 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+        <HeaderBannerWatermarkBg />
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 relative z-10">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <div className="p-3 rounded-xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 shrink-0">
+              <Calendar size={26} />
+            </div>
+            <div>
+              <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                {isSo ? 'Daryeelka Caafimaadka, Daweynta, SOAP & Dabagalka' : 'Clinical Encounters, Treatment, SOAP & Follow-Up'}
+              </h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {isSo
+                  ? 'Isku-xidhka bukaanka, dhakhtarka iyo turjubaanka ee baadhitaanka, qalliinka, daweynta, iyo la-socodka joogtada ah ee xaaladda caafimaad'
+                  : 'Connecting patient, specialist, and medical interpreter across diagnostic workup, surgical care, inpatient admission, and post-treatment monitoring'}
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              {isSo ? 'Daryeelka Caafimaadka, Daweynta, SOAP & Dabagalka' : 'Clinical Encounters, Treatment, SOAP & Follow-Up'}
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              {isSo
-                ? 'Isku-xidhka bukaanka, dhakhtarka iyo turjubaanka ee baadhitaanka, qalliinka, daweynta, iyo la-socodka joogtada ah ee xaaladda caafimaad'
-                : 'Connecting patient, specialist, and medical interpreter across diagnostic workup, surgical care, inpatient admission, and post-treatment monitoring'}
-            </p>
-          </div>
+          <HeaderBannerImage badgeText={isSo ? 'Ballamaha & SOAP' : 'SOAP Encounters'} />
         </div>
 
         <div className="flex flex-nowrap items-center gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl overflow-x-auto w-full sm:w-fit max-w-full">

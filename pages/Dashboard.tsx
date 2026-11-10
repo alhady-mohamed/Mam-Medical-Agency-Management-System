@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { useData } from '../services/dataService';
+import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { 
   Users, 
   Stethoscope, 
@@ -194,7 +195,8 @@ export const Dashboard = () => {
     <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-500" dir={isRTL ? 'rtl' : 'ltr'}>
       {/* Executive Clinical Summary Header */}
       <div className="bg-white dark:bg-slate-800 p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4 sm:gap-6 relative overflow-hidden">
-        <div className="flex items-start sm:items-center gap-4 sm:gap-5 relative z-10">
+        <HeaderBannerWatermarkBg />
+        <div className="flex items-start sm:items-center gap-4 sm:gap-5 relative z-10 flex-1 min-w-0">
           <div className="p-3.5 sm:p-4 bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-2xl shadow-lg shadow-blue-600/20 shrink-0">
             <HeartPulse size={30} />
           </div>
@@ -217,9 +219,7 @@ export const Dashboard = () => {
             </p>
           </div>
         </div>
-        <div className={`absolute top-0 ${isRTL ? 'left-0' : 'right-0'} p-6 opacity-5 pointer-events-none`}>
-          <Activity size={150} />
-        </div>
+        <HeaderBannerImage badgeText={tr('Clinical Board', 'Golaha Dhakhaatiirta', 'المجلس الطبي', 'የህክምና ምክር ቤት')} />
       </div>
 
       {/* Primary Medical KPI Metrics Grid — Responsive across mobile, tablet, laptop & ultrawide */}

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useTransition, useRef } from 'react';
+import medicalBgPattern from './src/assets/images/medical_bg_pattern_1794326855873.jpg';
 import { 
   LayoutDashboard, 
   Users, 
@@ -401,7 +402,12 @@ const LayoutContent = () => {
     <>
       <OfflineStatusBanner lang={theme.language} />
       {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
-      <div className="flex h-screen bg-gray-50 dark:bg-slate-900 overflow-hidden animate-in fade-in duration-500" dir={isRTL ? 'rtl' : 'ltr'}>
+      <div className="flex h-screen bg-gray-50 dark:bg-slate-900 overflow-hidden animate-in fade-in duration-500 relative" dir={isRTL ? 'rtl' : 'ltr'}>
+        {/* Full-screen Medical Background Pattern Watermark */}
+        <div 
+          className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-[0.04] dark:opacity-[0.14] transition-opacity duration-300 mix-blend-multiply dark:mix-blend-screen" 
+          style={{ backgroundImage: `url(${medicalBgPattern})` }} 
+        />
         {isMobileMenuOpen && <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />}
       
       {/* Sidebar */}
@@ -835,7 +841,7 @@ const LayoutContent = () => {
              </div>
           </div>
         </header>
-        <main className={`flex-1 overflow-auto p-4 sm:p-6 lg:p-8 relative scroll-smooth transition-opacity duration-300 ${isPending ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
+        <main className={`flex-1 overflow-auto p-4 sm:p-6 lg:p-8 relative z-10 scroll-smooth transition-opacity duration-300 ${isPending ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
           {renderContent()}
         </main>
       </div>

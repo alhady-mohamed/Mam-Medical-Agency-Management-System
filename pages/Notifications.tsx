@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../services/dataService';
+import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { Notification } from '../types';
 import { Button } from '../components/ui';
 import { 
@@ -244,7 +245,8 @@ export const Notifications: React.FC = () => {
 
       {/* Dynamic Master Header */}
       <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] shadow-sm border border-gray-100 dark:border-slate-700 flex flex-col md:flex-row justify-between items-center gap-8 relative overflow-hidden">
-        <div className="flex items-center gap-6 relative z-10">
+        <HeaderBannerWatermarkBg />
+        <div className="flex items-center gap-6 relative z-10 flex-1 min-w-0">
           <div className={`p-4 rounded-[1.5rem] shadow-xl text-white relative transition-colors duration-500 shrink-0 ${
             mainTab === 'alerts' 
               ? 'bg-blue-600 shadow-blue-600/20' 
@@ -280,6 +282,7 @@ export const Notifications: React.FC = () => {
             </p>
           </div>
         </div>
+        <HeaderBannerImage badgeText="Alerts & Audit" />
 
         {/* Tab Navigation Pill Switcher */}
         <div className="flex flex-wrap items-center bg-gray-100 dark:bg-slate-900/50 p-1.5 rounded-2xl border border-gray-100 dark:border-slate-700 relative z-10 gap-1">
