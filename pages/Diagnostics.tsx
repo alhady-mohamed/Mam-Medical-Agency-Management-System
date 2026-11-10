@@ -252,19 +252,25 @@ export const Diagnostics: React.FC = () => {
 
   const perms = getTabPermissions('diagnostics', activeTab);
 
+  // KPI summary counts for Diagnostics
+  const totalReportsCount = diagnosticReports.length;
+  const criticalReportsCount = diagnosticReports.filter(r => r.parameters?.some(p => p.flag === 'Critical')).length;
+  const radiologyCount = diagnosticReports.filter(r => r.category?.includes('Radiology') || r.category?.includes('Cardiology')).length;
+  const translatedCount = diagnosticReports.filter(r => !!(r.translatedSummarySo || r.translatedSummary)).length;
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-5 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-xl bg-rose-600/10 text-rose-600 dark:text-rose-400 shrink-0">
-            <FlaskConical size={26} />
+    <div className="space-y-4 sm:space-y-6">
+      {/* Header Banner */}
+      <div className="flex flex-col gap-4 sm:gap-5 bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div className="flex items-start sm:items-center gap-3">
+          <div className="p-2.5 sm:p-3 rounded-xl bg-rose-600/10 text-rose-600 dark:text-rose-400 shrink-0">
+            <FlaskConical size={24} className="sm:w-6 sm:h-6" />
           </div>
-          <div>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight leading-snug">
               {isSo ? 'Jawaabaha Baadhitaanada Bukaanka (Lab & Raajada)' : 'Patient Diagnostic & Lab Results (Jawaabaha Baadhitaanada)'}
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5">
               {isSo
                 ? 'Natiijooyinka shaybaarka dhiigga, raajada (MRI/CT/Echo), qiimeynta dhakhtarka, iyo turjumaadda Af-Soomaaliga'
                 : 'Quantitative hematology & biochemistry panels, radiology imaging conclusions, and verified Somali patient translations'}
@@ -272,18 +278,20 @@ export const Diagnostics: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-nowrap items-center gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl overflow-x-auto w-full sm:w-fit max-w-full">
+        {/* Navigation Tabs */}
+        <div className="flex items-center gap-1.5 sm:gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl overflow-x-auto custom-scrollbar w-full sm:w-fit max-w-full">
           {availableTabs.map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => {
                   if (tab.id !== 'Order New Test') setEditingReport(null);
                   setActiveTab(tab.id);
                 }}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
                     ? 'bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-sm'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -297,26 +305,106 @@ export const Diagnostics: React.FC = () => {
         </div>
       </div>
 
+      {/* KPI Metrics Strip - Responsive across Mobile, Tablet, Laptop & Desktop */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        {/* Card 1: Total Reports */}
+        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-3 min-w-0 group">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 truncate">
+              {isSo ? 'Wadarta Baadhitaanada' : 'Total Diagnostic Reports'}
+            </p>
+            <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1 font-mono tracking-tight tabular-nums">
+              {totalReportsCount}
+            </p>
+            <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0 animate-pulse"></span>
+              <span className="truncate">{isSo ? 'Warbixinnada Diiwaangashan' : 'Verified Clinical Panels'}</span>
+            </div>
+          </div>
+          <div className="p-3 rounded-xl sm:rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0 group-hover:scale-105 transition-transform">
+            <FlaskConical size={22} className="sm:w-6 sm:h-6" />
+          </div>
+        </div>
+
+        {/* Card 2: Critical Alerts */}
+        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-3 min-w-0 group">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 truncate">
+              {isSo ? 'Digniinaha Critical-ka Ah' : 'Critical Value Alerts'}
+            </p>
+            <p className="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400 mt-1 font-mono tracking-tight tabular-nums">
+              {criticalReportsCount}
+            </p>
+            <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-rose-500 dark:text-rose-400 truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
+              <span className="truncate">{isSo ? 'Fiiro Gaar ah' : 'Immediate Clinician Action'}</span>
+            </div>
+          </div>
+          <div className="p-3 rounded-xl sm:rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400 shrink-0 group-hover:scale-105 transition-transform">
+            <AlertTriangle size={22} className="sm:w-6 sm:h-6" />
+          </div>
+        </div>
+
+        {/* Card 3: Radiology & Cardiology */}
+        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-3 min-w-0 group">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 truncate">
+              {isSo ? 'Raajada & Echo/ECG' : 'Radiology & Echo Scans'}
+            </p>
+            <p className="text-2xl sm:text-3xl font-black text-sky-600 dark:text-sky-400 mt-1 font-mono tracking-tight tabular-nums">
+              {radiologyCount}
+            </p>
+            <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-sky-600 dark:text-sky-400 truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0"></span>
+              <span className="truncate">{isSo ? 'Sawirrada & Dhakhtarka' : 'Imaging Findings'}</span>
+            </div>
+          </div>
+          <div className="p-3 rounded-xl sm:rounded-2xl bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0 group-hover:scale-105 transition-transform">
+            <Activity size={22} className="sm:w-6 sm:h-6" />
+          </div>
+        </div>
+
+        {/* Card 4: Somali Translated Reports */}
+        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-3 min-w-0 group">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 truncate">
+              {isSo ? 'Diiwaannada La Turjumay' : 'Somali Translations'}
+            </p>
+            <p className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1 font-mono tracking-tight tabular-nums">
+              {translatedCount}
+            </p>
+            <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+              <span className="truncate">{isSo ? 'Af-Soomaali Shahaado Leh' : 'Verified Interpreter Notes'}</span>
+            </div>
+          </div>
+          <div className="p-3 rounded-xl sm:rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0 group-hover:scale-105 transition-transform">
+            <Languages size={22} className="sm:w-6 sm:h-6" />
+          </div>
+        </div>
+      </div>
+
       {/* TAB 1: LAB & RADIOLOGY RESULTS */}
       {activeTab === 'Lab & Radiology Results' && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            <div className="relative flex-1">
+          {/* Filters Toolbar */}
+          <div className="p-3.5 sm:p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+            <div className="relative flex-1 w-full">
               <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder={isSo ? 'Raadi magaca bukaanka, koodhka DIAG-2025, ama nooca baadhitaanka...' : 'Search by patient name, DIAG-2025 code, or diagnostic test title...'}
-                className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm font-semibold bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-xl text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/30 transition-all"
               />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2 w-full lg:w-auto">
               <select
                 value={categoryFilter}
                 onChange={e => setCategoryFilter(e.target.value)}
-                className="px-3 py-2.5 text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-200"
+                className="w-full lg:w-auto px-3 py-2.5 text-xs font-bold bg-slate-50 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/80 rounded-xl text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/30 transition-all cursor-pointer"
               >
                 <option value="All">{isSo ? 'Dhammaan Qeybaha Shaybaarka' : 'All Diagnostic Categories'}</option>
                 <option value="Laboratory - Hematology">Laboratory - Hematology</option>
@@ -328,11 +416,12 @@ export const Diagnostics: React.FC = () => {
 
               {canAccessTab('diagnostics', 'Order New Test') && (
                 <button
+                  type="button"
                   onClick={() => {
                     resetReportForm();
                     setActiveTab('Order New Test');
                   }}
-                  className="flex items-center gap-1.5 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors"
+                  className="w-full sm:col-span-1 lg:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white rounded-xl text-xs font-extrabold shadow-sm transition-all cursor-pointer shrink-0"
                 >
                   <Plus size={15} />
                   <span>{isSo ? 'Geli Jawaab Cusub' : 'Record New Result'}</span>
