@@ -428,31 +428,30 @@ export const Patients: React.FC = () => {
           <HeaderBannerImage badgeText={tr('Patient Triage', 'Kala-soocidda Bukaanka', 'الفرز الطبي', 'የታካሚ ልየታ')} />
         </div>
 
-        {/* Navigation Tabs & Clinician Offline Sync Hub */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1 border-t border-slate-100 dark:border-slate-800/80">
-          <div className="flex flex-nowrap items-center gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl overflow-x-auto w-full sm:w-fit max-w-full">
-            {availableTabs.map(tab => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => {
-                    if (tab.id !== 'New Patient Intake') setEditingPatient(null);
-                    setActiveTab(tab.id);
-                  }}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-                    isActive
-                      ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <Icon size={15} className="shrink-0" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+        {/* Navigation Tabs */}
+        <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto custom-scrollbar relative z-10">
+          {availableTabs.map(tab => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => {
+                  if (tab.id !== 'New Patient Intake') setEditingPatient(null);
+                  setActiveTab(tab.id);
+                }}
+                style={isActive ? { backgroundColor: theme.primaryColor || '#2563eb', boxShadow: `0 4px 14px ${(theme.primaryColor || '#2563eb')}40` } : {}}
+                className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${
+                  isActive
+                    ? 'text-white'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/50'
+                }`}
+              >
+                <Icon size={16} className="shrink-0" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

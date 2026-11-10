@@ -275,66 +275,68 @@ export const Settings = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-500 pb-20" dir={isRTL ? 'rtl' : 'ltr'}>
       {/* Header Banner */}
-      <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3.5 sm:gap-5 relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col gap-5 relative overflow-hidden">
         <HeaderBannerWatermarkBg />
-        <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0 relative z-10">
-          <div className="p-2 sm:p-3.5 bg-indigo-600 text-white rounded-xl sm:rounded-2xl shadow-md sm:shadow-xl shadow-indigo-600/20 shrink-0 ring-2 sm:ring-4 ring-indigo-500/10 mt-0.5 sm:mt-0">
-            <SettingsIcon size={22} className="sm:w-7 sm:h-7" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span>{theme?.language === 'so' ? 'Dejinta Guud' : 'System Configuration'}</span>
-              </span>
-              <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700/60 border border-slate-200/60 dark:border-slate-600/60">
-                <ShieldCheck size={11} className="text-emerald-500" />
-                <span>Verified Environment</span>
-              </span>
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3.5 sm:gap-5 relative z-10">
+          <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
+            <div className="p-2 sm:p-3.5 bg-indigo-600 text-white rounded-xl sm:rounded-2xl shadow-md sm:shadow-xl shadow-indigo-600/20 shrink-0 ring-2 sm:ring-4 ring-indigo-500/10 mt-0.5 sm:mt-0">
+              <SettingsIcon size={22} className="sm:w-7 sm:h-7" />
             </div>
-            <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
-              {theme?.language === 'so' ? 'Dejinta Nidaamka & Profile-ka' : 'System Preferences & Settings'}
-            </h2>
-            <p className="text-[11px] sm:text-sm text-gray-500 dark:text-gray-400 font-medium mt-0.5 max-w-3xl line-clamp-2 sm:line-clamp-none">
-              {theme?.language === 'so' ? 'Maamul profile-kaaga, xarunta caafimaadka, luuqadaha, iyo muuqaalka' : 'Manage your personal account, health consultancy center branding, languages, and theme'}
-            </p>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>{theme?.language === 'so' ? 'Dejinta Guud' : 'System Configuration'}</span>
+                </span>
+                <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700/60 border border-slate-200/60 dark:border-slate-600/60">
+                  <ShieldCheck size={11} className="text-emerald-500" />
+                  <span>Verified Environment</span>
+                </span>
+              </div>
+              <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
+                {theme?.language === 'so' ? 'Dejinta Nidaamka & Profile-ka' : 'System Preferences & Settings'}
+              </h2>
+              <p className="text-[11px] sm:text-sm text-gray-500 dark:text-gray-400 font-medium mt-0.5 max-w-3xl line-clamp-2 sm:line-clamp-none">
+                {theme?.language === 'so' ? 'Maamul profile-kaaga, xarunta caafimaadka, luuqadaha, iyo muuqaalka' : 'Manage your personal account, health consultancy center branding, languages, and theme'}
+              </p>
+            </div>
           </div>
+          <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Dejinta Nidaamka' : theme?.language === 'ar' ? 'إعدادات النظام' : theme?.language === 'am' ? 'የሲስተም ቅንብሮች' : 'System Settings'} />
         </div>
-        <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Dejinta Nidaamka' : theme?.language === 'ar' ? 'إعدادات النظام' : theme?.language === 'am' ? 'የሲስተም ቅንብሮች' : 'System Settings'} />
-      </div>
 
-      {/* Tabs Navigation */}
-      <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-white dark:bg-slate-800 rounded-2xl border border-gray-100 dark:border-slate-700 shadow-sm w-full overflow-x-auto custom-scrollbar">
-        <button
-          onClick={() => setActiveTab('personal')}
-          style={activeTab === 'personal' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
-          className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'personal' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
-        >
-          <User size={16} className="shrink-0" /> <span>{t('personalTab')}</span>
-        </button>
-        {canEditIdentityMetadata && (
+        {/* Tabs Navigation embedded inside header banner */}
+        <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-gray-50 dark:bg-slate-900/60 rounded-2xl border border-gray-100 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto custom-scrollbar relative z-10 pt-3 border-t border-gray-100 dark:border-slate-700">
           <button
-            onClick={() => setActiveTab('institution')}
-            style={activeTab === 'institution' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
-            className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'institution' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
+            onClick={() => setActiveTab('personal')}
+            style={activeTab === 'personal' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
+            className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'personal' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
           >
-            <Building2 size={16} className="shrink-0" /> <span>{theme?.language === 'so' ? 'Xarunta Caafimaadka' : t('institutionTab')}</span>
+            <User size={16} className="shrink-0" /> <span>{t('personalTab')}</span>
           </button>
-        )}
-        <button
-          onClick={() => setActiveTab('appearance')}
-          style={activeTab === 'appearance' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
-          className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'appearance' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
-        >
-          <Moon size={16} className="shrink-0" /> <span>{t('appearanceTab')}</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('system')}
-          style={activeTab === 'system' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
-          className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'system' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
-        >
-          <SettingsIcon size={16} className="shrink-0" /> <span>{t('systemTab')}</span>
-        </button>
+          {canEditIdentityMetadata && (
+            <button
+              onClick={() => setActiveTab('institution')}
+              style={activeTab === 'institution' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
+              className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'institution' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
+            >
+              <Building2 size={16} className="shrink-0" /> <span>{theme?.language === 'so' ? 'Xarunta Caafimaadka' : t('institutionTab')}</span>
+            </button>
+          )}
+          <button
+            onClick={() => setActiveTab('appearance')}
+            style={activeTab === 'appearance' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
+            className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'appearance' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
+          >
+            <Moon size={16} className="shrink-0" /> <span>{t('appearanceTab')}</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('system')}
+            style={activeTab === 'system' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
+            className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'system' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
+          >
+            <SettingsIcon size={16} className="shrink-0" /> <span>{t('systemTab')}</span>
+          </button>
+        </div>
       </div>
 
       {/* PERSONAL TAB */}

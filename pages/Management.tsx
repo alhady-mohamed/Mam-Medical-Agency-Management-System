@@ -678,49 +678,49 @@ export const Management = () => {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-20" dir={isRTL ? 'rtl' : 'ltr'}>
-      {/* Header Banner */}
-      <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl shadow-sm border border-gray-100 dark:border-slate-700 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3.5 sm:gap-6 relative overflow-hidden">
+      {/* Header Banner with Integrated Tabs */}
+      <div className="flex flex-col gap-3.5 sm:gap-5 bg-white dark:bg-slate-900 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <HeaderBannerWatermarkBg />
-        <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 relative z-10 flex-1 min-w-0">
-           <div className="p-2 sm:p-3.5 bg-indigo-600 text-white rounded-xl sm:rounded-2xl shadow-md sm:shadow-xl shadow-indigo-600/20 shrink-0 ring-2 sm:ring-4 ring-indigo-500/10 mt-0.5 sm:mt-0">
-              <ShieldAlert size={22} className="sm:w-7 sm:h-7" />
-           </div>
-           <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>{theme?.language === 'so' ? 'Xarunta Amniga & RBAC' : 'Security & Access Control'}</span>
-                </span>
-                <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700/60 border border-slate-200/60 dark:border-slate-600/60">
-                  <ShieldCheck size={11} className="text-emerald-500" />
-                  <span>Zero Trust RBAC</span>
-                </span>
-              </div>
-              <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
-                {t('accessControlCenter')}
-              </h2>
-              <p className="text-[11px] sm:text-sm text-gray-500 dark:text-gray-400 font-medium mt-0.5 max-w-3xl line-clamp-2 sm:line-clamp-none">
-                {t('accessControlSubtitle')}
-              </p>
-           </div>
+        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3.5 sm:gap-5 relative z-10">
+          <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
+             <div className="p-2 sm:p-3.5 bg-indigo-600 text-white rounded-xl sm:rounded-2xl shadow-md sm:shadow-xl shadow-indigo-600/20 shrink-0 ring-2 sm:ring-4 ring-indigo-500/10 mt-0.5 sm:mt-0">
+                <ShieldAlert size={22} className="sm:w-7 sm:h-7" />
+             </div>
+             <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>{theme?.language === 'so' ? 'Xarunta Amniga & RBAC' : 'Security & Access Control'}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700/60 border border-slate-200/60 dark:border-slate-600/60">
+                    <ShieldCheck size={11} className="text-emerald-500" />
+                    <span>Zero Trust RBAC</span>
+                  </span>
+                </div>
+                <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
+                  {t('accessControlCenter')}
+                </h2>
+                <p className="text-[11px] sm:text-sm text-gray-500 dark:text-gray-400 font-medium mt-0.5 max-w-3xl line-clamp-2 sm:line-clamp-none">
+                  {t('accessControlSubtitle')}
+                </p>
+             </div>
+          </div>
+          <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Amniga & Xeerarka RBAC' : theme?.language === 'ar' ? 'الأمان والصلاحيات RBAC' : theme?.language === 'am' ? 'ደህንነት እና ፈቃዶች' : 'System Security & RBAC'} />
         </div>
-        <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Amniga & Xeerarka RBAC' : theme?.language === 'ar' ? 'الأمان والصلاحيات RBAC' : theme?.language === 'am' ? 'ደህንነት እና ፈቃዶች' : 'System Security & RBAC'} />
-        <div className={`absolute top-0 ${isRTL ? 'left-0' : 'right-0'} p-8 opacity-5 pointer-events-none transition-transform group-hover:scale-110`}>
-          <Shield size={200} />
-        </div>
-      </div>
 
-      {/* Tabs Navigation */}
-      <div className="flex flex-nowrap items-center gap-2 p-1.5 bg-gray-100 dark:bg-slate-900/50 rounded-[1.5rem] w-full sm:w-fit max-w-full overflow-x-auto border border-gray-200 dark:border-slate-800">
-          {accessibleMgmtTabs.map(tab => (
-            <button 
-                key={tab.id}
-                onClick={() => { setActiveTab(tab.id as any); setSearchTerm(''); setHistorySearchTerm(''); }} 
-                className={`flex items-center gap-2 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 ${activeTab === tab.id ? 'bg-white dark:bg-slate-800 text-indigo-600 shadow-md border border-slate-100 dark:border-slate-700' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
-            >
-              <tab.icon size={16} className="shrink-0" /> <span>{tab.label}</span>
-            </button>
-          ))}
+        {/* Tabs Navigation Inside Banner */}
+        <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto custom-scrollbar relative z-10">
+            {accessibleMgmtTabs.map(tab => (
+              <button 
+                  key={tab.id}
+                  onClick={() => { setActiveTab(tab.id as any); setSearchTerm(''); setHistorySearchTerm(''); }} 
+                  style={activeTab === tab.id ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
+                  className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === tab.id ? 'text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/50'}`}
+              >
+                <tab.icon size={16} className="shrink-0" /> <span>{tab.label}</span>
+              </button>
+            ))}
+        </div>
       </div>
 
       {/* SYSTEM USERS TAB */}

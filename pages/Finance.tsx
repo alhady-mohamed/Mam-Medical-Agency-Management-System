@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../services/dataService';
-import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
+import { HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { Transaction, Student, Instructor, SystemUser, AccountingPeriod, PaymentIntegration } from '../types';
 import { Button, Input, Modal, Select } from '../components/ui';
 import { 
@@ -709,8 +709,7 @@ export const Finance = () => {
             </div>
           </div>
           
-          <div className="flex items-center gap-2.5 sm:gap-4 shrink-0 self-start sm:self-center">
-            <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Maaliyadda Caafimaadka' : theme?.language === 'ar' ? 'المالية الطبية' : theme?.language === 'am' ? 'የህክምና ፋይናንስ' : 'Medical Finance'} />
+          <div className="shrink-0 self-start sm:self-center">
             <Button 
               onClick={() => { 
                 setFormData(initialFormData); 

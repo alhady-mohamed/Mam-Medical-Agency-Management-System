@@ -561,16 +561,20 @@ export const HR = () => {
            <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Shaqaalaha Caafimaadka' : theme?.language === 'ar' ? 'الموارد البشرية الطبية' : theme?.language === 'am' ? 'የህክምና የሰው ኃይል' : 'Medical Staff & HR'} />
         </div>
         
-        <div className="flex flex-nowrap items-center gap-2 bg-gray-50 dark:bg-slate-900/50 p-1.5 rounded-2xl border border-gray-100 dark:border-slate-800 w-full sm:w-fit max-w-full overflow-x-auto pt-1.5">
-           {allowedHRTabs.map((tab) => (
-             <button 
-               key={tab} 
-               onClick={() => { setActiveTab(tab); setSearchTerm(''); }}
-               className={`px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 ${activeTab === tab ? 'bg-white dark:bg-slate-800 text-indigo-600 shadow-md border border-slate-100 dark:border-slate-700' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
-             >
-                {getTabLabel(tab)}
-             </button>
-           ))}
+        <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto custom-scrollbar relative z-10 pt-3 border-t border-gray-100 dark:border-slate-700">
+           {allowedHRTabs.map((tab) => {
+             const isActive = activeTab === tab;
+             return (
+               <button 
+                 key={tab} 
+                 onClick={() => { setActiveTab(tab); setSearchTerm(''); }}
+                 style={isActive ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
+                 className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${isActive ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/50'}`}
+               >
+                  <span>{getTabLabel(tab)}</span>
+               </button>
+             );
+           })}
         </div>
       </div>
 
