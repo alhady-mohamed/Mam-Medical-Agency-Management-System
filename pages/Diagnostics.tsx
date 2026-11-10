@@ -908,30 +908,30 @@ export const Diagnostics: React.FC = () => {
 
         return (
           <div
-            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
             onClick={() => setSelectedReport(null)}
           >
             <div
-              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col"
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col relative"
               onClick={e => e.stopPropagation()}
             >
               {/* Top Executive Diagnostic Report Banner */}
-              <div className="bg-gradient-to-r from-slate-900 via-rose-950 to-slate-900 text-white p-6 rounded-t-2xl border-b border-slate-800">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-rose-300 shrink-0 shadow-lg">
-                      <FlaskConical size={28} />
+              <div className="bg-gradient-to-r from-slate-900 via-rose-950 to-slate-900 text-white p-4 sm:p-6 rounded-t-2xl border-b border-slate-800">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 pr-10 sm:pr-0">
+                  <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-rose-300 shrink-0 shadow-lg">
+                      <FlaskConical size={24} className="sm:w-7 sm:h-7" />
                     </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/30 font-mono text-xs font-bold text-rose-300">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/30 font-mono text-[11px] sm:text-xs font-bold text-rose-300">
                           {selectedReport.reportCode}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-bold">
+                        <span className="px-2 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/30 text-blue-300 text-[11px] sm:text-xs font-bold">
                           {selectedReport.category}
                         </span>
                         <span
-                          className={`px-2.5 py-0.5 rounded-md text-xs font-bold ${
+                          className={`px-2 py-0.5 rounded-md text-[11px] sm:text-xs font-bold ${
                             selectedReport.status === 'Critical Alert' || hasCritical
                               ? 'bg-rose-500/30 text-rose-200 border border-rose-400/40'
                               : selectedReport.status === 'Translated & Verified'
@@ -942,112 +942,112 @@ export const Diagnostics: React.FC = () => {
                           {selectedReport.status}
                         </span>
                         {hasCritical && (
-                          <span className="px-2.5 py-0.5 rounded-md bg-rose-600 text-white text-[11px] font-black flex items-center gap-1">
-                            <AlertTriangle size={12} />
-                            <span>CRITICAL BIOMARKER</span>
+                          <span className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] sm:text-[11px] font-black flex items-center gap-1">
+                            <AlertTriangle size={11} />
+                            <span>{isSo ? 'DIGNIIN CRITICAL AH' : 'CRITICAL BIOMARKER'}</span>
                           </span>
                         )}
                       </div>
-                      <h2 className="text-xl sm:text-2xl font-black text-white mt-1.5">
+                      <h2 className="text-xl sm:text-2xl font-black text-white mt-1 sm:mt-1.5 break-words">
                         {selectedReport.testTitle}
                       </h2>
-                      <p className="text-xs text-slate-300 mt-1 flex flex-wrap items-center gap-2">
+                      <p className="text-[11px] sm:text-xs text-slate-300 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span>
                           {isSo ? 'Bukaanka:' : 'Patient:'} <strong className="text-white">{selectedReport.patientName}</strong> ({selectedReport.patientCode})
                         </span>
-                        <span>•</span>
+                        <span className="hidden sm:inline">•</span>
                         <span>
-                          {isSo ? 'Taariikhda Muunadda:' : 'Sample Date:'} <strong>{selectedReport.sampleDate || selectedReport.sampleOrExamDate || selectedReport.resultDate}</strong>
+                          {isSo ? 'Muunadda:' : 'Sample:'} <strong>{selectedReport.sampleDate || selectedReport.sampleOrExamDate || selectedReport.resultDate}</strong>
                         </span>
-                        <span>•</span>
+                        <span className="hidden sm:inline">•</span>
                         <span>
-                          {isSo ? 'Taariikhda Jawaabta:' : 'Result Date:'} <strong className="text-emerald-300">{selectedReport.resultDate}</strong>
+                          {isSo ? 'Jawaabta:' : 'Result:'} <strong className="text-emerald-300">{selectedReport.resultDate}</strong>
                         </span>
                       </p>
                     </div>
                   </div>
                   <button
                     onClick={() => setSelectedReport(null)}
-                    className="self-start sm:self-center p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors"
+                    className="absolute top-4 right-4 sm:relative sm:top-0 sm:right-0 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
                     title={isSo ? 'Xir' : 'Close'}
                   >
-                    <X size={20} />
+                    <X size={18} className="sm:w-5 sm:h-5" />
                   </button>
                 </div>
               </div>
 
               {/* Body Content: Structured 4-Section Diagnostic Dossier */}
-              <div className="p-6 space-y-6">
+              <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
                 {/* SECTION 1: PATIENT, ORDERING DOCTOR & CERTIFYING INTERPRETER */}
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400 mb-3 flex items-center gap-2">
                     <Users size={15} />
                     <span>{isSo ? '1. Xogta Bukaanka, Dhakhtarka Baadhitaanka & Turjubaanka' : '1. Patient Identity, Ordering Specialist & Certifying Interpreter'}</span>
                   </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                     {/* Patient Card */}
-                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase text-slate-400">
+                    <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                      <div className="text-[10px] sm:text-[11px] font-bold uppercase text-slate-400">
                         {isSo ? 'Xogta Bukaanka' : 'Patient Details'}
                       </div>
                       <div className="flex items-center gap-2.5 pt-0.5">
                         <img
                           src={matchedPat?.avatarUrl || getInitialsAvatar(selectedReport.patientName)}
                           alt={selectedReport.patientName}
-                          className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                          className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                         />
-                        <div>
-                          <div className="font-bold text-sm text-slate-900 dark:text-white">{selectedReport.patientName}</div>
-                          <div className="font-mono text-[11px] text-rose-600 dark:text-rose-400">{selectedReport.patientCode}</div>
+                        <div className="min-w-0">
+                          <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">{selectedReport.patientName}</div>
+                          <div className="font-mono text-[10px] sm:text-[11px] text-rose-600 dark:text-rose-400 truncate">{selectedReport.patientCode}</div>
                         </div>
                       </div>
                       {matchedPat && (
-                        <div className="pt-1.5 space-y-1 text-slate-600 dark:text-slate-300 border-t border-slate-200/70 dark:border-slate-700/60">
-                          <div>
-                            {matchedPat.age} {isSo ? 'Jir' : 'Yrs'} • {matchedPat.gender} • <strong className="text-rose-600 dark:text-rose-400">{matchedPat.bloodGroup}</strong>
+                        <div className="pt-1.5 space-y-0.5 text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 border-t border-slate-200/70 dark:border-slate-700/60">
+                          <div className="truncate">
+                            {matchedPat.age} {isSo ? 'Jir' : 'Yrs'} • {matchedPat.gender === 'Male' ? (isSo ? 'Lab' : 'Male') : (isSo ? 'Dheddig' : 'Female')} • <strong className="text-rose-600 dark:text-rose-400">{matchedPat.bloodGroup}</strong>
                           </div>
-                          <div className="flex items-center gap-1.5 text-slate-500">
-                            <Phone size={11} />
-                            <span>{matchedPat.phone}</span>
+                          <div className="flex items-center gap-1.5 text-slate-500 truncate">
+                            <Phone size={11} className="shrink-0" />
+                            <span className="truncate">{matchedPat.phone}</span>
                           </div>
                         </div>
                       )}
                     </div>
 
                     {/* Ordering Specialist Doctor */}
-                    <div className="p-4 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-900/50 space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+                    <div className="p-3.5 sm:p-4 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-900/50 space-y-1.5">
+                      <div className="text-[10px] sm:text-[11px] font-bold uppercase text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
                         <Stethoscope size={13} />
                         <span>{isSo ? 'Dhakhtarka Dalbaday / Xaqiijiyay' : 'Ordering & Verifying Specialist'}</span>
                       </div>
-                      <div className="font-bold text-sm text-slate-900 dark:text-white">{selectedReport.orderingDoctorName}</div>
-                      <div className="text-blue-600 dark:text-blue-400 font-semibold">
+                      <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">{selectedReport.orderingDoctorName}</div>
+                      <div className="text-blue-600 dark:text-blue-400 font-semibold text-[11px] sm:text-xs truncate">
                         {matchedDoc?.specialty || selectedReport.category}
                       </div>
                       {matchedDoc && (
-                        <div className="text-slate-500 dark:text-slate-400">
+                        <div className="text-slate-500 dark:text-slate-400 text-[11px] sm:text-xs truncate">
                           {matchedDoc.hospitalAffiliation} ({matchedDoc.country})
                         </div>
                       )}
-                      <div className="pt-1 flex items-center justify-between text-[11px] font-mono text-emerald-600 dark:text-emerald-400 border-t border-blue-200/50 dark:border-blue-900/40">
-                        <span>{selectedReport.verifiedByStamp || selectedReport.doctorDigitalSignature || 'STAMP-MB-VERIFIED'}</span>
-                        <ShieldCheck size={14} />
+                      <div className="pt-1 flex items-center justify-between text-[10px] sm:text-[11px] font-mono text-emerald-600 dark:text-emerald-400 border-t border-blue-200/50 dark:border-blue-900/40">
+                        <span className="truncate">{selectedReport.verifiedByStamp || selectedReport.doctorDigitalSignature || 'STAMP-MB-VERIFIED'}</span>
+                        <ShieldCheck size={14} className="shrink-0" />
                       </div>
                     </div>
 
                     {/* Certifying Medical Interpreter */}
-                    <div className="p-4 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/50 space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
+                    <div className="p-3.5 sm:p-4 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/50 space-y-1.5 sm:col-span-2 lg:col-span-1">
+                      <div className="text-[10px] sm:text-[11px] font-bold uppercase text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
                         <Languages size={13} />
-                        <span>{isSo ? 'Turjubaanka Warbixinta' : 'Certifying Medical Interpreter'}</span>
+                        <span>{isSo ? 'Turjubaanka Caafimaadka' : 'Certifying Medical Interpreter'}</span>
                       </div>
-                      <div className="font-bold text-sm text-slate-900 dark:text-white">
+                      <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
                         {selectedReport.translatorName || (matchedTrans ? getTransName(matchedTrans) : (isSo ? 'Turjubaan CMI' : 'Assigned CMI Interpreter'))}
                       </div>
-                      <div className="text-purple-600 dark:text-purple-400 font-semibold">
-                        {matchedTrans?.languagePairs?.join(', ') || 'English / Turkish -> Af-Soomaali'}
+                      <div className="text-purple-600 dark:text-purple-400 font-semibold text-[11px] sm:text-xs truncate">
+                        {matchedTrans?.languagePairs?.join(', ') || 'Somali <-> English / Turkish'}
                       </div>
-                      <div className="text-slate-500 dark:text-slate-400 pt-1 border-t border-purple-200/50 dark:border-purple-900/40">
+                      <div className="text-slate-500 dark:text-slate-400 pt-1 border-t border-purple-200/50 dark:border-purple-900/40 text-[10px] sm:text-[11px]">
                         {isSo ? 'Shahaadada:' : 'CMI Cert:'} <strong className="font-mono">{matchedTrans?.certificationNumber || 'CMI-VERIFIED'}</strong>
                       </div>
                     </div>
@@ -1058,47 +1058,47 @@ export const Diagnostics: React.FC = () => {
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400 mb-3 flex items-center gap-2">
                     <Activity size={15} />
-                    <span>{isSo ? '2. Sababta Baadhitaanka & Cabbirrada Shaybaarka (Quantitative Lab Panel)' : '2. Clinical Indication & Quantitative Laboratory Biomarkers'}</span>
+                    <span>{isSo ? '2. Sababta Caafimaad & Cabbirrada Shaybaarka (Biomarkers)' : '2. Clinical Indication & Quantitative Laboratory Biomarkers'}</span>
                   </h4>
 
-                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 text-xs mb-3">
-                    <span className="font-bold uppercase text-slate-400 text-[11px] block mb-1">
+                  <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 text-xs mb-3">
+                    <span className="font-bold uppercase text-slate-400 text-[10px] sm:text-[11px] block mb-0.5">
                       {isSo ? 'Sababta Caafimaad ee Baadhitaanka (Clinical Indication):' : 'Clinical Indication & History:'}
                     </span>
-                    <p className="font-semibold text-slate-900 dark:text-white">
+                    <p className="font-semibold text-slate-900 dark:text-white text-xs sm:text-sm">
                       {selectedReport.clinicalIndication || selectedReport.clinicalSummary || (isSo ? 'Baadhitaan caafimaad oo guud.' : 'Routine diagnostic evaluation.')}
                     </p>
                   </div>
 
                   {selectedReport.parameters && selectedReport.parameters.length > 0 ? (
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                      <table className="w-full text-left border-collapse text-xs">
+                    <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs min-w-[500px]">
                         <thead>
-                          <tr className="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 uppercase font-bold text-[11px]">
-                            <th className="py-3 px-4">{isSo ? 'Cabbirka Shaybaarka (Biomarker)' : 'Biomarker / Parameter'}</th>
-                            <th className="py-3 px-4">{isSo ? 'Natiijada La Helay (Result)' : 'Observed Result'}</th>
-                            <th className="py-3 px-4">{isSo ? 'Heerka Dabiiciga (Ref Range)' : 'Reference Interval'}</th>
-                            <th className="py-3 px-4 text-right">{isSo ? 'Qiimeynta (Flag)' : 'Clinical Flag'}</th>
+                          <tr className="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 uppercase font-bold text-[10px] sm:text-[11px]">
+                            <th className="py-2.5 sm:py-3 px-3 sm:px-4">{isSo ? 'Cabbirka Shaybaarka (Biomarker)' : 'Biomarker / Test Parameter'}</th>
+                            <th className="py-2.5 sm:py-3 px-3 sm:px-4">{isSo ? 'Natiijada La Helay (Result)' : 'Observed Result'}</th>
+                            <th className="py-2.5 sm:py-3 px-3 sm:px-4">{isSo ? 'Heerka Dabiiciga (Ref Range)' : 'Normal Reference Interval'}</th>
+                            <th className="py-2.5 sm:py-3 px-3 sm:px-4 text-right">{isSo ? 'Qiimeynta (Flag)' : 'Clinical Flag'}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                           {selectedReport.parameters.map((param, i) => (
                             <tr key={i} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                              <td className="py-2.5 px-4 font-bold text-slate-900 dark:text-white">
+                              <td className="py-2.5 px-3 sm:px-4 font-bold text-slate-900 dark:text-white text-xs">
                                 {param.parameterName || param.parameter}
                               </td>
-                              <td className="py-2.5 px-4 font-mono font-bold text-slate-900 dark:text-white">
+                              <td className="py-2.5 px-3 sm:px-4 font-mono font-bold text-slate-900 dark:text-white text-xs">
                                 {param.resultValue} <span className="text-slate-500 font-normal">{param.unit}</span>
                               </td>
-                              <td className="py-2.5 px-4 font-mono text-slate-500">{param.referenceRange}</td>
-                              <td className="py-2.5 px-4 text-right">{getFlagBadge(param.flag)}</td>
+                              <td className="py-2.5 px-3 sm:px-4 font-mono text-slate-500 text-[11px] sm:text-xs">{param.referenceRange}</td>
+                              <td className="py-2.5 px-3 sm:px-4 text-right">{getFlagBadge(param.flag)}</td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
                   ) : (
-                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-center text-xs text-slate-400">
+                    <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-center text-xs text-slate-400">
                       {isSo ? 'Warbixintan waa mid raajo/sawir (Radiology/Imaging) ah.' : 'Imaging / narrative diagnostic study (no quantitative blood parameters).'}
                     </div>
                   )}
@@ -1108,23 +1108,23 @@ export const Diagnostics: React.FC = () => {
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-400 mb-3 flex items-center gap-2">
                     <FileText size={15} />
-                    <span>{isSo ? '3. Natiijada Raajada & Go\'aanka Caafimaad ee Dhakhtarka' : '3. Radiology / Imaging Findings & Specialist Conclusion Diagnosis'}</span>
+                    <span>{isSo ? '3. Natiijada Raajada / Sawirka & Gunaanadka Dhakhtarka' : '3. Radiology / Imaging Findings & Specialist Conclusion Diagnosis'}</span>
                   </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
-                      <div className="font-bold uppercase text-slate-400 text-[11px]">
-                        {isSo ? 'Faahfaahinta Raajada / Shaybaarka (Imaging & Lab Findings)' : 'Radiology & Laboratory Observations'}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 text-xs">
+                    <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                      <div className="font-bold uppercase text-slate-400 text-[10px] sm:text-[11px]">
+                        {isSo ? 'Faahfaahinta Sawirrada Raajada & Shaybaarka:' : 'Radiology & Laboratory Observations:'}
                       </div>
-                      <p className="text-slate-800 dark:text-slate-200 leading-relaxed">
+                      <p className="text-slate-800 dark:text-slate-200 leading-relaxed text-xs sm:text-sm">
                         {selectedReport.radiologyFindings || selectedReport.clinicalSummary || selectedReport.clinicalIndication || (isSo ? 'Cabbirrada shaybaarka kore ayaa muujinaya xogta baadhitaanka.' : 'Refer to quantitative biomarker panel above.')}
                       </p>
                     </div>
 
-                    <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/20 space-y-1.5">
-                      <div className="font-bold uppercase text-blue-600 dark:text-blue-400 text-[11px]">
-                        {isSo ? 'Gunaanadka & Ogaanshaha Dhakhtarka (Definitive Conclusion)' : 'Definitive Specialist Conclusion Diagnosis'}
+                    <div className="p-3.5 sm:p-4 rounded-xl bg-blue-500/10 border border-blue-500/20 space-y-1.5">
+                      <div className="font-bold uppercase text-blue-600 dark:text-blue-400 text-[10px] sm:text-[11px]">
+                        {isSo ? 'Gunaanadka & Ogaanshaha Rasmiga ah ee Dhakhtarka:' : 'Definitive Specialist Conclusion Diagnosis:'}
                       </div>
-                      <p className="text-slate-900 dark:text-white font-bold leading-relaxed text-sm">
+                      <p className="text-slate-900 dark:text-white font-bold leading-relaxed text-xs sm:text-sm">
                         {selectedReport.conclusionDiagnosis}
                       </p>
                     </div>
@@ -1135,18 +1135,18 @@ export const Diagnostics: React.FC = () => {
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-3 flex items-center gap-2">
                     <Languages size={15} />
-                    <span>{isSo ? '4. Turjumaadda Rasmiga ah ee Bukaanka (Af-Soomaali)' : '4. Certified Somali Patient Translation (Jawaabta oo Af-Soomaali Ah)'}</span>
+                    <span>{isSo ? '4. Turjumaadda Rasmiga ah ee Bukaanka & Qoyska (Af-Soomaali)' : '4. Certified Somali Patient Translation (Jawaabta oo Af-Soomaali Ah)'}</span>
                   </h4>
-                  <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs space-y-2">
+                  <div className="p-3.5 sm:p-4 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold uppercase text-purple-600 dark:text-purple-400 text-[11px]">
-                        {isSo ? 'Qoraalka Turjuman ee Bukaanka & Qoyskiisa:' : 'Verified Patient-Facing Somali Interpretation:'}
+                      <span className="font-bold uppercase text-purple-600 dark:text-purple-400 text-[10px] sm:text-[11px]">
+                        {isSo ? 'Fahminta Jawaabta ee Af-Soomaaliga:' : 'Verified Patient-Facing Somali Interpretation:'}
                       </span>
-                      <span className="font-mono text-[11px] text-purple-700 dark:text-purple-300 font-semibold">
+                      <span className="font-mono text-[10px] sm:text-[11px] text-purple-700 dark:text-purple-300 font-semibold truncate">
                         {selectedReport.translatorName || 'Certified Medical Interpreter'}
                       </span>
                     </div>
-                    <p className="text-slate-900 dark:text-white font-semibold leading-relaxed text-sm">
+                    <p className="text-slate-900 dark:text-white font-semibold leading-relaxed text-xs sm:text-sm">
                       {selectedReport.translatedSummarySo ||
                         selectedReport.translatedSummary ||
                         (isSo
@@ -1158,10 +1158,10 @@ export const Diagnostics: React.FC = () => {
               </div>
 
               {/* Modal Footer Actions */}
-              <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs text-slate-500">
+              <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-50 dark:bg-slate-800/50 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs text-slate-500 min-w-0">
                   <ShieldCheck size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>
+                  <span className="truncate">
                     {isSo ? 'Shaambadda Xaqiijinta:' : 'Verified Digital Stamp:'}{' '}
                     <strong className="font-mono text-slate-800 dark:text-slate-200">
                       {selectedReport.verifiedByStamp || selectedReport.doctorDigitalSignature || 'STAMP-MB-VERIFIED'}
@@ -1169,7 +1169,7 @@ export const Diagnostics: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                   {perms.update && (
                     <button
                       onClick={() => {
@@ -1177,22 +1177,22 @@ export const Diagnostics: React.FC = () => {
                         setSelectedReport(null);
                         startEditReport(rep);
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 border border-amber-500/20 transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 border border-amber-500/20 transition-colors cursor-pointer"
                     >
                       <Edit3 size={14} />
-                      <span>{isSo ? 'Wax ka beddel Jawaabta' : 'Edit Diagnostic Report'}</span>
+                      <span>{isSo ? 'Wax ka beddel' : 'Edit Report'}</span>
                     </button>
                   )}
                   <button
                     onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 dark:bg-slate-700 text-white hover:bg-slate-800 transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 dark:bg-slate-700 text-white hover:bg-slate-800 transition-colors cursor-pointer"
                   >
                     <Printer size={14} />
-                    <span>{isSo ? 'Daabac Warbixinta' : 'Print Official Report'}</span>
+                    <span>{isSo ? 'Daabac Warbixinta' : 'Print Report'}</span>
                   </button>
                   <button
                     onClick={() => setSelectedReport(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors"
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                   >
                     {isSo ? 'Xir' : 'Close'}
                   </button>
