@@ -1123,68 +1123,68 @@ export const Patients: React.FC = () => {
 
         return (
           <div
-            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
             onClick={() => setSelectedPatient(null)}
           >
             <div
-              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col"
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col relative"
               onClick={e => e.stopPropagation()}
             >
               {/* Top Executive Patient Banner */}
-              <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-6 rounded-t-2xl border-b border-slate-800">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-4">
+              <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-4 sm:p-6 rounded-t-2xl border-b border-slate-800">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 pr-10 sm:pr-0">
+                  <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
                     <img
                       src={selectedPatient.avatarUrl || getInitialsAvatar(getPatName(selectedPatient))}
                       alt={getPatName(selectedPatient)}
-                      className="w-16 h-16 rounded-2xl object-cover border-2 border-blue-400/40 shadow-lg shrink-0"
+                      className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-blue-400/40 shadow-lg shrink-0"
                     />
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/30 font-mono text-xs font-bold text-blue-300">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <span className="px-2 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/30 font-mono text-[11px] sm:text-xs font-bold text-blue-300">
                           {selectedPatient.patientCode}
                         </span>
                         {getPriorityBadge(getPatPriority(selectedPatient))}
                         {getStatusBadge(selectedPatient.caseStatus)}
                         {selectedPatient.isOfflineDraft && (
-                          <span className="px-2.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/30 text-amber-300 font-bold text-xs flex items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/30 text-amber-300 font-bold text-[11px] sm:text-xs flex items-center gap-1.5">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-                            <span>{isSo ? 'Gal Offline ah (Sugaya Sync)' : 'Offline Draft (Pending Sync)'}</span>
+                            <span>{isSo ? 'Gal Offline ah' : 'Offline Draft'}</span>
                           </span>
                         )}
-                        <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/30 text-rose-300 font-bold text-xs">
+                        <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/30 text-rose-300 font-bold text-[11px] sm:text-xs">
                           {isSo ? 'Dhiigga:' : 'Blood:'} {selectedPatient.bloodGroup}
                         </span>
                       </div>
-                      <h3 className="text-2xl font-black text-white mt-1.5">
+                      <h3 className="text-xl sm:text-2xl font-black text-white mt-1 sm:mt-1.5 break-words">
                         {getPatName(selectedPatient)}
                       </h3>
-                      <p className="text-xs text-slate-300 mt-0.5 flex flex-wrap items-center gap-2">
+                      <p className="text-[11px] sm:text-xs text-slate-300 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span>{selectedPatient.age} {isSo ? 'Jir' : 'Yrs'}</span>
-                        <span>•</span>
+                        <span className="hidden sm:inline">•</span>
                         <span>{selectedPatient.gender === 'Male' ? (isSo ? 'Lab (Male)' : 'Male') : (isSo ? 'Dheddig (Female)' : 'Female')}</span>
-                        <span>•</span>
-                        <span>{isSo ? 'Baasaboorka / Aqoonsiga:' : 'Passport / ID:'} <strong className="text-white font-mono">{selectedPatient.passportNumber || 'N/A'}</strong></span>
-                        <span>•</span>
-                        <span>{isSo ? 'Taariikhda Diiwaanka:' : 'Registered:'} {selectedPatient.registrationDate || selectedPatient.registeredDate || '2026-03-01'}</span>
+                        <span className="hidden sm:inline">•</span>
+                        <span>{isSo ? 'Baasaboorka:' : 'ID:'} <strong className="text-white font-mono">{selectedPatient.passportNumber || 'N/A'}</strong></span>
+                        <span className="hidden sm:inline">•</span>
+                        <span>{isSo ? 'Taariikhda:' : 'Registered:'} {selectedPatient.registrationDate || selectedPatient.registeredDate || '2026-03-01'}</span>
                       </p>
                     </div>
                   </div>
                   <button
                     onClick={() => setSelectedPatient(null)}
-                    className="self-start sm:self-center p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors"
+                    className="absolute top-4 right-4 sm:relative sm:top-0 sm:right-0 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
                     title={isSo ? 'Xir' : 'Close'}
                   >
-                    <X size={20} />
+                    <X size={18} className="sm:w-5 sm:h-5" />
                   </button>
                 </div>
               </div>
 
               {/* Offline Warning Strip (if draft) */}
               {selectedPatient.isOfflineDraft && (
-                <div className="bg-amber-500/10 border-b border-amber-500/20 p-3.5 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2.5 text-amber-800 dark:text-amber-200 font-medium">
-                    <Database size={16} className="text-amber-600 shrink-0" />
+                <div className="bg-amber-500/10 border-b border-amber-500/20 p-3 sm:p-3.5 px-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-xs">
+                  <div className="flex items-center gap-2 text-amber-800 dark:text-amber-200 font-medium text-[11px] sm:text-xs">
+                    <Database size={15} className="text-amber-600 shrink-0" />
                     <span>
                       {isSo
                         ? 'Bukaankan waxaa lagu diiwaan-geliyay qalabkan internet la\'aan. Wuxuu si toos ah ugu sync-garoobayaa server-ka marka la helo shabakad.'
@@ -1197,7 +1197,7 @@ export const Patients: React.FC = () => {
                         await triggerSync();
                         setSelectedPatient(prev => prev ? { ...prev, isOfflineDraft: false } : null);
                       }}
-                      className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 flex items-center gap-1.5 shadow-xs cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shrink-0 flex items-center justify-center gap-1.5 shadow-xs cursor-pointer self-start sm:self-auto"
                     >
                       <RefreshCw size={12} className={isOfflineSyncing ? 'animate-spin' : ''} />
                       <span>{isSo ? 'Sync Hadda' : 'Sync Now'}</span>
@@ -1207,55 +1207,55 @@ export const Patients: React.FC = () => {
               )}
 
               {/* Body Content: Structured 4-Section Dossier */}
-              <div className="p-6 space-y-6">
+              <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
                 {/* SECTION 1: PERSONAL IDENTITY, CONTACT & EMERGENCY REPRESENTATIVE */}
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-3 flex items-center gap-2">
                     <Users size={15} />
                     <span>{isSo ? '1. Xogta Guud, Xiriirka & Wakiilka Qoyska Bukaanka' : '1. Personal Identity, Contact & Family Representative'}</span>
                   </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-                      <div className="text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Telefoonka & Email-ka' : 'Phone & Email'}</div>
-                      <div className="font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-1.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 text-xs">
+                    <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Telefoonka & Email-ka' : 'Phone & Email'}</div>
+                      <div className="font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-1.5 text-xs sm:text-sm">
                         <Phone size={13} className="text-blue-500 shrink-0" />
                         <span>{selectedPatient.phone}</span>
                       </div>
-                      <div className="text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                      <div className="text-slate-500 dark:text-slate-400 mt-0.5 truncate text-[11px] sm:text-xs">
                         {selectedPatient.email || (isSo ? 'Email lama gelin' : 'No email on file')}
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-                      <div className="text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Dhalashada & Magaalada' : 'Nationality & Location'}</div>
-                      <div className="font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-1.5">
+                    <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Dhalashada & Magaalada' : 'Nationality & Location'}</div>
+                      <div className="font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-1.5 text-xs sm:text-sm">
                         <MapPin size={13} className="text-emerald-500 shrink-0" />
                         <span>{getPatCity(selectedPatient)}</span>
                       </div>
-                      <div className="text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-slate-500 dark:text-slate-400 mt-0.5 text-[11px] sm:text-xs truncate">
                         {isSo ? 'Jinsiyadda:' : 'Nationality:'} {selectedPatient.nationality || 'Somali'}
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-                      <div className="text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Luuqadda Bukaanka' : 'Language & Translation'}</div>
-                      <div className="font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-1.5">
+                    <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Luuqadda Bukaanka' : 'Language & Translation'}</div>
+                      <div className="font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-1.5 text-xs sm:text-sm">
                         <Languages size={13} className="text-purple-500 shrink-0" />
                         <span>{selectedPatient.primaryLanguage || 'Somali'}</span>
                       </div>
-                      <div className="text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-slate-500 dark:text-slate-400 mt-0.5 text-[11px] sm:text-xs truncate">
                         {getPatLangPair(selectedPatient)}
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/70 dark:border-amber-800/50">
-                      <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 uppercase">
+                    <div className="p-3 sm:p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/70 dark:border-amber-800/50">
+                      <div className="text-[10px] sm:text-[11px] font-semibold text-amber-700 dark:text-amber-400 uppercase truncate">
                         {isSo ? 'Xiriirka Degdegga (Wakiilka)' : 'Emergency Representative'}
                       </div>
-                      <div className="font-bold text-slate-900 dark:text-white mt-1">
+                      <div className="font-bold text-slate-900 dark:text-white mt-1 text-xs sm:text-sm truncate">
                         {selectedPatient.emergencyContactName || (isSo ? 'Lama diiwaan-gelin' : 'Not specified')}
                       </div>
-                      <div className="text-amber-700 dark:text-amber-300 font-mono mt-0.5">
+                      <div className="text-amber-700 dark:text-amber-300 font-mono mt-0.5 text-[11px] sm:text-xs truncate">
                         {selectedPatient.emergencyContactPhone || '—'}
                       </div>
                     </div>
@@ -1268,48 +1268,48 @@ export const Patients: React.FC = () => {
                     <HeartPulse size={15} />
                     <span>{isSo ? '2. Xogta Caafimaadka, Cabashada & Calaamadaha Nolosha (Clinical Dossier)' : '2. Clinical Presentation, Vital Signs & Medical Alerts'}</span>
                   </h4>
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-                    <div className="lg:col-span-2 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-2.5">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 text-xs">
+                    <div className="lg:col-span-2 p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold uppercase text-slate-400">
+                        <span className="text-[10px] sm:text-[11px] font-bold uppercase text-slate-400">
                           {isSo ? 'Cabashada Ugu Weyn & Taariikhda Xanuunka' : 'Chief Complaint & Clinical Summary'}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 font-bold text-xs">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 font-bold text-[11px] sm:text-xs truncate">
                           {getPatSpecialty(selectedPatient)}
                         </span>
                       </div>
-                      <div className="text-sm font-bold text-slate-900 dark:text-white">
+                      <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                         {getPatComplaint(selectedPatient)}
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-white dark:bg-slate-900/70 p-3 rounded-lg border border-slate-200/60 dark:border-slate-800">
+                      <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed bg-white dark:bg-slate-900/70 p-3 rounded-lg border border-slate-200/60 dark:border-slate-800">
                         {getPatSummary(selectedPatient) || (isSo ? 'Faahfaahin dheeri ah laguma darin.' : 'No extended clinical summary recorded.')}
                       </p>
                     </div>
 
-                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-3">
+                    <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-3">
                       <div>
-                        <div className="text-[11px] font-bold uppercase text-slate-400">
+                        <div className="text-[10px] sm:text-[11px] font-bold uppercase text-slate-400">
                           {isSo ? 'Calaamadaha Nolosha (Vitals)' : 'Baseline Vital Signs'}
                         </div>
-                        <div className="mt-1 p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                        <div className="mt-1 p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 font-mono text-[11px] sm:text-xs font-bold text-emerald-700 dark:text-emerald-300">
                           {selectedPatient.vitalSignsSummary || 'BP: 120/80 | HR: 74 bpm | SpO2: 98%'}
                         </div>
                       </div>
 
                       <div className="pt-1 border-t border-slate-200 dark:border-slate-700/70">
-                        <div className="text-[11px] font-bold uppercase text-rose-500">
+                        <div className="text-[10px] sm:text-[11px] font-bold uppercase text-rose-500">
                           {isSo ? 'Xasaasiyadda Daawooyinka (Allergies)' : 'Known Allergies'}
                         </div>
-                        <div className="font-bold text-rose-600 dark:text-rose-400 mt-0.5">
+                        <div className="font-bold text-rose-600 dark:text-rose-400 mt-0.5 text-[11px] sm:text-xs truncate">
                           {selectedPatient.allergies || (isSo ? 'Majiro xasaasiyad la ogyahay' : 'None Reported')}
                         </div>
                       </div>
 
                       <div className="pt-1 border-t border-slate-200 dark:border-slate-700/70">
-                        <div className="text-[11px] font-bold uppercase text-slate-400">
+                        <div className="text-[10px] sm:text-[11px] font-bold uppercase text-slate-400">
                           {isSo ? 'Cudurrada Raaga (Chronic Conditions)' : 'Chronic Conditions'}
                         </div>
-                        <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                        <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5 text-[11px] sm:text-xs truncate">
                           {selectedPatient.chronicConditions || (isSo ? 'Majiro' : 'None Reported')}
                         </div>
                       </div>
@@ -1323,68 +1323,68 @@ export const Patients: React.FC = () => {
                     <Stethoscope size={15} />
                     <span>{isSo ? '3. Dhakhtarka, Turjubaanka & Cisbitaalka Loo Gudbinayo' : '3. Assigned Specialist, Medical Interpreter & Referral Hospital'}</span>
                   </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 text-xs">
                     {/* Assigned Specialist Doctor */}
-                    <div className="p-4 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-900/50 space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+                    <div className="p-3.5 sm:p-4 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-900/50 space-y-1.5">
+                      <div className="text-[10px] sm:text-[11px] font-bold uppercase text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
                         <Stethoscope size={13} />
                         <span>{isSo ? 'Dhakhtarka Takhasuska' : 'Primary Specialist Doctor'}</span>
                       </div>
                       {assignedDoc ? (
                         <>
-                          <div className="font-bold text-sm text-slate-900 dark:text-white">{getDocName(assignedDoc)}</div>
-                          <div className="text-blue-600 dark:text-blue-400 font-semibold">{assignedDoc.specialty}</div>
-                          <div className="text-slate-500 dark:text-slate-400">{assignedDoc.hospitalAffiliation} ({assignedDoc.country})</div>
-                          <div className="text-[11px] font-mono text-slate-500 pt-1">
+                          <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">{getDocName(assignedDoc)}</div>
+                          <div className="text-blue-600 dark:text-blue-400 font-semibold text-[11px] sm:text-xs truncate">{assignedDoc.specialty}</div>
+                          <div className="text-slate-500 dark:text-slate-400 text-[11px] sm:text-xs truncate">{assignedDoc.hospitalAffiliation} ({assignedDoc.country})</div>
+                          <div className="text-[10px] sm:text-[11px] font-mono text-slate-500 pt-0.5 truncate">
                             {isSo ? 'Rukhsadda:' : 'License:'} {assignedDoc.licenseNumber}
                           </div>
                         </>
                       ) : (
-                        <div className="text-slate-500 italic py-2">
+                        <div className="text-slate-500 italic py-2 text-[11px] sm:text-xs">
                           {isSo ? 'Weli dhakhtar looma qoondeyn kiiskan.' : 'No specialist doctor assigned yet.'}
                         </div>
                       )}
                     </div>
 
                     {/* Assigned Medical Interpreter */}
-                    <div className="p-4 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/50 space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
+                    <div className="p-3.5 sm:p-4 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/50 space-y-1.5">
+                      <div className="text-[10px] sm:text-[11px] font-bold uppercase text-purple-600 dark:text-purple-400 flex items-center gap-1.5">
                         <Languages size={13} />
                         <span>{isSo ? 'Turjubaanka Caafimaadka' : 'Certified Medical Interpreter'}</span>
                       </div>
                       {assignedTrans ? (
                         <>
-                          <div className="font-bold text-sm text-slate-900 dark:text-white">{getTransName(assignedTrans)}</div>
-                          <div className="text-purple-600 dark:text-purple-400 font-semibold">
+                          <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">{getTransName(assignedTrans)}</div>
+                          <div className="text-purple-600 dark:text-purple-400 font-semibold text-[11px] sm:text-xs truncate">
                             {assignedTrans.languagePairs.join(', ')}
                           </div>
-                          <div className="text-slate-500 dark:text-slate-400">
+                          <div className="text-slate-500 dark:text-slate-400 text-[11px] sm:text-xs truncate">
                             {assignedTrans.certificationLevel || 'Certified Medical Interpreter'}
                           </div>
-                          <div className="text-[11px] font-mono text-slate-500 pt-1">
+                          <div className="text-[10px] sm:text-[11px] font-mono text-slate-500 pt-0.5 truncate">
                             {assignedTrans.phone}
                           </div>
                         </>
                       ) : (
-                        <div className="text-slate-500 italic py-2">
+                        <div className="text-slate-500 italic py-2 text-[11px] sm:text-xs">
                           {isSo ? 'Weli turjubaan looma qoondeyn.' : 'No medical interpreter assigned yet.'}
                         </div>
                       )}
                     </div>
 
                     {/* Destination Hospital */}
-                    <div className="p-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/50 space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+                    <div className="p-3.5 sm:p-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/50 space-y-1.5 sm:col-span-2 lg:col-span-1">
+                      <div className="text-[10px] sm:text-[11px] font-bold uppercase text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
                         <Plane size={13} />
                         <span>{isSo ? 'Cisbitaalka & Dalka Loo Dirayo' : 'Referral Destination Hospital'}</span>
                       </div>
-                      <div className="font-bold text-sm text-slate-900 dark:text-white">
+                      <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
                         {getPatDestination(selectedPatient)}
                       </div>
-                      <div className="text-indigo-600 dark:text-indigo-400 font-semibold">
+                      <div className="text-indigo-600 dark:text-indigo-400 font-semibold text-[11px] sm:text-xs truncate">
                         {getPatCity(selectedPatient)} → {selectedPatient.destinationCountry || 'Turkey'}
                       </div>
-                      <div className="text-slate-500 dark:text-slate-400 pt-1">
+                      <div className="text-slate-500 dark:text-slate-400 pt-0.5 text-[11px] sm:text-xs truncate">
                         {isSo ? 'Heerka Kiiska:' : 'Current Stage:'} <strong className="text-slate-800 dark:text-slate-200">{selectedPatient.caseStatus}</strong>
                       </div>
                     </div>
@@ -1392,39 +1392,39 @@ export const Patients: React.FC = () => {
                 </div>
 
                 {/* SECTION 4: LINKED CLINICAL RECORDS (APPOINTMENTS & LABS) + FINANCIAL SUMMARY */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 text-xs">
                   {/* Linked Appointments & Lab Reports */}
-                  <div className="lg:col-span-2 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h5 className="font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                        <FileText size={14} className="text-blue-500" />
-                        <span>{isSo ? '4. Safarka Daryeelka (Baadhitaan, Daweyn, Qalliin & La-socod) & Shaybaarka' : '4. Clinical Care Journey (Diagnostics, Treatment, Surgery & Follow-Up)'}</span>
+                  <div className="lg:col-span-2 p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h5 className="font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5 text-[11px] sm:text-xs">
+                        <FileText size={14} className="text-blue-500 shrink-0" />
+                        <span>{isSo ? '4. Safarka Daryeelka & Shaybaarka' : '4. Clinical Care Journey & Lab Reports'}</span>
                       </h5>
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold">
-                          {patientAppointments.length} {isSo ? 'Daryeel & Ballamo' : 'Care Encounters'}
+                      <div className="flex items-center gap-1.5 sm:gap-2">
+                        <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold text-[10px] sm:text-[11px]">
+                          {patientAppointments.length} {isSo ? 'Ballamo' : 'Encounters'}
                         </span>
-                        <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
-                          {patientReports.length} {isSo ? 'Shaybaar' : 'Lab Reports'}
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-[10px] sm:text-[11px]">
+                          {patientReports.length} {isSo ? 'Shaybaar' : 'Labs'}
                         </span>
                       </div>
                     </div>
 
                     {patientAppointments.length === 0 && patientReports.length === 0 ? (
-                      <div className="text-slate-400 py-3 text-center">
+                      <div className="text-slate-400 py-3 text-center text-[11px] sm:text-xs">
                         {isSo ? 'Weli majiraan ballamo ama baadhitaano shaybaar oo ku xiran bukaankan.' : 'No linked consultations or lab diagnostic reports recorded yet.'}
                       </div>
                     ) : (
-                      <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+                      <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                         {patientAppointments.map(apt => (
                           <div key={apt.id} className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
-                            <div>
-                              <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                <span className="font-mono text-[11px] text-blue-600">{apt.appointmentCode}</span>
-                                <span>•</span>
-                                <span>{apt.type}</span>
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap text-[11px] sm:text-xs">
+                                <span className="font-mono text-blue-600">{apt.appointmentCode}</span>
+                                <span className="text-slate-300 dark:text-slate-700">•</span>
+                                <span className="truncate">{apt.type}</span>
                               </div>
-                              <div className="text-[11px] text-slate-500">
+                              <div className="text-[10px] sm:text-[11px] text-slate-500 truncate">
                                 {apt.date} ({apt.time}) • {apt.doctorName} {apt.icd10Code ? `• ICD-10: ${apt.icd10Code}` : ''}
                               </div>
                             </div>
@@ -1435,13 +1435,13 @@ export const Patients: React.FC = () => {
                         ))}
                         {patientReports.map(rep => (
                           <div key={rep.id} className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
-                            <div>
-                              <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                <span className="font-mono text-[11px] text-emerald-600">{rep.reportCode}</span>
-                                <span>•</span>
-                                <span>{rep.testTitle}</span>
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap text-[11px] sm:text-xs">
+                                <span className="font-mono text-emerald-600">{rep.reportCode}</span>
+                                <span className="text-slate-300 dark:text-slate-700">•</span>
+                                <span className="truncate">{rep.testTitle}</span>
                               </div>
-                              <div className="text-[11px] text-slate-500 line-clamp-1">
+                              <div className="text-[10px] sm:text-[11px] text-slate-500 truncate">
                                 {rep.category} • {rep.resultDate} • {rep.conclusionDiagnosis}
                               </div>
                             </div>
@@ -1455,34 +1455,34 @@ export const Patients: React.FC = () => {
                   </div>
 
                   {/* Financial Billing Summary */}
-                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-2.5">
-                    <h5 className="font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                      <CreditCard size={14} className="text-emerald-500" />
+                  <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 space-y-2.5">
+                    <h5 className="font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5 text-[11px] sm:text-xs">
+                      <CreditCard size={14} className="text-emerald-500 shrink-0" />
                       <span>{isSo ? 'Xogta Maaliyadda' : 'Financial Summary'}</span>
                     </h5>
-                    <div className="space-y-1.5 pt-1">
+                    <div className="space-y-1.5 pt-1 text-[11px] sm:text-xs">
                       <div className="flex justify-between text-slate-500">
-                        <span>{isSo ? 'Khidmadda Daryeelka & Daweynta Dhakhtarka:' : 'Doctor Care & Treatment Fee:'}</span>
+                        <span>{isSo ? 'Dhakhtarka:' : 'Doctor Fee:'}</span>
                         <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">${selectedPatient.consultationFee ?? 150}</span>
                       </div>
                       <div className="flex justify-between text-slate-500">
-                        <span>{isSo ? 'Khidmadda Turjumaadda:' : 'Translation Fee:'}</span>
+                        <span>{isSo ? 'Turjumaadda:' : 'Translation:'}</span>
                         <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">${selectedPatient.translationFee ?? 60}</span>
                       </div>
                       <div className="flex justify-between text-slate-500">
-                        <span>{isSo ? 'Khidmadda Wakaaladda:' : 'Agency Intake Fee:'}</span>
+                        <span>{isSo ? 'Wakaaladda:' : 'Agency Fee:'}</span>
                         <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">${selectedPatient.agencyFee ?? 100}</span>
                       </div>
-                      <div className="border-t border-slate-200 dark:border-slate-700 pt-2 flex justify-between font-bold text-slate-900 dark:text-white">
+                      <div className="border-t border-slate-200 dark:border-slate-700 pt-1.5 flex justify-between font-bold text-slate-900 dark:text-white">
                         <span>{isSo ? 'Wadarta Guud:' : 'Total Billed:'}</span>
                         <span className="font-mono">${totalBilled.toLocaleString()}</span>
                       </div>
                       <div className="flex justify-between font-bold text-emerald-600 dark:text-emerald-400">
-                        <span>{isSo ? 'Lacagta La Bixiyay:' : 'Total Paid:'}</span>
+                        <span>{isSo ? 'La Bixiyay:' : 'Total Paid:'}</span>
                         <span className="font-mono">${totalPaid.toLocaleString()}</span>
                       </div>
                       <div className="flex justify-between font-bold text-rose-600 dark:text-rose-400">
-                        <span>{isSo ? 'Haraaga Lagu Leeyahay:' : 'Outstanding Balance:'}</span>
+                        <span>{isSo ? 'Haraaga:' : 'Balance:'}</span>
                         <span className="font-mono">${balance.toLocaleString()}</span>
                       </div>
                     </div>
@@ -1491,13 +1491,13 @@ export const Patients: React.FC = () => {
               </div>
 
               {/* Modal Footer Actions */}
-              <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                <div className="text-[11px] text-slate-500">
+              <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-50 dark:bg-slate-800/50 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div className="text-[10px] sm:text-[11px] text-slate-500">
                   {isSo
                     ? 'Xogta bukaankan waa mid sir ah oo u xaddidan hawl-wadeennada caafimaadka (HIPAA/PHI Compliant).'
-                    : 'Protected Health Information (PHI) — Authorized Clinical & Facilitation Personnel Only.'}
+                    : 'Protected Health Information (PHI) — Authorized Personnel Only.'}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                   {perms.update && (
                     <button
                       onClick={() => {
@@ -1505,10 +1505,10 @@ export const Patients: React.FC = () => {
                         setSelectedPatient(null);
                         startEditPatient(p);
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 border border-amber-500/20 transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 border border-amber-500/20 transition-colors cursor-pointer"
                     >
                       <Edit3 size={14} />
-                      <span>{isSo ? 'Wax ka beddel Xogta' : 'Edit Patient Info'}</span>
+                      <span>{isSo ? 'Wax ka beddel' : 'Edit Info'}</span>
                     </button>
                   )}
                   {perms.update && (
@@ -1518,15 +1518,15 @@ export const Patients: React.FC = () => {
                         setSelectedPatient(null);
                         openTriageModal(p);
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition-colors cursor-pointer"
                     >
                       <Activity size={14} />
-                      <span>{isSo ? 'U-qoondee Dhakhtar / Turjubaan' : 'Triage & Assign Care Team'}</span>
+                      <span>{isSo ? 'U-qoondee Dhakhtar' : 'Assign Care Team'}</span>
                     </button>
                   )}
                   <button
                     onClick={() => setSelectedPatient(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors"
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors cursor-pointer"
                   >
                     {isSo ? 'Xir' : 'Close'}
                   </button>
