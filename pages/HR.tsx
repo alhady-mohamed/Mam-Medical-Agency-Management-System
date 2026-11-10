@@ -536,19 +536,29 @@ export const HR = () => {
     <div dir={isRTL ? 'rtl' : 'ltr'} className={`space-y-8 pb-20 animate-in fade-in duration-500 ${isRTL ? 'text-right' : 'text-left'}`}>
       
       {/* Header */}
-      <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col gap-6 relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col gap-3.5 sm:gap-5 relative overflow-hidden">
         <HeaderBannerWatermarkBg />
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 w-full relative z-10">
-           <div className="flex items-center gap-6 flex-1 min-w-0">
-             <div className="p-4 bg-indigo-600 text-white rounded-[1.5rem] shadow-xl shadow-indigo-600/20 shrink-0">
-                <Briefcase size={36} />
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5 sm:gap-5 w-full relative z-10">
+           <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
+             <div className="p-2 sm:p-3.5 bg-indigo-600 text-white rounded-xl sm:rounded-2xl shadow-md sm:shadow-xl shadow-indigo-600/20 shrink-0 ring-2 sm:ring-4 ring-indigo-500/10 mt-0.5 sm:mt-0">
+                <Briefcase size={22} className="sm:w-7 sm:h-7" />
              </div>
-             <div>
-                <h2 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight">{t('hrManagement')}</h2>
-                <p className="text-sm text-gray-500 font-medium italic">{t('hrSubtitle')}</p>
+             <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>{theme?.language === 'so' ? 'Shaqaalaha Caafimaadka' : 'Clinical & Administrative HR'}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700/60 border border-slate-200/60 dark:border-slate-600/60">
+                    <ShieldCheck size={11} className="text-emerald-500" />
+                    <span>Staff Compliance</span>
+                  </span>
+                </div>
+                <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-snug sm:leading-tight">{t('hrManagement')}</h2>
+                <p className="text-[11px] sm:text-sm text-gray-500 dark:text-gray-400 font-medium mt-0.5 max-w-3xl line-clamp-2 sm:line-clamp-none">{t('hrSubtitle')}</p>
              </div>
            </div>
-           <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Shaqaalaha Caafimaadka' : 'Medical HR'} />
+           <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Shaqaalaha Caafimaadka' : theme?.language === 'ar' ? 'الموارد البشرية الطبية' : theme?.language === 'am' ? 'የህክምና የሰው ኃይል' : 'Medical Staff & HR'} />
         </div>
         
         <div className="flex flex-nowrap items-center gap-2 bg-gray-50 dark:bg-slate-900/50 p-1.5 rounded-2xl border border-gray-100 dark:border-slate-800 w-full sm:w-fit max-w-full overflow-x-auto pt-1.5">

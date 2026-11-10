@@ -729,7 +729,7 @@ const TRANSLATIONS = {
     presenceRateMetric: 'Presence Rate',
     // Finance Page Translations
     financeManagement: 'Finance Management',
-    financeSubtitle: 'Keep track of school income, expenses, and monthly reports',
+    financeSubtitle: 'Keep track of patient invoices, doctor consult fees, translator payouts, and revenue',
     addNewRecord: 'Add New Record',
     tabOverview: 'Overview',
     tabPaymentList: 'Payment List',
@@ -1782,7 +1782,7 @@ const TRANSLATIONS = {
     presenceRateMetric: 'Boqolkiiba Joogitaanka',
     // Finance Page Translations
     financeManagement: 'Maamulka Maaliyadda',
-    financeSubtitle: 'La socodka dakhliga, kharashaadka dugsiga iyo warbixinada billaha ah',
+    financeSubtitle: 'La socodka qaansheegyada bukaanada, khidmadaha dhakhaatiirta, bixinta turjubaannada iyo dakhliga',
     addNewRecord: 'Ku dar Diiwaan Cusub',
     tabOverview: 'Guudmar',
     tabPaymentList: 'Liiska Lacag-bixinta',
@@ -2835,7 +2835,7 @@ const TRANSLATIONS = {
     presenceRateMetric: 'نسبة الحضور',
     // Finance Page Translations
     financeManagement: 'إدارة الشؤون المالية',
-    financeSubtitle: 'متابعة إيرادات ومصروفات الجامعة والتقارير الشهرية',
+    financeSubtitle: 'متابعة فواتير المرضى ومستحقات الأطباء الاستشاريين ومدفوعات المترجمين والإيرادات',
     addNewRecord: 'إضافة سجل مالي',
     tabOverview: 'نظرة عامة',
     tabPaymentList: 'قائمة المدفوعات',
@@ -3650,7 +3650,7 @@ const TRANSLATIONS = {
     presenceRateMetric: 'የመገኘት መጠን',
     // Finance Page Translations
     financeManagement: 'የፋይናንስ አስተዳደር',
-    financeSubtitle: 'የትምህርት ቤቱን ገቢ፣ ወጪ እና ወርሃዊ ሪፖርቶችን መከታተል',
+    financeSubtitle: 'የታካሚዎች ደረሰኝ፣ የስፔሻሊስት ሐኪሞች ክፍያ፣ የተርጓሚዎች ክፍያ እና አጠቃላይ ገቢ መከታተያ',
     addNewRecord: 'አዲስ የፋይናንስ መዝገብ አክል',
     tabOverview: 'አጠቃላይ እይታ',
     tabPaymentList: 'የክፍያ ዝርዝር',

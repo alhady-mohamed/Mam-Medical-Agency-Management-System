@@ -686,30 +686,40 @@ export const Finance = () => {
   return (
     <div className="space-y-8 pb-20 animate-in fade-in duration-500" dir={isRTL ? 'rtl' : 'ltr'}>
       {/* Header Container */}
-      <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm relative overflow-hidden flex flex-col gap-10">
+      <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-gray-100 dark:border-slate-700 shadow-sm relative overflow-hidden flex flex-col gap-3.5 sm:gap-6">
         <HeaderBannerWatermarkBg />
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative z-10">
-          <div className="flex items-center gap-6 flex-1 min-w-0">
-            <div className="p-4 bg-indigo-600 text-white rounded-[1.5rem] shadow-xl shadow-indigo-600/20 shrink-0">
-              <Wallet size={40} />
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5 sm:gap-5 relative z-10">
+          <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
+            <div className="p-2 sm:p-3.5 bg-indigo-600 text-white rounded-xl sm:rounded-2xl shadow-md sm:shadow-xl shadow-indigo-600/20 shrink-0 ring-2 sm:ring-4 ring-indigo-500/10 mt-0.5 sm:mt-0">
+              <Wallet size={22} className="sm:w-7 sm:h-7" />
             </div>
-            <div>
-              <h2 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight">{t('financeManagement')}</h2>
-              <p className="text-sm text-gray-500 font-medium italic mt-0.5">{t('financeSubtitle')}</p>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>{theme?.language === 'so' ? 'Qaybta Maaliyadda' : 'Financial Ledger & Invoicing'}</span>
+                </span>
+                <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700/60 border border-slate-200/60 dark:border-slate-600/60">
+                  <ShieldCheck size={11} className="text-emerald-500" />
+                  <span>Audit Certified</span>
+                </span>
+              </div>
+              <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-snug sm:leading-tight">{t('financeManagement')}</h2>
+              <p className="text-[11px] sm:text-sm text-gray-500 dark:text-gray-400 font-medium mt-0.5 max-w-3xl line-clamp-2 sm:line-clamp-none">{t('financeSubtitle')}</p>
             </div>
           </div>
           
-          <div className="flex items-center gap-4 shrink-0">
-            <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Maaliyadda Caafimaadka' : 'Medical Finance'} />
+          <div className="flex items-center gap-2.5 sm:gap-4 shrink-0 self-start sm:self-center">
+            <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Maaliyadda Caafimaadka' : theme?.language === 'ar' ? 'المالية الطبية' : theme?.language === 'am' ? 'የህክምና ፋይናንስ' : 'Medical Finance'} />
             <Button 
               onClick={() => { 
                 setFormData(initialFormData); 
                 setDraftId('REC-' + Math.random().toString(36).substr(2, 6).toUpperCase()); 
                 setIsModalOpen(true); 
               }} 
-              className="h-16 px-8 rounded-2xl shadow-2xl shadow-indigo-500/20 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-xs tracking-wider transition-all active:scale-95 group shrink-0 flex items-center gap-3"
+              className="h-10 sm:h-12 px-4 sm:px-6 rounded-xl sm:rounded-2xl shadow-md sm:shadow-lg shadow-indigo-500/20 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-xs tracking-wider transition-all active:scale-95 group shrink-0 flex items-center gap-2 cursor-pointer"
             >
-              <Plus size={22} className="group-hover:rotate-90 transition-transform" />
+              <Plus size={18} className="group-hover:rotate-90 transition-transform" />
               <span>{t('addNewRecord')}</span>
             </Button>
           </div>

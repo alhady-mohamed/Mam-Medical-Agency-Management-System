@@ -48,16 +48,38 @@ export const Diagnostics: React.FC = () => {
     addNotification
   } = useData();
 
-  const isSo = theme.language === 'so';
+  const lang = theme.language || 'en';
+  const isSo = lang === 'so';
+  const isAr = lang === 'ar';
+  const isAm = lang === 'am';
+
+  const tr = (en: string, so: string, ar: string, am: string) => {
+    if (isSo) return so;
+    if (isAr) return ar;
+    if (isAm) return am;
+    return en;
+  };
 
   const availableTabs = useMemo(() => {
     const tabs = [
-      { id: 'Lab & Radiology Results', label: isSo ? 'Jawaabaha Shaybaarka & Raajada' : 'Lab & Radiology Results', icon: FlaskConical },
-      { id: 'Order New Test', label: isSo ? 'Diiwaan-geli Baadhitaan Cusub' : 'Order / Record New Test', icon: Plus },
-      { id: 'Translated Reports', label: isSo ? 'Warbixinada La Turjumay' : 'Translated Reports', icon: Languages }
+      { 
+        id: 'Lab & Radiology Results', 
+        label: tr('Laboratory & Imaging Results', 'Natiijooyinka Shaybaarka & Raajada', 'نتائج المختبر والأشعة', 'የላብራቶሪ እና የምስል ውጤቶች'), 
+        icon: FlaskConical 
+      },
+      { 
+        id: 'Order New Test', 
+        label: tr('Record / Order Test', 'Diiwaan-geli Baaritaan Cusub', 'طلب / تسجيل فحص جديد', 'አዲስ ምርመራ መመዝገቢያ'), 
+        icon: Plus 
+      },
+      { 
+        id: 'Translated Reports', 
+        label: tr('Verified Translated Reports', 'Warbixinnada La Turjumay', 'التقارير الطبية المترجمة', 'የተተረጎሙ የህክምና ሪፖርቶች'), 
+        icon: Languages 
+      }
     ];
     return tabs.filter(tab => canAccessTab('diagnostics', tab.id));
-  }, [canAccessTab, isSo]);
+  }, [canAccessTab, lang]);
 
   const [activeTab, setActiveTab] = useState<string>(availableTabs[0]?.id || 'Lab & Radiology Results');
   const [searchQuery, setSearchQuery] = useState('');
@@ -262,25 +284,43 @@ export const Diagnostics: React.FC = () => {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col gap-4 sm:gap-5 bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+      <div className="flex flex-col gap-3.5 sm:gap-5 bg-white dark:bg-slate-900 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <HeaderBannerWatermarkBg />
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-5 relative z-10">
-          <div className="flex items-start sm:items-center gap-3 flex-1 min-w-0">
-            <div className="p-2.5 sm:p-3 rounded-xl bg-rose-600/10 text-rose-600 dark:text-rose-400 shrink-0">
-              <FlaskConical size={24} className="sm:w-6 sm:h-6" />
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5 sm:gap-5 relative z-10">
+          <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
+            <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-rose-600/10 text-rose-600 dark:text-rose-400 shrink-0 ring-2 sm:ring-4 ring-rose-500/10 mt-0.5 sm:mt-0">
+              <FlaskConical size={22} className="sm:w-7 sm:h-7" />
             </div>
             <div className="min-w-0 flex-1">
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight leading-snug">
-                {isSo ? 'Jawaabaha Baadhitaanada Bukaanka (Lab & Raajada)' : 'Patient Diagnostic & Lab Results (Jawaabaha Baadhitaanada)'}
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                  {tr('Diagnostic Laboratory & Imaging', 'Shaybaarka & Raajada', 'المختبر والأشعة التشخيصية', 'ላብራቶሪ እና ምስል')}
+                </span>
+                <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
+                  <ShieldCheck size={11} className="text-emerald-500" />
+                  <span>Verified Clinical Results</span>
+                </span>
+              </div>
+              <h1 className="text-base sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
+                {tr(
+                  'Diagnostic Laboratory & Radiology Imaging Hub',
+                  'Xarunta Natiijooyinka Shaybaarka & Raajada',
+                  'مركز التحاليل المخبرية والأشعة التشخيصية',
+                  'የላብራቶሪ ምርመራ እና የራዲዮሎጂ ማዕከል'
+                )}
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5">
-                {isSo
-                  ? 'Natiijooyinka shaybaarka dhiigga, raajada (MRI/CT/Echo), qiimeynta dhakhtarka, iyo turjumaadda Af-Soomaaliga'
-                  : 'Quantitative hematology & biochemistry panels, radiology imaging conclusions, and verified Somali patient translations'}
+              <p className="text-[11px] sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">
+                {tr(
+                  'Quantitative hematology & clinical biochemistry panels, MRI / CT scans, specialist doctor conclusions, and verified bilingual Somali interpretations.',
+                  'Natiijooyinka dhiigga, kiimikada bayoolojiga, sawirrada raajada (MRI / CT), faallada dhakhtarka takhasuska leh, iyo turjumaadda afka bukaanka.',
+                  'نتائج تحاليل الدم والكيمياء الحيوية، فحوصات الأشعة المقطعية والرنين المغناطيسي، تقييمات الأطباء الاستشاريين، والترجمة السريرية المعتمدة.',
+                  'የደም እና ባዮኬሚስትሪ ምርመራዎች፣ የ MRI እና CT ስካን ምስሎች፣ የስፔሻሊስት ሐኪሞች አስተያየት እና የተረጋገጠ ትርጉም።'
+                )}
               </p>
             </div>
           </div>
-          <HeaderBannerImage badgeText={isSo ? 'Shaybaarka & Raajada' : 'Diagnostic Lab'} />
+          <HeaderBannerImage badgeText={tr('Diagnostic Lab & Imaging', 'Shaybaarka & Raajada', 'المختبر والأشعة', 'ላብራቶሪ እና ምስል')} />
         </div>
 
         {/* Navigation Tabs */}

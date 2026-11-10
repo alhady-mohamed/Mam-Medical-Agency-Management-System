@@ -15,7 +15,7 @@ import {
   CheckCircle2, XCircle, AlertTriangle, Download, Filter,
   RotateCcw, Calendar, Laptop, Smartphone, Clock, FileDown, PlusCircle,
   ArrowUpDown, ExternalLink, UploadCloud,
-  Camera, Upload, EyeOff, Save, Loader2
+  Camera, Upload, EyeOff, Save, Loader2, X
 } from 'lucide-react';
 
 // Helper to resize and optimize personnel profile pictures for fast database storage
@@ -97,6 +97,23 @@ export const Management = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [historySearchTerm, setHistorySearchTerm] = useState('');
   const [actionFilter, setActionFilter] = useState('All');
+
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640);
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 640);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const searchPlaceholder = isMobile
+    ? (theme?.language === 'so' 
+        ? 'Raadi magac ama ID...' 
+        : theme?.language === 'ar' 
+        ? 'البحث بالاسم أو المعرف...' 
+        : theme?.language === 'am' 
+        ? 'በስም ወይም መታወቂያ ፈልግ...' 
+        : 'Search name or ID...')
+    : t('searchUsersPlaceholder');
   
   // System-wide audit table states
   const [auditSearchTerm, setAuditSearchTerm] = useState('');
@@ -662,34 +679,32 @@ export const Management = () => {
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-20" dir={isRTL ? 'rtl' : 'ltr'}>
       {/* Header Banner */}
-      <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] shadow-sm border border-gray-100 dark:border-slate-700 flex flex-col xl:flex-row justify-between items-center gap-8 relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl shadow-sm border border-gray-100 dark:border-slate-700 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-3.5 sm:gap-6 relative overflow-hidden">
         <HeaderBannerWatermarkBg />
-        <div className="flex items-center gap-6 relative z-10 flex-1 min-w-0">
-           <div className="p-4 bg-indigo-600 text-white rounded-[1.5rem] shadow-xl shadow-indigo-600/20 shrink-0">
-              <ShieldAlert size={36} />
+        <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 relative z-10 flex-1 min-w-0">
+           <div className="p-2 sm:p-3.5 bg-indigo-600 text-white rounded-xl sm:rounded-2xl shadow-md sm:shadow-xl shadow-indigo-600/20 shrink-0 ring-2 sm:ring-4 ring-indigo-500/10 mt-0.5 sm:mt-0">
+              <ShieldAlert size={22} className="sm:w-7 sm:h-7" />
            </div>
-           <div>
-              <h2 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight">
+           <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>{theme?.language === 'so' ? 'Xarunta Amniga & RBAC' : 'Security & Access Control'}</span>
+                </span>
+                <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700/60 border border-slate-200/60 dark:border-slate-600/60">
+                  <ShieldCheck size={11} className="text-emerald-500" />
+                  <span>Zero Trust RBAC</span>
+                </span>
+              </div>
+              <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
                 {t('accessControlCenter')}
               </h2>
-              <p className="text-sm text-gray-500 font-medium">
+              <p className="text-[11px] sm:text-sm text-gray-500 dark:text-gray-400 font-medium mt-0.5 max-w-3xl line-clamp-2 sm:line-clamp-none">
                 {t('accessControlSubtitle')}
               </p>
            </div>
         </div>
-        <div className="flex flex-wrap items-center gap-4 relative z-10">
-           <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Amniga & RBAC' : 'Security & RBAC'} />
-           {canWriteRoles && (
-              <Button variant="secondary" onClick={handleOpenAddRole} className="h-14 px-8 rounded-2xl text-indigo-600 font-black uppercase text-[10px] tracking-widest border-indigo-100 hover:bg-indigo-50 transition-all flex items-center gap-2">
-                 <ListPlus size={18} /> {t('defineRolePreset')}
-              </Button>
-           )}
-           {canWriteUsers && (
-              <Button onClick={handleOpenAdd} className="h-14 px-10 rounded-2xl shadow-2xl shadow-indigo-600/20 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-xs tracking-[0.2em] transition-all active:scale-95 group flex items-center gap-3">
-                 <UserPlus size={20} className="group-hover:scale-110 transition-transform" /> {t('registerPersonnel')}
-              </Button>
-           )}
-        </div>
+        <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Amniga & Xeerarka RBAC' : theme?.language === 'ar' ? 'الأمان والصلاحيات RBAC' : theme?.language === 'am' ? 'ደህንነት እና ፈቃዶች' : 'System Security & RBAC'} />
         <div className={`absolute top-0 ${isRTL ? 'left-0' : 'right-0'} p-8 opacity-5 pointer-events-none transition-transform group-hover:scale-110`}>
           <Shield size={200} />
         </div>
@@ -711,22 +726,61 @@ export const Management = () => {
       {/* SYSTEM USERS TAB */}
       {activeTab === 'users' && (
         <div className="space-y-6 animate-in slide-in-from-bottom-4">
-           <div className="bg-gray-50 dark:bg-slate-900/50 p-4 rounded-[2rem] border border-gray-100 dark:border-slate-800 shadow-inner flex flex-wrap items-center gap-4">
-              <div className="relative flex-1 min-w-[300px] group">
-                  <Search className={`absolute ${isRTL ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-500 transition-colors`} size={20} />
-                  <input 
-                    type="text" 
-                    placeholder={t('searchUsersPlaceholder')} 
-                    className={`w-full ${isRTL ? 'pr-12 pl-6' : 'pl-12 pr-6'} py-3.5 rounded-2xl border border-gray-100 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all shadow-sm`}
-                    value={searchTerm}
-                    onChange={e => setSearchTerm(e.target.value)}
-                  />
+           <div className="bg-gray-50/90 dark:bg-slate-900/60 p-2.5 sm:p-4 rounded-2xl sm:rounded-3xl border border-gray-200/80 dark:border-slate-800 shadow-sm flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-2.5 sm:gap-4">
+              {/* Row 1 on mobile: Search Bar (flex-1) + Registry Count Pill (shrink-0) */}
+              <div className="flex flex-row items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                 <div className="relative flex-1 min-w-0 group">
+                     <Search className={`absolute ${isRTL ? 'right-3 sm:right-3.5' : 'left-3 sm:left-3.5'} top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-600 dark:group-focus-within:text-indigo-400 transition-colors pointer-events-none`} size={16} />
+                     <input 
+                       type="text" 
+                       placeholder={searchPlaceholder} 
+                       className={`w-full ${isRTL ? 'pr-10 sm:pr-11 pl-8 sm:pl-9' : 'pl-10 sm:pl-11 pr-8 sm:pr-9'} py-2 sm:py-2.5 sm:py-3 rounded-xl sm:rounded-2xl border border-gray-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-semibold text-gray-900 dark:text-white placeholder:text-gray-400/90 dark:placeholder:text-gray-500 placeholder:truncate focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all shadow-sm`}
+                       value={searchTerm}
+                       onChange={e => setSearchTerm(e.target.value)}
+                     />
+                     {searchTerm && (
+                       <button
+                         type="button"
+                         onClick={() => setSearchTerm('')}
+                         className={`absolute ${isRTL ? 'left-2' : 'right-2'} top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-full hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors cursor-pointer`}
+                         title="Clear search"
+                       >
+                         <X size={14} />
+                       </button>
+                     )}
+                 </div>
+                 
+                 {/* Count Pill - Compact on mobile, expanded on sm+ */}
+                 <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 bg-white dark:bg-slate-800 rounded-xl sm:rounded-2xl border border-gray-200/90 dark:border-slate-700 shadow-sm shrink-0">
+                    <VerifiedIcon size={15} className="text-emerald-500 shrink-0" />
+                    <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-gray-600 dark:text-gray-300 whitespace-nowrap">
+                      <span className="sm:hidden">{filteredUsers.length}</span>
+                      <span className="hidden sm:inline">{t('registryCountBadge', { n: filteredUsers.length })}</span>
+                    </span>
+                 </div>
               </div>
-              <div className="px-6 py-3.5 bg-white dark:bg-slate-800 rounded-2xl border dark:border-slate-700 shadow-sm flex items-center gap-3">
-                 <VerifiedIcon size={18} className="text-emerald-500" />
-                 <span className="text-[10px] font-black uppercase text-gray-500">
-                   {t('registryCountBadge', { n: filteredUsers.length })}
-                 </span>
+
+              {/* Row 2 on mobile: Action Buttons (Equal 2-Column Grid on Mobile, Flex on Desktop) */}
+              <div className="grid grid-cols-2 sm:flex sm:flex-row items-center gap-2 sm:gap-3 shrink-0 w-full sm:w-auto">
+                 {canWriteRoles && (
+                    <Button 
+                      variant="secondary" 
+                      onClick={handleOpenAddRole} 
+                      className="h-10 sm:h-11 px-2.5 sm:px-4 rounded-xl sm:rounded-2xl text-indigo-600 dark:text-indigo-400 font-bold uppercase text-[10px] sm:text-xs tracking-wider border border-indigo-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+                    >
+                       <ListPlus size={15} className="shrink-0" /> 
+                       <span className="truncate">{t('defineRolePreset')}</span>
+                    </Button>
+                 )}
+                 {canWriteUsers && (
+                    <Button 
+                      onClick={handleOpenAdd} 
+                      className="h-10 sm:h-11 px-2.5 sm:px-5 rounded-xl sm:rounded-2xl shadow-md sm:shadow-lg shadow-indigo-600/20 bg-indigo-600 hover:bg-indigo-700 text-white font-bold uppercase text-[10px] sm:text-xs tracking-wider transition-all active:scale-95 group flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                       <UserPlus size={15} className="group-hover:scale-110 transition-transform shrink-0" /> 
+                       <span className="truncate">{t('registerPersonnel')}</span>
+                    </Button>
+                 )}
               </div>
            </div>
 
@@ -807,6 +861,19 @@ export const Management = () => {
       {/* ROLES & POWERS TAB */}
       {activeTab === 'roles' && (
         <div className="space-y-6 animate-in slide-in-from-bottom-4">
+           {canWriteRoles && (
+              <div className="bg-gray-50 dark:bg-slate-900/50 p-3 sm:p-4 rounded-2xl sm:rounded-[2rem] border border-gray-100 dark:border-slate-800 shadow-inner flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+                 <div className="px-4 sm:px-6 py-2.5 sm:py-3 bg-white dark:bg-slate-800 rounded-xl sm:rounded-2xl border border-gray-100 dark:border-slate-700 shadow-sm flex items-center gap-2.5">
+                    <ShieldCheck size={18} className="text-indigo-600 dark:text-indigo-400" />
+                    <span className="text-[10px] font-black uppercase text-gray-500 dark:text-gray-400">
+                      {roleDefinitions.length} {theme?.language === 'so' ? 'Xeerarka Nidaamka' : 'Configured System Roles'}
+                    </span>
+                 </div>
+                 <Button onClick={handleOpenAddRole} className="h-10 sm:h-11 px-4 sm:px-5 rounded-xl sm:rounded-2xl shadow-md sm:shadow-lg shadow-indigo-600/20 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-xs tracking-wider transition-all active:scale-95 group flex items-center gap-2">
+                    <ListPlus size={16} /> <span>{t('defineRolePreset')}</span>
+                 </Button>
+              </div>
+           )}
            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
               {roleDefinitions.map(role => {
                  const totalPerms = Object.values(role.capabilities).flat().length;

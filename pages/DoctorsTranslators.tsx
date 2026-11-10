@@ -63,16 +63,38 @@ export const DoctorsTranslators: React.FC = () => {
     addNotification
   } = useData();
 
-  const isSo = theme.language === 'so';
+  const lang = theme.language || 'en';
+  const isSo = lang === 'so';
+  const isAr = lang === 'ar';
+  const isAm = lang === 'am';
+
+  const tr = (en: string, so: string, ar: string, am: string) => {
+    if (isSo) return so;
+    if (isAr) return ar;
+    if (isAm) return am;
+    return en;
+  };
 
   const availableTabs = useMemo(() => {
     const tabs = [
-      { id: 'Specialist Doctors', label: isSo ? 'Dhakhaatiirta Takhasuska' : 'Specialist Doctors', icon: Stethoscope },
-      { id: 'Medical Translators', label: isSo ? 'Turjubaannada Caafimaadka' : 'Medical Translators', icon: Languages },
-      { id: 'Translation Workspace', label: isSo ? 'Goobta Turjumaadda Warbixinada' : 'Translation Workspace', icon: ArrowLeftRight }
+      { 
+        id: 'Specialist Doctors', 
+        label: tr('Specialist Doctors', 'Dhakhaatiirta Takhasuska', 'الأطباء الاستشاريون', 'ስፔሻሊስት ሐኪሞች'), 
+        icon: Stethoscope 
+      },
+      { 
+        id: 'Medical Translators', 
+        label: tr('Certified Medical Interpreters', 'Turjubaannada Caafimaadka', 'المترجمون الطبيون المعتمدون', 'የህክምና ተርጓሚዎች'), 
+        icon: Languages 
+      },
+      { 
+        id: 'Translation Workspace', 
+        label: tr('Translation Studio', 'Qolka Turjumaadda Warbixinnada', 'استوديو الترجمة الطبية', 'የህክምና ትርጉም ስቱዲዮ'), 
+        icon: ArrowLeftRight 
+      }
     ];
     return tabs.filter(tab => canAccessTab('doctors-translators', tab.id));
-  }, [canAccessTab, isSo]);
+  }, [canAccessTab, lang]);
 
   const [activeTab, setActiveTab] = useState<string>(availableTabs[0]?.id || 'Specialist Doctors');
   const [searchQuery, setSearchQuery] = useState('');
@@ -424,25 +446,43 @@ export const DoctorsTranslators: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-5 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+      <div className="flex flex-col gap-3.5 sm:gap-5 bg-white dark:bg-slate-900 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <HeaderBannerWatermarkBg />
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 relative z-10">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <div className="p-3 rounded-xl bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-              <Stethoscope size={26} />
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5 sm:gap-5 relative z-10">
+          <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
+            <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 shrink-0 ring-2 sm:ring-4 ring-emerald-500/10 mt-0.5 sm:mt-0">
+              <Stethoscope size={22} className="sm:w-7 sm:h-7" />
             </div>
-            <div>
-              <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                {isSo ? 'Dhakhaatiirta Takhasuska & Turjubaannada Caafimaadka' : 'Specialist Doctors & Certified Medical Interpreters'}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  {tr('Accredited Specialist Faculty', 'Guddiga Dhakhaatiirta Takhasuska', 'كادر الأطباء الاستشاريين المعتمدين', 'የተረጋገጡ ስፔሻሊስት ሐኪሞች')}
+                </span>
+                <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
+                  <ShieldCheck size={11} className="text-emerald-500" />
+                  <span>Licensed & Board Certified</span>
+                </span>
+              </div>
+              <h1 className="text-base sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
+                {tr(
+                  'Specialist Medical Board & Certified Interpreters',
+                  'Dhakhaatiirta Takhasuska & Turjubaannada Caafimaadka',
+                  'الهيئة الطبية الاستشارية والمترجمون المعتمدون',
+                  'የስፔሻሊስት ሐኪሞች ቦርድ እና የተረጋገጡ ተርጓሚዎች'
+                )}
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                {isSo
-                  ? 'Guddiga dhakhaatiirta caalamiga ah, turjubaannada luuqadaha caafimaadka, iyo goobta turjumaadda warbixinada'
-                  : 'International medical board specialists, certified bilingual interpreters, and side-by-side clinical translation workspace'}
+              <p className="text-[11px] sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">
+                {tr(
+                  'Global doctor network in cardiology, oncology, neurosurgery, orthopedics, alongside certified bilingual interpreters for consultations and side-by-side medical dossier translation.',
+                  'Shabakadda dhakhaatiirta takhasuska caalamiga ah ee wadnaha, kansarka, neerfaha, lafaha, iyo turjubaannada caafimaadka ee labada luuqadood u turjuma galka caafimaad.',
+                  'شبكة دولية تضم نخبة الاستشاريين في جراحة القلب والأورام والأعصاب والعظام، مع توفير مترجمين طبيين معتمدين للاستشارات السريرية وترجمة الملفات الطبية بدقة متناهية.',
+                  'የዓለም አቀፍ የልብ፣ ካንሰር፣ ነርቭ እና አጥንት ስፔሻሊስቶች ኔትወርክ ከሁለት ቋንቋ የህክምና ተርጓሚዎች እና የሰነድ ትርጉም አገልግሎት ጋር።'
+                )}
               </p>
             </div>
           </div>
-          <HeaderBannerImage badgeText={isSo ? 'Dhakhaatiirta & CMI' : 'Specialists & CMI'} />
+          <HeaderBannerImage badgeText={tr('Medical Specialists & CMI', 'Dhakhaatiirta & CMI', 'الاستشاريون والمترجمون', 'ስፔሻሊስቶች እና ተርጓሚዎች')} />
         </div>
 
         <div className="flex flex-nowrap items-center gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl overflow-x-auto w-full sm:w-fit max-w-full">

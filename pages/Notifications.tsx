@@ -244,45 +244,55 @@ export const Notifications: React.FC = () => {
       )}
 
       {/* Dynamic Master Header */}
-      <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] shadow-sm border border-gray-100 dark:border-slate-700 flex flex-col md:flex-row justify-between items-center gap-8 relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl shadow-sm border border-gray-100 dark:border-slate-700 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3.5 sm:gap-5 relative overflow-hidden">
         <HeaderBannerWatermarkBg />
-        <div className="flex items-center gap-6 relative z-10 flex-1 min-w-0">
-          <div className={`p-4 rounded-[1.5rem] shadow-xl text-white relative transition-colors duration-500 shrink-0 ${
+        <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 relative z-10 flex-1 min-w-0">
+          <div className={`p-2 sm:p-3.5 rounded-xl sm:rounded-2xl shadow-md sm:shadow-xl text-white relative transition-colors duration-500 shrink-0 ring-2 sm:ring-4 ring-blue-500/10 mt-0.5 sm:mt-0 ${
             mainTab === 'alerts' 
               ? 'bg-blue-600 shadow-blue-600/20' 
               : mainTab === 'audit' 
                 ? 'bg-indigo-600 shadow-indigo-600/20' 
                 : 'bg-emerald-600 shadow-emerald-600/20'
           }`}>
-            {mainTab === 'alerts' && <Bell size={36} />}
-            {mainTab === 'audit' && <ShieldAlert size={36} />}
-            {mainTab === 'preferences' && <Sliders size={36} />}
+            {mainTab === 'alerts' && <Bell size={22} className="sm:w-7 sm:h-7" />}
+            {mainTab === 'audit' && <ShieldAlert size={22} className="sm:w-7 sm:h-7" />}
+            {mainTab === 'preferences' && <Sliders size={22} className="sm:w-7 sm:h-7" />}
 
             {mainTab === 'alerts' && unreadCount > 0 && (
-              <div className={`absolute -top-1 ${isRTL ? '-left-1' : '-right-1'} w-6 h-6 bg-rose-500 rounded-full border-4 border-white dark:border-slate-800 flex items-center justify-center text-[10px] font-black`}>
+              <div className={`absolute -top-1 ${isRTL ? '-left-1' : '-right-1'} w-5 h-5 bg-rose-500 rounded-full border-2 border-white dark:border-slate-800 flex items-center justify-center text-[9px] font-black`}>
                 {unreadCount}
               </div>
             )}
             {mainTab === 'audit' && pendingDeletions > 0 && (
-              <div className={`absolute -top-1 ${isRTL ? '-left-1' : '-right-1'} w-6 h-6 bg-rose-500 rounded-full border-4 border-white dark:border-slate-800 flex items-center justify-center text-[10px] font-black`}>
+              <div className={`absolute -top-1 ${isRTL ? '-left-1' : '-right-1'} w-5 h-5 bg-rose-500 rounded-full border-2 border-white dark:border-slate-800 flex items-center justify-center text-[9px] font-black`}>
                 {pendingDeletions}
               </div>
             )}
           </div>
-          <div>
-            <h2 className="text-3xl font-black text-gray-900 dark:text-white tracking-tight">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span>{theme?.language === 'so' ? 'Ogeysiisyada Degdegga ah' : 'Live Alerts & Audit Log'}</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700/60 border border-slate-200/60 dark:border-slate-600/60">
+                <ShieldCheck size={11} className="text-emerald-500" />
+                <span>Immutable Trail</span>
+              </span>
+            </div>
+            <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
               {mainTab === 'alerts' && t('notificationHubTitle')}
               {mainTab === 'audit' && t('deletionAuditTitle')}
               {mainTab === 'preferences' && t('notificationPreferencesTitle')}
             </h2>
-            <p className="text-sm text-gray-500 font-medium italic mt-1">
+            <p className="text-[11px] sm:text-sm text-gray-500 dark:text-gray-400 font-medium mt-0.5 max-w-3xl line-clamp-2 sm:line-clamp-none">
               {mainTab === 'alerts' && t('notificationHubSubtitle')}
               {mainTab === 'audit' && t('deletionAuditSubtitle')}
               {mainTab === 'preferences' && t('notificationPreferencesSubtitle')}
             </p>
           </div>
         </div>
-        <HeaderBannerImage badgeText="Alerts & Audit" />
+        <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Ogeysiisyada & Baaritaanka' : theme?.language === 'ar' ? 'الإشعارات وسجل التدقيق' : theme?.language === 'am' ? 'ማሳወቂያዎች እና ኦዲት' : 'Alerts & Audit'} />
 
         {/* Tab Navigation Pill Switcher */}
         <div className="flex flex-wrap items-center bg-gray-100 dark:bg-slate-900/50 p-1.5 rounded-2xl border border-gray-100 dark:border-slate-700 relative z-10 gap-1">

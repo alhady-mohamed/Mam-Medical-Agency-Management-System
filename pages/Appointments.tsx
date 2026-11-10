@@ -50,16 +50,38 @@ export const Appointments: React.FC = () => {
     addNotification
   } = useData();
 
-  const isSo = theme.language === 'so';
+  const lang = theme.language || 'en';
+  const isSo = lang === 'so';
+  const isAr = lang === 'ar';
+  const isAm = lang === 'am';
+
+  const tr = (en: string, so: string, ar: string, am: string) => {
+    if (isSo) return so;
+    if (isAr) return ar;
+    if (isAm) return am;
+    return en;
+  };
 
   const availableTabs = useMemo(() => {
     const tabs = [
-      { id: 'Schedule & Queue', label: isSo ? 'Jadwalka Daryeelka & Ballamaha' : 'Care Encounters & Schedule', icon: Calendar },
-      { id: 'Clinical SOAP Consult', label: isSo ? 'Baadhitaanka, Daweynta & SOAP' : 'Clinical Workup, Treatment & SOAP', icon: Stethoscope },
-      { id: 'E-Prescriptions', label: isSo ? 'Warqadaha Daawada & Qorshaha' : 'E-Prescriptions & Care Regimen', icon: Pill }
+      { 
+        id: 'Schedule & Queue', 
+        label: tr('Care Schedule & Queue', 'Jadwalka Ballamaha & Safka', 'جدول المواعيد وقائمة الانتظار', 'የቀጠሮዎች ሰሌዳ እና ተራ'), 
+        icon: Calendar 
+      },
+      { 
+        id: 'Clinical SOAP Consult', 
+        label: tr('Clinical Consult & SOAP', 'Baaritaanka & Qoraalka SOAP', 'الاستشارة السريرية وتقارير SOAP', 'የክሊኒካል ምክክር እና SOAP'), 
+        icon: Stethoscope 
+      },
+      { 
+        id: 'E-Prescriptions', 
+        label: tr('E-Prescriptions & Care Regimen', 'Warqadaha Daawada (E-Rx)', 'الوصفات الطبية الإلكترونية', 'የኤሌክትሮኒክ መድኃኒት ማዘዣ'), 
+        icon: Pill 
+      }
     ];
     return tabs.filter(tab => canAccessTab('appointments', tab.id));
-  }, [canAccessTab, isSo]);
+  }, [canAccessTab, lang]);
 
   const [activeTab, setActiveTab] = useState<string>(availableTabs[0]?.id || 'Schedule & Queue');
   const [searchQuery, setSearchQuery] = useState('');
@@ -231,25 +253,43 @@ export const Appointments: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-5 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+      <div className="flex flex-col gap-3.5 sm:gap-5 bg-white dark:bg-slate-900 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <HeaderBannerWatermarkBg />
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 relative z-10">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <div className="p-3 rounded-xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 shrink-0">
-              <Calendar size={26} />
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5 sm:gap-5 relative z-10">
+          <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
+            <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 shrink-0 ring-2 sm:ring-4 ring-indigo-500/10 mt-0.5 sm:mt-0">
+              <Calendar size={22} className="sm:w-7 sm:h-7" />
             </div>
-            <div>
-              <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                {isSo ? 'Daryeelka Caafimaadka, Daweynta, SOAP & Dabagalka' : 'Clinical Encounters, Treatment, SOAP & Follow-Up'}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60">
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
+                  {tr('Clinical Consultations', 'Ballamaha & Daryeelka', 'الاستشارات والمواعيد الطبية', 'የህክምና ምክክር እና ቀጠሮ')}
+                </span>
+                <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
+                  <ShieldCheck size={11} className="text-emerald-500" />
+                  <span>ICD-10 Indexed</span>
+                </span>
+              </div>
+              <h1 className="text-base sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
+                {tr(
+                  'Clinical Consultations, Treatment, SOAP & Follow-Up',
+                  'Ballamaha Caafimaadka, Daweynta, SOAP & Dabagalka',
+                  'الاستشارات الطبية وخطة العلاج وملاحظات SOAP والمتابعة',
+                  'የህክምና ምክክር፣ ሕክምና፣ የ SOAP ማስታወሻ እና ክትትል'
+                )}
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                {isSo
-                  ? 'Isku-xidhka bukaanka, dhakhtarka iyo turjubaanka ee baadhitaanka, qalliinka, daweynta, iyo la-socodka joogtada ah ee xaaladda caafimaad'
-                  : 'Connecting patient, specialist, and medical interpreter across diagnostic workup, surgical care, inpatient admission, and post-treatment monitoring'}
+              <p className="text-[11px] sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">
+                {tr(
+                  'Facilitating direct patient encounters with international doctors, SOAP clinical documentation, verified electronic prescriptions, and scheduled recovery reviews.',
+                  'Isku-xirka bukaanka iyo dhakhaatiirta takhasuska ah, diiwaangelinta qoraalka SOAP, qorista warqadaha daawada (E-Rx), iyo dabagalka xaaladda bukaanka.',
+                  'تنسيق الاستشارات المباشرة بين المريض والطبيب الاستشاري، توثيق تقارير SOAP السريرية، إصدار الوصفات الإلكترونية المعتمدة ومتابعة الخطة العلاجية.',
+                  'የታካሚዎች እና የስፔሻሊስት ሐኪሞች ምክክር፣ የ SOAP ሰነድ አያያዝ፣ የኤሌክትሮኒክ መድኃኒት ማዘዣ እና የታካሚዎች የድህረ-ህክምና ክትትል።'
+                )}
               </p>
             </div>
           </div>
-          <HeaderBannerImage badgeText={isSo ? 'Ballamaha & SOAP' : 'SOAP Encounters'} />
+          <HeaderBannerImage badgeText={tr('Clinical Encounters', 'Ballamaha Dhakhtarka', 'المواعيد الطبية', 'የህክምና ቀጠሮ')} />
         </div>
 
         <div className="flex flex-nowrap items-center gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl overflow-x-auto w-full sm:w-fit max-w-full">

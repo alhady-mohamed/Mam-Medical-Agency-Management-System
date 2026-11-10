@@ -194,32 +194,47 @@ export const Dashboard = () => {
   return (
     <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-500" dir={isRTL ? 'rtl' : 'ltr'}>
       {/* Executive Clinical Summary Header */}
-      <div className="bg-white dark:bg-slate-800 p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4 sm:gap-6 relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3.5 sm:gap-5 relative overflow-hidden">
         <HeaderBannerWatermarkBg />
-        <div className="flex items-start sm:items-center gap-4 sm:gap-5 relative z-10 flex-1 min-w-0">
-          <div className="p-3.5 sm:p-4 bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-2xl shadow-lg shadow-blue-600/20 shrink-0">
-            <HeartPulse size={30} />
+        <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 relative z-10 flex-1 min-w-0">
+          <div className="p-2 sm:p-3.5 bg-gradient-to-br from-blue-600 via-indigo-600 to-indigo-700 text-white rounded-xl sm:rounded-2xl shadow-md sm:shadow-lg shadow-blue-600/25 shrink-0 flex items-center justify-center ring-2 sm:ring-4 ring-blue-500/10 mt-0.5 sm:mt-0">
+            <HeartPulse size={22} className="sm:w-7 sm:h-7" />
           </div>
-          <div className="min-w-0">
-            <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-tight">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                {tr(
+                  'Live Medical Coordination',
+                  'Xarunta Isku-xirka Caafimaadka',
+                  'مركز التنسيق الطبي المباشر',
+                  'ቀጥታ የህክምና ማስተባበሪያ'
+                )}
+              </span>
+              <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700/60 border border-slate-200/60 dark:border-slate-600/60">
+                <ShieldCheck size={11} className="text-emerald-500" />
+                <span>HIPAA / PHI Secure</span>
+              </span>
+            </div>
+            <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
               {tr(
-                'Medi-Bridge Clinical Command & Triage Overview',
-                'Warbixinta Guud ee Xarunta Caafimaadka Medi-Bridge',
-                'لوحة القيادة السريرية والفرز الطبي - ميدي-بريدج',
-                'የሜዲ-ብሪጅ ህክምና እና ታካሚ ሪፈራል አጠቃላይ እይታ'
+                'Medi-Bridge Healthcare Referral & Patient Care Hub',
+                'Xarunta Isku-xirka Caafimaadka & Daryeelka Bukaanka',
+                'مركز التنسيق الطبي الشامل وإحالة المرضى - ميدي-بريدج',
+                'የሜዲ-ብሪጅ የታካሚዎች ህክምና እና ሪፈራል ማስተባበሪያ ማዕከል'
               )}
             </h2>
-            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 font-medium mt-1">
+            <p className="text-[11px] sm:text-sm text-gray-500 dark:text-gray-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">
               {tr(
-                'Real-time telemetry of patient triage pipelines, specialist consultations, diagnostic lab reports, and bilingual medical interpretation',
-                'Kormeerka tooska ah ee bukaannada, ballamaha dhakhaatiirta, jawaabaha shaybaarka, iyo turjubaannada caafimaadka',
-                'متابعة فورية لملفات المرضى، استشارات الأطباء المختصين، تقارير المختبر والأشعة، والترجمة الطبية المعتمدة',
-                'የታካሚዎች ሁኔታ፣ የስፔሻሊስት ሐኪሞች ቀጠሮ፣ የላብራቶሪ ውጤቶች እና የህክምና ትርጉም ቀጥታ ክትትል'
+                'Centralized management of patient referrals, accredited specialist doctor consultations, diagnostic laboratory reports, and certified bilingual medical interpretation.',
+                'Maamulka guud ee bukaannada la xawilay, ballamaha dhakhaatiirta takhasuska sare leh, natiijooyinka shaybaarka, iyo adeegga turjumaadda caafimaadka ee la xaqiijiyay.',
+                'إدارة شاملة لإحالات المرضى، مواعيد الأطباء الاستشاريين، نتائج الفحوصات والتحاليل المخبرية، وخدمات الترجمة الطبية المعتمدة على مدار الساعة.',
+                'የታካሚዎች ሪፈራል መረጃ፣ የስፔሻሊስት ሐኪሞች ቀጠሮ፣ የላብራቶሪ ምርመራ ውጤቶች እና የተረጋገጠ የህክምና ሰነድ ትርጉም አገልግሎት።'
               )}
             </p>
           </div>
         </div>
-        <HeaderBannerImage badgeText={tr('Clinical Board', 'Golaha Dhakhaatiirta', 'المجلس الطبي', 'የህክምና ምክር ቤት')} />
+        <HeaderBannerImage badgeText={tr('Specialist Board', 'Golaha Dhakhaatiirta', 'الهيئة الاستشارية', 'የስፔሻሊስት ቦርድ')} />
       </div>
 
       {/* Primary Medical KPI Metrics Grid — Responsive across mobile, tablet, laptop & ultrawide */}

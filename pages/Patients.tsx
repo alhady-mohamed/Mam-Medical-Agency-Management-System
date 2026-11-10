@@ -96,16 +96,38 @@ export const Patients: React.FC = () => {
     addNotification
   } = useData();
 
-  const isSo = theme.language === 'so';
+  const lang = theme.language || 'en';
+  const isSo = lang === 'so';
+  const isAr = lang === 'ar';
+  const isAm = lang === 'am';
+
+  const tr = (en: string, so: string, ar: string, am: string) => {
+    if (isSo) return so;
+    if (isAr) return ar;
+    if (isAm) return am;
+    return en;
+  };
 
   const availableTabs = useMemo(() => {
     const tabs = [
-      { id: 'Patient Registry', label: isSo ? 'Diiwaanka Bukaannada' : 'Patient Registry', icon: Users },
-      { id: 'Case Triage & Assignment', label: isSo ? 'Kala-soocidda & U-qoondeynta' : 'Case Triage & Assignment', icon: Activity },
-      { id: 'New Patient Intake', label: isSo ? 'Diiwaan-gelin Bukaan Cusub' : 'New Patient Intake', icon: UserPlus }
+      { 
+        id: 'Patient Registry', 
+        label: tr('Patient Registry', 'Diiwaanka Bukaannada', 'سجل المرضى', 'የታካሚዎች መዝገብ'), 
+        icon: Users 
+      },
+      { 
+        id: 'Case Triage & Assignment', 
+        label: tr('Case Triage & Doctor Assignment', 'Kala-soocidda & U-qoondeynta', 'الفرز الطبي وتعيين الاستشاري', 'የህክምና ልየታ እና ሐኪም ምደባ'), 
+        icon: Activity 
+      },
+      { 
+        id: 'New Patient Intake', 
+        label: tr('New Patient Registration', 'Diiwaan-gelin Bukaan Cusub', 'تسجيل مريض جديد', 'አዲስ ታካሚ ምዝገባ'), 
+        icon: UserPlus 
+      }
     ];
     return tabs.filter(tab => canAccessTab('patients', tab.id));
-  }, [canAccessTab, isSo]);
+  }, [canAccessTab, lang]);
 
   const [activeTab, setActiveTab] = useState<string>(availableTabs[0]?.id || 'Patient Registry');
   const [searchQuery, setSearchQuery] = useState('');
@@ -367,25 +389,43 @@ export const Patients: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col gap-5 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+      <div className="flex flex-col gap-3.5 sm:gap-5 bg-white dark:bg-slate-900 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <HeaderBannerWatermarkBg />
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 relative z-10">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <div className="p-3 rounded-xl bg-blue-600/10 text-blue-600 dark:text-blue-400 shrink-0">
-              <HeartPulse size={26} />
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5 sm:gap-5 relative z-10">
+          <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
+            <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400 shrink-0 ring-2 sm:ring-4 ring-blue-500/10 mt-0.5 sm:mt-0">
+              <HeartPulse size={22} className="sm:w-7 sm:h-7" />
             </div>
-            <div>
-              <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                {isSo ? 'Diiwaanka Bukaannada & Kala-soocidda Caafimaadka' : 'Patient Registry & Clinical Triage'}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                  {tr('Clinical Triage Unit', 'Qaybta Kala-soocidda Bukaanka', 'وحدة الفرز الطبي السريري', 'የታካሚዎች ልየታ ክፍል')}
+                </span>
+                <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
+                  <ShieldCheck size={11} className="text-emerald-500" />
+                  <span>PHI Protected</span>
+                </span>
+              </div>
+              <h1 className="text-base sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
+                {tr(
+                  'Patient Registry & Clinical Triage',
+                  'Diiwaanka Bukaannada & Kala-soocidda Caafimaadka',
+                  'سجل المرضى والفرز الطبي السريري',
+                  'የታካሚዎች መዝገብ እና የህክምና ልየታ'
+                )}
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                {isSo
-                  ? 'Maamulka galalka bukaannada, u-qoondeynta dhakhaatiirta takhasuska ah, iyo turjubaannada caafimaadka'
-                  : 'Enterprise medical case intake, specialist doctor matching, and bilingual interpreter assignment'}
+              <p className="text-[11px] sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">
+                {tr(
+                  'Comprehensive management of patient intakes, clinical history review, specialist doctor allocation, and medical interpreter assignment.',
+                  'Maamulka guud ee diiwaan-gelinta bukaanada, eegista taariikhda caafimaad, u-qoondeynta dhakhaatiirta takhasuska ah, iyo turjubaannada caafimaadka.',
+                  'إدارة شاملة لتسجيل المرضى، تدقيق التاريخ الطبي، تعيين الأطباء الاستشاريين، وتخصيص المترجمين الطبيين المعتمدين.',
+                  'የታካሚዎች ምዝገባ አስተዳደር፣ የህክምና ታሪክ ክትትል፣ የስፔሻሊስት ሐኪሞች ድልድል እና የህክምና ተርጓሚዎች ምደባ።'
+                )}
               </p>
             </div>
           </div>
-          <HeaderBannerImage badgeText={isSo ? 'Bukaannada & Triage' : 'Patient Triage'} />
+          <HeaderBannerImage badgeText={tr('Patient Triage', 'Kala-soocidda Bukaanka', 'الفرز الطبي', 'የታካሚ ልየታ')} />
         </div>
 
         {/* Navigation Tabs & Clinician Offline Sync Hub */}
