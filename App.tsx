@@ -434,7 +434,13 @@ const LayoutContent = () => {
             </div>
           </div>
           
-          <button onClick={() => setIsMobileMenuOpen(false)} className="lg:hidden p-1 text-slate-400 hover:text-white transition-colors"><X size={20} /></button>
+          <button 
+            onClick={() => setIsMobileMenuOpen(false)} 
+            aria-label="Close mobile menu"
+            className="lg:hidden w-7 h-7 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-md hover:bg-slate-100 active:scale-90 transition-all cursor-pointer shrink-0"
+          >
+            <X size={16} strokeWidth={2.5} className="text-slate-900" />
+          </button>
           
           {/* Desktop Collapse Toggle */}
           <button 
