@@ -64,7 +64,7 @@ export const HeaderBannerWatermarkBg: React.FC = () => {
   return (
     <div 
       aria-hidden="true"
-      className="absolute inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-[0.06] dark:opacity-[0.14] mix-blend-multiply dark:mix-blend-screen transition-opacity duration-300"
+      className="absolute inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-[0.15] dark:opacity-[0.25] mix-blend-overlay dark:mix-blend-color-dodge transition-opacity duration-300"
       style={{ backgroundImage: `url(${HEADER_BANNER_IMAGE_URL})` }}
     />
   );

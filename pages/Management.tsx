@@ -726,15 +726,15 @@ export const Management = () => {
       {/* SYSTEM USERS TAB */}
       {activeTab === 'users' && (
         <div className="space-y-6 animate-in slide-in-from-bottom-4">
-           <div className="bg-gray-50/90 dark:bg-slate-900/60 p-2.5 sm:p-4 rounded-2xl sm:rounded-3xl border border-gray-200/80 dark:border-slate-800 shadow-sm flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-2.5 sm:gap-4">
+           <div className="bg-white/95 dark:bg-slate-900/80 p-2.5 sm:p-3.5 lg:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3 lg:gap-4 transition-all">
               {/* Row 1 on mobile: Search Bar (flex-1) + Registry Count Pill (shrink-0) */}
-              <div className="flex flex-row items-center gap-2 sm:gap-3 flex-1 min-w-0">
+              <div className="flex flex-row items-center gap-2 sm:gap-3 flex-1 min-w-0 w-full lg:w-auto">
                  <div className="relative flex-1 min-w-0 group">
-                     <Search className={`absolute ${isRTL ? 'right-3 sm:right-3.5' : 'left-3 sm:left-3.5'} top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-600 dark:group-focus-within:text-indigo-400 transition-colors pointer-events-none`} size={16} />
+                     <Search className={`absolute ${isRTL ? 'right-3 sm:right-3.5' : 'left-3 sm:left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 dark:group-focus-within:text-indigo-400 transition-colors pointer-events-none`} size={16} />
                      <input 
                        type="text" 
                        placeholder={searchPlaceholder} 
-                       className={`w-full ${isRTL ? 'pr-10 sm:pr-11 pl-8 sm:pl-9' : 'pl-10 sm:pl-11 pr-8 sm:pr-9'} py-2 sm:py-2.5 sm:py-3 rounded-xl sm:rounded-2xl border border-gray-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs sm:text-sm font-semibold text-gray-900 dark:text-white placeholder:text-gray-400/90 dark:placeholder:text-gray-500 placeholder:truncate focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all shadow-sm`}
+                       className={`w-full h-10 sm:h-11 ${isRTL ? 'pr-10 sm:pr-11 pl-9' : 'pl-10 sm:pl-11 pr-9'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 focus:bg-white dark:focus:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:truncate focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 dark:focus:border-indigo-400 outline-none transition-all shadow-xs`}
                        value={searchTerm}
                        onChange={e => setSearchTerm(e.target.value)}
                      />
@@ -742,7 +742,7 @@ export const Management = () => {
                        <button
                          type="button"
                          onClick={() => setSearchTerm('')}
-                         className={`absolute ${isRTL ? 'left-2' : 'right-2'} top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-full hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors cursor-pointer`}
+                         className={`absolute ${isRTL ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer`}
                          title="Clear search"
                        >
                          <X size={14} />
@@ -750,23 +750,23 @@ export const Management = () => {
                      )}
                  </div>
                  
-                 {/* Count Pill - Compact on mobile, expanded on sm+ */}
-                 <div className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 bg-white dark:bg-slate-800 rounded-xl sm:rounded-2xl border border-gray-200/90 dark:border-slate-700 shadow-sm shrink-0">
+                 {/* Count Pill - Compact icon+number on mobile, expanded text on sm+ */}
+                 <div className="h-10 sm:h-11 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 bg-slate-50 dark:bg-slate-800/90 rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-xs shrink-0 select-none">
                     <VerifiedIcon size={15} className="text-emerald-500 shrink-0" />
-                    <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-gray-600 dark:text-gray-300 whitespace-nowrap">
-                      <span className="sm:hidden">{filteredUsers.length}</span>
+                    <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      <span className="sm:hidden font-mono font-bold text-xs text-slate-700 dark:text-slate-200">{filteredUsers.length}</span>
                       <span className="hidden sm:inline">{t('registryCountBadge', { n: filteredUsers.length })}</span>
                     </span>
                  </div>
               </div>
 
-              {/* Row 2 on mobile: Action Buttons (Equal 2-Column Grid on Mobile, Flex on Desktop) */}
-              <div className="grid grid-cols-2 sm:flex sm:flex-row items-center gap-2 sm:gap-3 shrink-0 w-full sm:w-auto">
+              {/* Row 2 on mobile: Action Buttons (Equal 2-Column Grid on Mobile, Flex on Tablet/Desktop) */}
+              <div className="grid grid-cols-2 sm:flex sm:flex-row items-center gap-2 sm:gap-2.5 lg:gap-3 shrink-0 w-full sm:w-auto">
                  {canWriteRoles && (
                     <Button 
                       variant="secondary" 
                       onClick={handleOpenAddRole} 
-                      className="h-10 sm:h-11 px-2.5 sm:px-4 rounded-xl sm:rounded-2xl text-indigo-600 dark:text-indigo-400 font-bold uppercase text-[10px] sm:text-xs tracking-wider border border-indigo-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+                      className="h-10 sm:h-11 px-3 sm:px-4 rounded-xl sm:rounded-2xl text-indigo-600 dark:text-indigo-400 font-bold uppercase text-[10px] sm:text-xs tracking-wider border border-indigo-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700/80 transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer"
                     >
                        <ListPlus size={15} className="shrink-0" /> 
                        <span className="truncate">{t('defineRolePreset')}</span>
@@ -775,7 +775,7 @@ export const Management = () => {
                  {canWriteUsers && (
                     <Button 
                       onClick={handleOpenAdd} 
-                      className="h-10 sm:h-11 px-2.5 sm:px-5 rounded-xl sm:rounded-2xl shadow-md sm:shadow-lg shadow-indigo-600/20 bg-indigo-600 hover:bg-indigo-700 text-white font-bold uppercase text-[10px] sm:text-xs tracking-wider transition-all active:scale-95 group flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="h-10 sm:h-11 px-3.5 sm:px-5 rounded-xl sm:rounded-2xl shadow-sm sm:shadow-md shadow-indigo-600/20 bg-indigo-600 hover:bg-indigo-700 text-white font-bold uppercase text-[10px] sm:text-xs tracking-wider transition-all active:scale-95 group flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                        <UserPlus size={15} className="group-hover:scale-110 transition-transform shrink-0" /> 
                        <span className="truncate">{t('registerPersonnel')}</span>

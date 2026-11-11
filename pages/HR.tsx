@@ -7,8 +7,9 @@ import {
   Users, Briefcase, DollarSign, Search, 
   UserPlus, FileText, CheckCircle2, XCircle, Clock, Plus, Trash2, 
   Pencil, Filter, Download, ChevronDown, UserCheck, ShieldCheck, 
-  Wallet, X, TableProperties, FileSpreadsheet, Database, FileDown, 
-  Zap, FileBadge, Upload, Camera
+  Receipt, CreditCard, Printer, ArrowUpRight, ArrowRight, LayoutGrid, List, Wallet, X, TableProperties, FileSpreadsheet, Database, FileDown, 
+  Zap, FileBadge, Upload, Camera, Calendar, CalendarDays, Eye, 
+  Activity, Check, AlertCircle, Hourglass, MapPin, Building2
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell 
@@ -25,7 +26,7 @@ export const HR = () => {
     instructors, leaveRequests, jobVacancies, canAccessTab, canPerformAction,
     addLeaveRequest, updateLeaveRequest, deleteLeaveRequest,
     addJobVacancy, updateJobVacancy, deleteJobVacancy,
-    addTransaction, faculties, addInstructor, updateInstructor, transactions,
+    addTransaction, deleteTransaction, faculties, addInstructor, updateInstructor, deleteInstructor, transactions,
     logAction, theme, t
   } = useData();
 
@@ -225,6 +226,7 @@ export const HR = () => {
   const [filterDept, setFilterDept] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [employeeViewMode, setEmployeeViewMode] = useState<'table' | 'grid'>('table');
 
   // Import/Export State
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
@@ -241,12 +243,16 @@ export const HR = () => {
     firstName: '', lastName: '', email: '', faculty: '', subject: '', salary: 0, status: 'Active', phone: '', program: '', avatarUrl: ''
   });
 
-  // Leave Modal
+  // Leave Modal & Filtering
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
   const [leaveFormData, setLeaveFormData] = useState<Partial<LeaveRequest>>({
     employeeId: '', type: 'Annual', startDate: '', endDate: '', reason: '', status: 'Pending'
   });
   const [editingLeaveId, setEditingLeaveId] = useState<string | null>(null);
+  const [leaveSearchQuery, setLeaveSearchQuery] = useState('');
+  const [leaveStatusFilter, setLeaveStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Rejected'>('All');
+  const [leaveTypeFilter, setLeaveTypeFilter] = useState<string>('All');
+  const [viewingLeaveDetail, setViewingLeaveDetail] = useState<LeaveRequest | null>(null);
 
   // Vacancy Modal
   const [isVacancyModalOpen, setIsVacancyModalOpen] = useState(false);
@@ -254,15 +260,76 @@ export const HR = () => {
     title: '', department: '', type: 'Full-time', location: 'Main Hospital / Tele-Consult', status: 'Open', postedDate: new Date().toISOString().split('T')[0], closingDate: '', description: ''
   });
   const [editingVacancyId, setEditingVacancyId] = useState<string | null>(null);
+  const [vacancySearchQuery, setVacancySearchQuery] = useState('');
+  const [vacancyDeptFilter, setVacancyDeptFilter] = useState('All');
+  const [vacancyStatusFilter, setVacancyStatusFilter] = useState<'All' | 'Open' | 'Closed' | 'Draft'>('All');
+  const [vacancyTypeFilter, setVacancyTypeFilter] = useState('All');
+  const [viewingVacancyDetail, setViewingVacancyDetail] = useState<JobVacancy | null>(null);
 
-  // Payroll Confirmation
+  // Payroll Management State
   const [isPayrollModalOpen, setIsPayrollModalOpen] = useState(false);
+  const [payrollSearchQuery, setPayrollSearchQuery] = useState('');
+  const [payrollDeptFilter, setPayrollDeptFilter] = useState('All');
+  const [payrollSort, setPayrollSort] = useState<'newest' | 'oldest' | 'highest' | 'lowest'>('newest');
+  const [viewingPayrollDetail, setViewingPayrollDetail] = useState<Transaction | null>(null);
   const payrollMonth = new Date().toLocaleString(isRTL ? 'ar-EG' : currentLang === 'so' ? 'so-SO' : 'en-US', { month: 'long', year: 'numeric' });
 
   // --- Derived Data ---
   const activeEmployees = instructors.filter(i => i.status === 'Active');
   const payrollHistory = transactions.filter(t => t.type === 'Payroll');
-  
+
+  const filteredPayrollHistory = useMemo(() => {
+    let list = transactions.filter(t => t.type === 'Payroll');
+    
+    if (payrollSearchQuery.trim()) {
+      const q = payrollSearchQuery.toLowerCase().trim();
+      list = list.filter(p => {
+        const name = (p.relatedName || '').toLowerCase();
+        const desc = (p.description || '').toLowerCase();
+        const date = (p.date || '').toLowerCase();
+        const amt = String(p.amount || '');
+        const emp = instructors.find(i => i.id === p.personId);
+        const dept = emp ? (getLocalizedDepartment(emp.faculty) || '').toLowerCase() : '';
+        return name.includes(q) || desc.includes(q) || date.includes(q) || amt.includes(q) || dept.includes(q);
+      });
+    }
+
+    if (payrollDeptFilter !== 'All') {
+      list = list.filter(p => {
+        const emp = instructors.find(i => i.id === p.personId);
+        return emp && emp.faculty === payrollDeptFilter;
+      });
+    }
+
+    list.sort((a, b) => {
+      if (payrollSort === 'newest') return new Date(b.date).getTime() - new Date(a.date).getTime();
+      if (payrollSort === 'oldest') return new Date(a.date).getTime() - new Date(b.date).getTime();
+      if (payrollSort === 'highest') return (b.amount || 0) - (a.amount || 0);
+      if (payrollSort === 'lowest') return (a.amount || 0) - (b.amount || 0);
+      return 0;
+    });
+
+    return list;
+  }, [transactions, payrollSearchQuery, payrollDeptFilter, payrollSort, instructors, currentLang]);
+
+  const filteredInstructors = useMemo(() => {
+    return instructors.filter(i => {
+      const matchesSelected = selectedEmployeeId === 'All' || i.id === selectedEmployeeId;
+      const term = searchTerm.toLowerCase().trim();
+      const name = `${i.firstName} ${i.lastName}`.toLowerCase();
+      const email = (i.email || '').toLowerCase();
+      const dept = (getLocalizedDepartment(i.faculty) || '').toLowerCase();
+      const subject = (i.subject || '').toLowerCase();
+      const phone = (i.phone || '').toLowerCase();
+
+      const matchesSearch = !term || name.includes(term) || email.includes(term) || dept.includes(term) || subject.includes(term) || phone.includes(term);
+      const matchesDept = filterDept === 'All' || i.faculty === filterDept;
+      const matchesStatus = filterStatus === 'All' || i.status === filterStatus;
+
+      return matchesSelected && matchesSearch && matchesDept && matchesStatus;
+    });
+  }, [instructors, selectedEmployeeId, searchTerm, filterDept, filterStatus, currentLang]);
+
   const stats = useMemo(() => {
     const totalStaff = instructors.length;
     const activeCount = activeEmployees.length;
@@ -271,6 +338,17 @@ export const HR = () => {
     const totalSalary = activeEmployees.reduce((sum, i) => sum + (i.salary || 0), 0);
     return { totalStaff, activeCount, onLeave, openJobs, totalSalary };
   }, [instructors, leaveRequests, jobVacancies, activeEmployees]);
+
+  const payrollStats = useMemo(() => {
+    const totalCommitted = stats.totalSalary;
+    const totalDisbursedAllTime = payrollHistory.reduce((sum, p) => sum + (p.amount || 0), 0);
+    const avgSalary = activeEmployees.length > 0 ? Math.round(totalCommitted / activeEmployees.length) : 0;
+    const currentMonthPrefix = new Date().toISOString().slice(0, 7);
+    const disbursedThisMonth = payrollHistory
+      .filter(p => p.date && p.date.startsWith(currentMonthPrefix))
+      .reduce((sum, p) => sum + (p.amount || 0), 0);
+    return { totalCommitted, totalDisbursedAllTime, avgSalary, disbursedThisMonth };
+  }, [stats.totalSalary, payrollHistory, activeEmployees]);
 
   const leaveDistribution = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -289,6 +367,57 @@ export const HR = () => {
     });
     return Object.entries(counts).map(([name, count]) => ({ name, count }));
   }, [instructors, currentLang]);
+
+  const filteredLeaveRequests = useMemo(() => {
+    return leaveRequests.filter(leave => {
+      const emp = instructors.find(i => i.id === leave.employeeId);
+      const empName = emp ? `${emp.firstName} ${emp.lastName}`.toLowerCase() : '';
+      const empDept = emp ? (getLocalizedDepartment(emp.faculty) || '').toLowerCase() : '';
+      const reason = (leave.reason || '').toLowerCase();
+      const q = leaveSearchQuery.toLowerCase().trim();
+
+      const matchesSearch = !q || empName.includes(q) || empDept.includes(q) || reason.includes(q) || leave.type.toLowerCase().includes(q);
+      const matchesStatus = leaveStatusFilter === 'All' || leave.status === leaveStatusFilter;
+      const matchesType = leaveTypeFilter === 'All' || leave.type === leaveTypeFilter;
+
+      return matchesSearch && matchesStatus && matchesType;
+    });
+  }, [leaveRequests, instructors, leaveSearchQuery, leaveStatusFilter, leaveTypeFilter, currentLang]);
+
+  const filteredJobVacancies = useMemo(() => {
+    return jobVacancies.filter(job => {
+      const q = vacancySearchQuery.toLowerCase().trim();
+      const title = (job.title || '').toLowerCase();
+      const dept = (getLocalizedDepartment(job.department) || '').toLowerCase();
+      const loc = (job.location || '').toLowerCase();
+      const desc = (job.description || '').toLowerCase();
+
+      const matchesSearch = !q || title.includes(q) || dept.includes(q) || loc.includes(q) || desc.includes(q);
+      const matchesDept = vacancyDeptFilter === 'All' || job.department === vacancyDeptFilter;
+      const matchesStatus = vacancyStatusFilter === 'All' || job.status === vacancyStatusFilter;
+      const matchesType = vacancyTypeFilter === 'All' || job.type === vacancyTypeFilter;
+
+      return matchesSearch && matchesDept && matchesStatus && matchesType;
+    });
+  }, [jobVacancies, vacancySearchQuery, vacancyDeptFilter, vacancyStatusFilter, vacancyTypeFilter, currentLang]);
+
+  const vacancyStats = useMemo(() => {
+    const total = jobVacancies.length;
+    const open = jobVacancies.filter(j => j.status === 'Open').length;
+    const closed = jobVacancies.filter(j => j.status === 'Closed').length;
+    const draft = jobVacancies.filter(j => j.status === 'Draft').length;
+    const totalApplicants = jobVacancies.reduce((acc, j) => acc + (j.applicantsCount || 0), 0);
+    return { total, open, closed, draft, totalApplicants };
+  }, [jobVacancies]);
+
+  const leaveStats = useMemo(() => {
+    const total = leaveRequests.length;
+    const pending = leaveRequests.filter(l => l.status === 'Pending').length;
+    const approved = leaveRequests.filter(l => l.status === 'Approved').length;
+    const rejected = leaveRequests.filter(l => l.status === 'Rejected').length;
+    const totalDaysTaken = leaveRequests.filter(l => l.status === 'Approved').reduce((acc, l) => acc + (l.days || 0), 0);
+    return { total, pending, approved, rejected, totalDaysTaken };
+  }, [leaveRequests]);
 
   // --- Handlers ---
   const handleLeaveSubmit = (e: React.FormEvent) => {
@@ -561,7 +690,7 @@ export const HR = () => {
            <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Shaqaalaha Caafimaadka' : theme?.language === 'ar' ? 'الموارد البشرية الطبية' : theme?.language === 'am' ? 'የህክምና የሰው ኃይል' : 'Medical Staff & HR'} />
         </div>
         
-        <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto custom-scrollbar relative z-10 pt-3 border-t border-gray-100 dark:border-slate-700">
+        <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] relative z-10 pt-3 border-t border-gray-100 dark:border-slate-700">
            {allowedHRTabs.map((tab) => {
              const isActive = activeTab === tab;
              return (
@@ -579,353 +708,623 @@ export const HR = () => {
       </div>
 
       {/* DASHBOARD TAB */}
-      {activeTab === 'Dashboard' && (
-        <div className="space-y-8 animate-in slide-in-from-bottom-4">
-           {/* KPI Cards */}
-           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-              <div className="bg-white dark:bg-slate-800 p-6 rounded-[2rem] border border-gray-100 dark:border-slate-700 shadow-sm flex items-center gap-5">
-                 <div className="p-4 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-2xl shrink-0"><Users size={28}/></div>
-                 <div className="min-w-0">
-                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('totalStaff')}</p>
-                    <p className="text-3xl font-black text-blue-600 dark:text-blue-400">{stats.totalStaff}</p>
-                 </div>
-              </div>
-              <div className="bg-white dark:bg-slate-800 p-6 rounded-[2rem] border border-gray-100 dark:border-slate-700 shadow-sm flex items-center gap-5">
-                 <div className="p-4 bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-2xl shrink-0"><Clock size={28}/></div>
-                 <div className="min-w-0">
-                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('onLeave')}</p>
-                    <p className="text-3xl font-black text-amber-600 dark:text-amber-400">{stats.onLeave}</p>
-                 </div>
-              </div>
-              <div className="bg-white dark:bg-slate-800 p-6 rounded-[2rem] border border-gray-100 dark:border-slate-700 shadow-sm flex items-center gap-5">
-                 <div className="p-4 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-2xl shrink-0"><Briefcase size={28}/></div>
-                 <div className="min-w-0">
-                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('openPositions')}</p>
-                    <p className="text-3xl font-black text-emerald-600 dark:text-emerald-400">{stats.openJobs}</p>
-                 </div>
-              </div>
-              <div className="bg-white dark:bg-slate-800 p-6 rounded-[2rem] border border-gray-100 dark:border-slate-700 shadow-sm flex items-center gap-5">
-                 <div className="p-4 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-2xl shrink-0"><DollarSign size={28}/></div>
-                 <div className="min-w-0">
-                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('monthlyPayroll')}</p>
-                    <p className="text-3xl font-black text-indigo-600 dark:text-indigo-400">
-                      <span dir="ltr">${stats.totalSalary.toLocaleString()}</span>
-                    </p>
-                 </div>
-              </div>
-           </div>
+      {activeTab === 'Dashboard' && (() => {
+         const pendingLeaves = leaveRequests.filter(l => l.status === 'Pending');
+         const openJobsList = jobVacancies.filter(j => j.status === 'Open');
 
-           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              {/* Dept Distribution */}
-              <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm h-[400px] flex flex-col">
-                 <h3 className="text-lg font-black text-gray-900 dark:text-white mb-6">{t('staffByDepartment')}</h3>
-                 <div className="flex-1">
-                    <ResponsiveContainer width="100%" height="100%">
-                       <BarChart data={deptDistribution} layout="vertical">
-                          <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#f1f5f9" />
-                          <XAxis type="number" hide />
-                          <YAxis 
-                            dataKey="name" 
-                            type="category" 
-                            width={130} 
-                            tick={{fontSize: 10, fontWeight: 700}} 
-                            axisLine={false} 
-                            tickLine={false}
-                            orientation={isRTL ? 'right' : 'left'}
-                          />
-                          <RechartsTooltip cursor={{fill: 'transparent'}} contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)', textAlign: isRTL ? 'right' : 'left'}} />
-                          <Bar dataKey="count" fill="#6366f1" radius={isRTL ? [10, 0, 0, 10] : [0, 10, 10, 0]} barSize={30} />
-                       </BarChart>
-                    </ResponsiveContainer>
-                 </div>
-              </div>
-
-              {/* Leave Distribution */}
-              <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm h-[400px] flex flex-col">
-                 <h3 className="text-lg font-black text-gray-900 dark:text-white mb-6">{t('leaveRequestsBreakdown')}</h3>
-                 <div className="flex-1">
-                    <ResponsiveContainer width="100%" height="100%">
-                       <PieChart>
-                          <Pie data={leaveDistribution} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5}>
-                             {leaveDistribution.map((_, index) => (
-                                <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                             ))}
-                          </Pie>
-                          <RechartsTooltip contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)', textAlign: isRTL ? 'right' : 'left'}} />
-                       </PieChart>
-                    </ResponsiveContainer>
-                 </div>
-                 <div className="flex justify-center gap-4 flex-wrap">
-                    {leaveDistribution.map((entry, index) => (
-                       <div key={index} className="flex items-center gap-2">
-                          <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }}></div>
-                          <span className="text-[10px] font-bold text-gray-500 uppercase">{entry.name}</span>
-                       </div>
-                    ))}
-                 </div>
-              </div>
-           </div>
-        </div>
-      )}
-
-      {/* EMPLOYEES TAB */}
-      {activeTab === 'Employees' && (
-         <div className="space-y-6 animate-in slide-in-from-right-4">
-            <div className="bg-gray-50 dark:bg-slate-900/50 p-4 rounded-[2rem] flex flex-wrap justify-between items-center gap-4 border border-gray-100 dark:border-slate-800 shadow-inner">
-               {(canImportCurrent || canExportCurrent) && (
-                  <div className="flex bg-white dark:bg-slate-800 p-1 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm">
-                     {canImportCurrent && (
-                        <button onClick={() => { setImportStep('input'); setIsImportModalOpen(true); }} className="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-all flex items-center gap-2 group">
-                           <TableProperties size={14} className="group-hover:rotate-12 transition-transform"/> {t('bulkImport')}
-                        </button>
-                     )}
-                     {canImportCurrent && canExportCurrent && <div className="w-px bg-gray-200 dark:border-slate-700 mx-1"></div>}
-                     {canExportCurrent && (
-                        <div className="relative">
-                           <button onClick={() => setIsExportMenuOpen(!isExportMenuOpen)} className="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-700 transition-all flex items-center gap-2">
-                              <Download size={14} /> {t('exportLabel')} <ChevronDown size={12} className={`transition-transform ${isExportMenuOpen ? 'rotate-180' : ''}`} />
-                           </button>
-                           {isExportMenuOpen && (
-                              <div className={`absolute top-full ${isRTL ? 'right-0' : 'left-0'} mt-2 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-xl z-20 border border-gray-100 dark:border-slate-700 p-1`}>
-                                 <button onClick={handleExportCSV} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-4 py-2 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg flex items-center gap-2`}><FileText size={14}/> {t('exportCsv')}</button>
-                                 <button onClick={handleExportPDF} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-4 py-2 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg flex items-center gap-2`}><FileBadge size={14}/> {t('exportPdf')}</button>
-                              </div>
-                           )}
+         return (
+            <div className="space-y-6 sm:space-y-8 animate-in slide-in-from-bottom-4">
+               
+               {/* 1. Executive Operations Header Banner */}
+               <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-5 sm:p-7 md:p-8 rounded-2xl sm:rounded-[2.5rem] text-white shadow-xl relative overflow-hidden border border-indigo-800/40">
+                  <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                     <div className="space-y-2 max-w-2xl">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-[10px] sm:text-xs font-bold text-indigo-200 uppercase tracking-wider backdrop-blur-xs">
+                           <Activity size={13} className="text-emerald-400 animate-pulse" />
+                           <span>{theme?.language === 'so' ? 'Hogaanka Kormeerka Shaqaalaha' : isRTL ? 'مركز القيادة والعمليات البشرية' : 'Workforce Command Center'}</span>
+                           <span className="opacity-40">•</span>
+                           <span>{stats.activeCount} {theme?.language === 'so' ? 'Firfircoon' : isRTL ? 'نشط' : 'Active Personnel'}</span>
                         </div>
-                     )}
-                  </div>
-               )}
+                        <h3 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight">
+                           {theme?.language === 'so' ? 'Kormeerka & Maamulka Guud ee HR' : isRTL ? 'لوحة تحكم الموارد البشرية والكوادر الطبية' : 'Healthcare HR & Operations Overview'}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-indigo-100/80 leading-relaxed font-normal">
+                           {theme?.language === 'so' 
+                              ? 'Dulmar buuxa oo ku saabsan dhammaan shaqaalaha rugta caafimaadka, codsiyada fasaxyada sugaya, jagooyinka shaqaaleysiinta, iyo mushaharka.'
+                              : isRTL 
+                              ? 'نظرة عامة متكاملة على الكوادر الطبية والمترجمين، وطلبات الإجازات المعلقة، والوظائف الشاغرة ومسير الرواتب.'
+                              : 'Real-time overview of medical personnel, interpreters, pending leave approvals, active recruitment, and payroll status.'}
+                        </p>
+                     </div>
 
-               <div className="relative flex-1 min-w-[280px] flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                  {/* Employees Dropdown Selector */}
-                  <div className="relative w-full sm:w-72 shrink-0">
-                     {(() => {
-                        const selectedEmp = instructors.find(i => i.id === selectedEmployeeId);
-                        return (
-                           <>
-                              <button
-                                 type="button"
-                                 onClick={() => setIsEmployeeDropdownOpen(!isEmployeeDropdownOpen)}
-                                 className={`w-full flex items-center justify-between gap-2.5 px-4 py-3 rounded-xl border ${isRTL ? 'text-right' : 'text-left'} transition-all shadow-sm ${
-                                    selectedEmployeeId !== 'All'
-                                       ? 'bg-indigo-50/90 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200'
-                                       : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-gray-200 hover:border-indigo-300'
-                                 }`}
-                              >
-                                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                    {selectedEmp ? (
-                                       <div className="w-6 h-6 rounded-lg overflow-hidden bg-indigo-600 text-white flex items-center justify-center text-[10px] font-black shrink-0">
-                                          {selectedEmp.avatarUrl ? (
-                                             <img src={selectedEmp.avatarUrl} alt="" className="w-full h-full object-cover" />
-                                          ) : (
-                                             <span>{selectedEmp.firstName[0]}</span>
-                                          )}
-                                       </div>
-                                    ) : (
-                                       <div className="w-6 h-6 rounded-lg bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                                          <Users size={14} />
-                                       </div>
-                                    )}
-                                    <div className="min-w-0 flex-1">
-                                       <p className="text-xs font-black truncate leading-tight">
-                                          {selectedEmp ? getEmployeeDisplayName(selectedEmp) : t('selectEmployeePrompt')}
-                                       </p>
-                                       <p className="text-[9px] font-bold text-gray-400 truncate">
-                                          {selectedEmp ? getLocalizedDepartment(selectedEmp.faculty) : t('allEmployeesCount').replace('{n}', String(instructors.length))}
-                                       </p>
-                                    </div>
-                                 </div>
-                                 <div className="flex items-center gap-1.5 shrink-0">
-                                    {selectedEmployeeId !== 'All' && (
-                                       <span
-                                          onClick={(e) => {
-                                             e.stopPropagation();
-                                             setSelectedEmployeeId('All');
-                                          }}
-                                          className="p-1 text-gray-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-md transition-colors cursor-pointer"
-                                          title={isRTL ? 'إلغاء التحديد' : 'Deselect employee'}
-                                       >
-                                          <X size={13} />
-                                       </span>
-                                    )}
-                                    <ChevronDown size={14} className={`text-gray-400 transition-transform ${isEmployeeDropdownOpen ? 'rotate-180 text-indigo-600' : ''}`} />
-                                 </div>
-                              </button>
-
-                              {/* Dropdown Popover */}
-                              {isEmployeeDropdownOpen && (
-                                 <>
-                                    <div className="fixed inset-0 z-20" onClick={() => setIsEmployeeDropdownOpen(false)}></div>
-                                    <div className={`absolute top-full ${isRTL ? 'right-0' : 'left-0'} mt-2 w-full sm:w-80 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl z-30 border border-gray-100 dark:border-slate-700 p-2 animate-in fade-in zoom-in-95`}>
-                                       <div className="p-2 border-b dark:border-slate-700/60 mb-1">
-                                          <div className="flex items-center justify-between mb-2">
-                                             <span className="text-[10px] font-black uppercase text-gray-400 tracking-wider flex items-center gap-1.5">
-                                                <Users size={12} className="text-indigo-600" /> {t('registeredEmployees')}
-                                             </span>
-                                             <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
-                                                {instructors.length}
-                                             </span>
-                                          </div>
-                                          <div className="relative">
-                                             <Search size={13} className={`absolute ${isRTL ? 'right-2.5' : 'left-2.5'} top-1/2 -translate-y-1/2 text-gray-400`} />
-                                             <input
-                                                type="text"
-                                                placeholder={t('searchDropdownPlaceholder')}
-                                                value={employeeDropdownSearch}
-                                                onChange={(e) => setEmployeeDropdownSearch(e.target.value)}
-                                                onClick={(e) => e.stopPropagation()}
-                                                className={`w-full ${isRTL ? 'pr-8 pl-3 text-right' : 'pl-8 pr-3 text-left'} py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-indigo-500`}
-                                             />
-                                          </div>
-                                       </div>
-
-                                       <div className="max-h-64 overflow-y-auto space-y-1 p-1">
-                                          {/* Option: All Employees */}
-                                          <button
-                                             type="button"
-                                             onClick={() => {
-                                                setSelectedEmployeeId('All');
-                                                setIsEmployeeDropdownOpen(false);
-                                             }}
-                                             className={`w-full flex items-center justify-between p-2.5 rounded-xl ${isRTL ? 'text-right' : 'text-left'} transition-all ${
-                                                selectedEmployeeId === 'All'
-                                                   ? 'bg-indigo-600 text-white font-bold'
-                                                   : 'hover:bg-gray-50 dark:hover:bg-slate-700/40 text-gray-700 dark:text-gray-200'
-                                             }`}
-                                          >
-                                             <div className="flex items-center gap-2.5 min-w-0">
-                                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-xs font-black ${selectedEmployeeId === 'All' ? 'bg-white/20 text-white' : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600'}`}>
-                                                   <Users size={14} />
-                                                </div>
-                                                <div>
-                                                   <p className="text-xs font-black">{t('allEmployees')}</p>
-                                                   <p className={`text-[10px] ${selectedEmployeeId === 'All' ? 'text-indigo-100' : 'text-gray-400'}`}>{t('showAllStaffRecords')}</p>
-                                                </div>
-                                             </div>
-                                             {selectedEmployeeId === 'All' && <CheckCircle2 size={16} className="text-white shrink-0" />}
-                                          </button>
-
-                                          {/* List of Registered Employees */}
-                                          {instructors
-                                             .filter(i => {
-                                                const term = employeeDropdownSearch.toLowerCase();
-                                                return !term || `${i.firstName} ${i.lastName}`.toLowerCase().includes(term) || (i.faculty || '').toLowerCase().includes(term) || (i.subject || '').toLowerCase().includes(term);
-                                             })
-                                             .map(emp => {
-                                                const isSelected = selectedEmployeeId === emp.id;
-                                                return (
-                                                   <button
-                                                      key={emp.id}
-                                                      type="button"
-                                                      onClick={() => {
-                                                         setSelectedEmployeeId(emp.id);
-                                                         setIsEmployeeDropdownOpen(false);
-                                                      }}
-                                                      className={`w-full flex items-center justify-between p-2.5 rounded-xl ${isRTL ? 'text-right' : 'text-left'} transition-all ${
-                                                         isSelected
-                                                            ? 'bg-indigo-600 text-white font-bold shadow-sm'
-                                                            : 'hover:bg-gray-50 dark:hover:bg-slate-700/40 text-gray-800 dark:text-gray-200'
-                                                      }`}
-                                                   >
-                                                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                                         <div className={`w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center text-xs font-black shrink-0 ${isSelected ? 'bg-white/20 text-white' : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400'}`}>
-                                                            {emp.avatarUrl ? (
-                                                               <img src={emp.avatarUrl} alt="" className="w-full h-full object-cover" />
-                                                            ) : (
-                                                               <span>{emp.firstName[0]}</span>
-                                                            )}
-                                                         </div>
-                                                         <div className="min-w-0 flex-1">
-                                                            <p className="text-xs font-black truncate leading-tight">
-                                                               {getEmployeeDisplayName(emp)}
-                                                            </p>
-                                                            <p className={`text-[10px] truncate ${isSelected ? 'text-indigo-100' : 'text-gray-400'}`}>
-                                                               {emp.subject} • {getLocalizedDepartment(emp.faculty)}
-                                                            </p>
-                                                         </div>
-                                                      </div>
-                                                      <div className={`flex items-center gap-1.5 shrink-0 ${isRTL ? 'mr-2' : 'ml-2'}`}>
-                                                         <span className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded ${
-                                                            isSelected 
-                                                               ? 'bg-white/20 text-white' 
-                                                               : emp.status === 'Active' 
-                                                                  ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400' 
-                                                                  : 'bg-rose-50 text-rose-600'
-                                                         }`}>
-                                                            {getStatusLabel(emp.status)}
-                                                         </span>
-                                                         {isSelected && <CheckCircle2 size={16} className="text-white shrink-0" />}
-                                                      </div>
-                                                   </button>
-                                                );
-                                             })}
-                                       </div>
-                                    </div>
-                                 </>
-                              )}
-                           </>
-                        );
-                     })()}
+                     {/* Fast Action Buttons in Header */}
+                     <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0 w-full lg:w-auto">
+                        {canWriteCurrent && (
+                           <button
+                              type="button"
+                              onClick={() => {
+                                 setEditingStaffId(null);
+                                 setStaffFormData({ firstName: '', lastName: '', email: '', faculty: faculties[0]?.name || 'Cardiology', subject: 'Specialist Doctor', salary: 3500, status: 'Active', phone: '', program: 'Clinical Care', avatarUrl: '' });
+                                 setIsStaffModalOpen(true);
+                              }}
+                              className="flex-1 sm:flex-initial h-10 sm:h-11 px-4 sm:px-5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl sm:rounded-2xl font-bold uppercase text-[10px] sm:text-xs tracking-wider transition-all active:scale-95 flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/30 cursor-pointer whitespace-nowrap"
+                           >
+                              <UserPlus size={15} />
+                              <span>{t('addStaffBtn') || '+ Shaqaale'}</span>
+                           </button>
+                        )}
+                        <button
+                           type="button"
+                           onClick={() => {
+                              setEditingLeaveId(null);
+                              setLeaveFormData({ employeeId: '', type: 'Annual', startDate: '', endDate: '', reason: '', status: 'Pending' });
+                              setIsLeaveModalOpen(true);
+                           }}
+                           className="flex-1 sm:flex-initial h-10 sm:h-11 px-4 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl sm:rounded-2xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        >
+                           <Clock size={14} className="text-amber-300" />
+                           <span>{theme?.language === 'so' ? 'Codsi Fasax' : isRTL ? 'طلب إجازة' : 'Request Leave'}</span>
+                        </button>
+                        <button
+                           type="button"
+                           onClick={() => {
+                              setEditingVacancyId(null);
+                              setVacancyFormData({ title: '', department: faculties[0]?.name || 'Cardiology', type: 'Full-time', location: 'Main Hospital / Tele-Consult', status: 'Open', postedDate: new Date().toISOString().split('T')[0], closingDate: '', description: '' });
+                              setIsVacancyModalOpen(true);
+                           }}
+                           className="w-full sm:w-auto h-10 sm:h-11 px-4 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl sm:rounded-2xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        >
+                           <Briefcase size={14} className="text-emerald-300" />
+                           <span>{theme?.language === 'so' ? 'Daabac Boos' : isRTL ? 'إعلان وظيفة' : 'Post Job'}</span>
+                        </button>
+                     </div>
                   </div>
 
-                  {/* Freeform Search Bar */}
-                  <div className="relative flex-1">
-                     <Search className={`absolute ${isRTL ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 text-gray-400`} size={18} />
-                     <input 
-                       type="text" 
-                       placeholder={t('searchEmployeesPlaceholder')} 
-                       className={`w-full ${isRTL ? 'pr-11 pl-4 text-right' : 'pl-11 pr-4 text-left'} py-3 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/20`} 
-                       value={searchTerm} 
-                       onChange={e => setSearchTerm(e.target.value)} 
-                     />
+                  {/* Watermark in background */}
+                  <div className={`absolute -bottom-10 ${isRTL ? '-left-10' : '-right-10'} text-white/5 pointer-events-none transform -rotate-12`}>
+                     <ShieldCheck size={260} />
                   </div>
                </div>
-               
-               <div className="flex gap-2 relative">
-                  <button 
-                      onClick={() => setIsFilterOpen(!isFilterOpen)} 
-                      className={`px-5 py-3 rounded-xl font-black text-[10px] uppercase border shadow-sm flex items-center gap-2 transition-all ${isFilterOpen ? 'bg-indigo-50 border-indigo-200 text-indigo-600' : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-slate-700'}`}
-                  >
-                      <Filter size={14}/> {t('filterBtn')} 
-                      {(filterDept !== 'All' || filterStatus !== 'All') && <span className="w-2 h-2 bg-indigo-500 rounded-full"></span>}
-                      <ChevronDown size={12} className={`transition-transform ${isFilterOpen ? 'rotate-180' : ''}`} />
-                  </button>
 
-                  <button 
-                      onClick={handleOpenAddStaff} 
-                      className="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-[10px] uppercase tracking-wider shadow-lg shadow-indigo-600/20 flex items-center gap-2 transition-all active:scale-95"
+               {/* 2. Interactive KPI Overview Cards (4 cards, 2 col mobile, 4 col desktop) */}
+               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5">
+                  {/* Card 1: Total Staff */}
+                  <div 
+                     onClick={() => setActiveTab('Employees')}
+                     className="p-4 sm:p-5 rounded-2xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-xs hover:shadow-md transition-all cursor-pointer relative overflow-hidden group select-none"
                   >
-                      <UserPlus size={16}/> {t('addStaffBtn')}
-                  </button>
-
-                  {isFilterOpen && (
-                      <>
-                        <div className="fixed inset-0 z-10" onClick={() => setIsFilterOpen(false)}></div>
-                        <div className={`absolute top-full ${isRTL ? 'left-0' : 'right-0'} mt-2 w-72 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl z-20 border border-gray-100 dark:border-slate-700 p-4 animate-in fade-in zoom-in-95 ${isRTL ? 'text-right' : 'text-left'}`}>
-                            <div className="flex justify-between items-center mb-4">
-                                <span className="text-xs font-black uppercase text-gray-400 tracking-wider">{t('filterOptions')}</span>
-                                <button onClick={() => { setFilterDept('All'); setFilterStatus('All'); }} className="text-[10px] font-bold text-indigo-600 hover:underline">{t('resetFilters')}</button>
-                            </div>
-                            <div className="space-y-4">
-                                <div className="space-y-1">
-                                    <label className="text-[10px] font-bold text-gray-500 uppercase">{t('departmentLabel')}</label>
-                                    <select value={filterDept} onChange={(e) => setFilterDept(e.target.value)} className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 text-xs font-bold outline-none">
-                                        <option value="All">{t('allDepartments')}</option>
-                                        {faculties.map(f => <option key={f.id} value={f.name}>{getLocalizedDepartment(f.name)}</option>)}
-                                    </select>
-                                </div>
-                                <div className="space-y-1">
-                                    <label className="text-[10px] font-bold text-gray-500 uppercase">{t('statusLabel')}</label>
-                                    <div className="flex flex-wrap gap-2">
-                                        {['All', 'Active', 'On Leave', 'Terminated'].map(s => (
-                                            <button key={s} onClick={() => setFilterStatus(s)} className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase border transition-all ${filterStatus === s ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-900 text-gray-500 border-gray-200 dark:border-slate-700'}`}>{s === 'All' ? t('filterAll') : getStatusLabel(s)}</button>
-                                        ))}
-                                    </div>
-                                </div>
-                            </div>
+                     <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                           {t('totalStaff')}
+                        </span>
+                        <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform">
+                           <Users size={18} />
                         </div>
-                      </>
-                  )}
+                     </div>
+                     <div className="text-2xl sm:text-3xl font-black font-mono text-blue-600 dark:text-blue-400">
+                        {stats.totalStaff}
+                     </div>
+                     <div className="flex items-center justify-between mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <span className="flex items-center gap-1.5 truncate">
+                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                           <span>{stats.activeCount} {theme?.language === 'so' ? 'firfircoon' : 'active'}</span>
+                        </span>
+                        <ArrowUpRight size={13} className="text-slate-400 group-hover:text-blue-500 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
+                     </div>
+                  </div>
+
+                  {/* Card 2: On Leave */}
+                  <div 
+                     onClick={() => setActiveTab('Leave Management')}
+                     className="p-4 sm:p-5 rounded-2xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-amber-400 dark:hover:border-amber-500 shadow-xs hover:shadow-md transition-all cursor-pointer relative overflow-hidden group select-none"
+                  >
+                     <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                           {t('onLeave')}
+                        </span>
+                        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform">
+                           <Clock size={18} />
+                        </div>
+                     </div>
+                     <div className="text-2xl sm:text-3xl font-black font-mono text-amber-600 dark:text-amber-400">
+                        {stats.onLeave}
+                     </div>
+                     <div className="flex items-center justify-between mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <span className="flex items-center gap-1.5 truncate">
+                           <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                           <span>{pendingLeaves.length} {theme?.language === 'so' ? 'sugaya' : 'pending'}</span>
+                        </span>
+                        <ArrowUpRight size={13} className="text-slate-400 group-hover:text-amber-500 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
+                     </div>
+                  </div>
+
+                  {/* Card 3: Open Positions */}
+                  <div 
+                     onClick={() => setActiveTab('Recruitment')}
+                     className="p-4 sm:p-5 rounded-2xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-emerald-400 dark:hover:border-emerald-500 shadow-xs hover:shadow-md transition-all cursor-pointer relative overflow-hidden group select-none"
+                  >
+                     <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                           {t('openPositions')}
+                        </span>
+                        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform relative">
+                           <Briefcase size={18} />
+                           {stats.openJobs > 0 && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500 animate-ping" />}
+                        </div>
+                     </div>
+                     <div className="text-2xl sm:text-3xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+                        {stats.openJobs}
+                     </div>
+                     <div className="flex items-center justify-between mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <span className="flex items-center gap-1.5 truncate">
+                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                           <span>{theme?.language === 'so' ? 'Jagooyin furan' : 'Hiring active'}</span>
+                        </span>
+                        <ArrowUpRight size={13} className="text-slate-400 group-hover:text-emerald-500 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
+                     </div>
+                  </div>
+
+                  {/* Card 4: Monthly Payroll */}
+                  <div 
+                     onClick={() => setActiveTab('Payroll')}
+                     className="p-4 sm:p-5 rounded-2xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-xs hover:shadow-md transition-all cursor-pointer relative overflow-hidden group select-none"
+                  >
+                     <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                           {t('monthlyPayroll')}
+                        </span>
+                        <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform">
+                           <DollarSign size={18} />
+                        </div>
+                     </div>
+                     <div className="text-2xl sm:text-3xl font-black font-mono text-indigo-600 dark:text-indigo-400">
+                        <span dir="ltr">${stats.totalSalary.toLocaleString()}</span>
+                     </div>
+                     <div className="flex items-center justify-between mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <span className="flex items-center gap-1.5 truncate">
+                           <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                           <span>{theme?.language === 'so' ? 'Taariikhda 28-ka' : 'Cycle 28th'}</span>
+                        </span>
+                        <ArrowUpRight size={13} className="text-slate-400 group-hover:text-indigo-500 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
+                     </div>
+                  </div>
+               </div>
+
+               {/* 3. Operational Queues & Live Action Widgets Grid */}
+               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+                  
+                  {/* Widget 1: Pending Leave Approvals Queue */}
+                  <div className="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-slate-700/80 p-4 sm:p-6 shadow-xs flex flex-col justify-between">
+                     <div>
+                        <div className="flex items-center justify-between mb-4">
+                           <div className="flex items-center gap-2.5">
+                              <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
+                                 <Clock size={16} />
+                              </div>
+                              <div>
+                                 <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                                    {theme?.language === 'so' ? 'Codsiyada Fasaxa ee Sugaya Ansixinta' : isRTL ? 'طلبات الإجازة بانتظار الاعتماد' : 'Pending Leave Approvals'}
+                                 </h4>
+                                 <p className="text-[11px] text-slate-400">
+                                    {pendingLeaves.length} {theme?.language === 'so' ? 'codsi oo u baahan go\'aan maamul' : isRTL ? 'طلبات تتطلب اتخاذ إجراء' : 'actionable requests awaiting clearance'}
+                                 </p>
+                              </div>
+                           </div>
+                           <button 
+                              type="button"
+                              onClick={() => setActiveTab('Leave Management')}
+                              className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer flex items-center gap-1 shrink-0"
+                           >
+                              <span>{theme?.language === 'so' ? 'Eeg Dhammaan' : 'View All'}</span>
+                              <ChevronDown size={12} className={isRTL ? 'rotate-90' : '-rotate-90'} />
+                           </button>
+                        </div>
+
+                        {pendingLeaves.length > 0 ? (
+                           <div className="space-y-2.5">
+                              {pendingLeaves.slice(0, 3).map(leave => {
+                                 const emp = instructors.find(i => i.id === leave.employeeId);
+                                 return (
+                                    <div 
+                                       key={leave.id} 
+                                       className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3 hover:border-amber-200 dark:hover:border-amber-800/40 transition-colors"
+                                    >
+                                       <div className="flex items-center gap-2.5 min-w-0">
+                                          <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden border border-indigo-100 dark:border-indigo-800/60">
+                                             {emp?.avatarUrl ? <img src={emp.avatarUrl} alt="" className="w-full h-full object-cover" /> : <span>{emp?.firstName[0] || 'S'}</span>}
+                                          </div>
+                                          <div className="min-w-0">
+                                             <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                                {emp ? `${emp.firstName} ${emp.lastName}` : 'Unknown Staff'}
+                                             </p>
+                                             <p className="text-[10px] text-slate-400 truncate">
+                                                {getLeaveTypeLabel(leave.type)} • {leave.days} {theme?.language === 'so' ? 'maalmood' : 'days'} ({leave.startDate})
+                                             </p>
+                                          </div>
+                                       </div>
+
+                                       {/* Fast Action in Queue */}
+                                       {canUpdateCurrent && (
+                                          <div className="flex items-center gap-1.5 shrink-0">
+                                             <button
+                                                type="button"
+                                                onClick={() => updateLeaveRequest({ ...leave, status: 'Approved' })}
+                                                className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 transition-colors cursor-pointer"
+                                                title={theme?.language === 'so' ? 'Aqbal' : 'Approve'}
+                                             >
+                                                <CheckCircle2 size={16} />
+                                             </button>
+                                             <button
+                                                type="button"
+                                                onClick={() => updateLeaveRequest({ ...leave, status: 'Rejected' })}
+                                                className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 transition-colors cursor-pointer"
+                                                title={theme?.language === 'so' ? 'Diid' : 'Reject'}
+                                             >
+                                                <XCircle size={16} />
+                                             </button>
+                                          </div>
+                                       )}
+                                    </div>
+                                 );
+                              })}
+                           </div>
+                        ) : (
+                           <div className="py-8 text-center bg-slate-50/60 dark:bg-slate-900/30 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+                              <CheckCircle2 size={28} className="mx-auto mb-2 text-emerald-500 opacity-80" />
+                              <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                                 {theme?.language === 'so' ? 'Dhammaan codsiyada fasaxa waa la xalliyay!' : isRTL ? 'كافة طلبات الإجازات معتمدة ولا توجد طلبات معلقة' : 'All leave requests are cleared!'}
+                              </p>
+                              <p className="text-[11px] text-slate-400 mt-0.5">
+                                 {theme?.language === 'so' ? 'Ma jiraan codsiyo sugaya ansixin xilligan.' : 'No personnel leaves awaiting clearance.'}
+                              </p>
+                           </div>
+                        )}
+                     </div>
+
+                     <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+                        <span>{theme?.language === 'so' ? 'Wadarta Codsiyada Taariikheed:' : 'Total Historical Leaves:'} <strong>{leaveRequests.length}</strong></span>
+                        <span className="text-emerald-600 dark:text-emerald-400 font-bold">{leaveRequests.filter(l => l.status === 'Approved').length} {theme?.language === 'so' ? 'la ansixiyay' : 'cleared'}</span>
+                     </div>
+                  </div>
+
+                  {/* Widget 2: Active Open Vacancies */}
+                  <div className="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-slate-700/80 p-4 sm:p-6 shadow-xs flex flex-col justify-between">
+                     <div>
+                        <div className="flex items-center justify-between mb-4">
+                           <div className="flex items-center gap-2.5">
+                              <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
+                                 <Briefcase size={16} />
+                              </div>
+                              <div>
+                                 <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                                    {theme?.language === 'so' ? 'Boosaska Shaqo ee Firfircoon' : isRTL ? 'الوظائف الشاغرة المفتوحة' : 'Active Recruitment Vacancies'}
+                                 </h4>
+                                 <p className="text-[11px] text-slate-400">
+                                    {openJobsList.length} {theme?.language === 'so' ? 'jago oo furan hadda' : isRTL ? 'شواغر وظيفية تستقبل الطلبات' : 'open job postings accepting applicants'}
+                                 </p>
+                              </div>
+                           </div>
+                           <button 
+                              type="button"
+                              onClick={() => setActiveTab('Recruitment')}
+                              className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer flex items-center gap-1 shrink-0"
+                           >
+                              <span>{theme?.language === 'so' ? 'Eeg Dhammaan' : 'View All'}</span>
+                              <ChevronDown size={12} className={isRTL ? 'rotate-90' : '-rotate-90'} />
+                           </button>
+                        </div>
+
+                        {openJobsList.length > 0 ? (
+                           <div className="space-y-2.5">
+                              {openJobsList.slice(0, 3).map(job => (
+                                 <div 
+                                    key={job.id}
+                                    onClick={() => setActiveTab('Recruitment')}
+                                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3 hover:border-indigo-300 dark:hover:border-indigo-800 transition-colors cursor-pointer group"
+                                 >
+                                    <div className="min-w-0">
+                                       <div className="flex items-center gap-2 mb-0.5">
+                                          <p className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
+                                             {job.title}
+                                          </p>
+                                          <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 shrink-0">
+                                             {getJobTypeLabel(job.type)}
+                                          </span>
+                                       </div>
+                                       <p className="text-[10px] text-slate-400 truncate">
+                                          {getLocalizedDepartment(job.department)} • {theme?.language === 'so' ? 'Xiritaanka:' : 'Closing:'} {job.closingDate || 'Until filled'}
+                                       </p>
+                                    </div>
+                                    <div className="text-right shrink-0">
+                                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40 text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                                          <Users size={12} />
+                                          <span>{job.applicantsCount}</span>
+                                       </span>
+                                    </div>
+                                 </div>
+                              ))}
+                           </div>
+                        ) : (
+                           <div className="py-8 text-center bg-slate-50/60 dark:bg-slate-900/30 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+                              <Briefcase size={28} className="mx-auto mb-2 text-slate-400 opacity-60" />
+                              <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                                 {theme?.language === 'so' ? 'Ma jiraan jagooyin furan xilligan' : 'No active vacancies right now'}
+                              </p>
+                              <p className="text-[11px] text-slate-400 mt-0.5">
+                                 {theme?.language === 'so' ? 'Guji "+ Daabac Boos" si aad jago cusub ugu darto.' : 'Click "+ Post Job" to publish a new opening.'}
+                              </p>
+                           </div>
+                        )}
+                     </div>
+
+                     <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+                        <span>{theme?.language === 'so' ? 'Wadarta Codsadayaasha Guud:' : 'Total Candidates Applied:'} <strong>{jobVacancies.reduce((acc, j) => acc + (j.applicantsCount || 0), 0)}</strong></span>
+                        <span className="text-indigo-600 dark:text-indigo-400 font-bold">{jobVacancies.length} {theme?.language === 'so' ? 'jago guud' : 'total postings'}</span>
+                     </div>
+                  </div>
+
+               </div>
+
+               {/* 4. Analytics & Department Breakdown Section */}
+               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+                  {/* Dept Distribution */}
+                  <div className="bg-white dark:bg-slate-800 p-4 sm:p-6 lg:p-7 rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-slate-700/80 shadow-xs flex flex-col justify-between">
+                     <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-2.5">
+                           <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
+                              <Building2 size={16} />
+                           </div>
+                           <div>
+                              <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                                 {t('staffByDepartment')}
+                              </h3>
+                              <p className="text-[11px] text-slate-400">
+                                 {theme?.language === 'so' ? 'Kala qeybsanaanta shaqaalaha waaxyaha kala duwan' : isRTL ? 'توزيع الكادر الطبي والإداري حسب القسم' : 'Workforce distribution across medical faculties'}
+                              </p>
+                           </div>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-700/80 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300">
+                           {deptDistribution.length} {theme?.language === 'so' ? 'Waaxood' : 'Depts'}
+                        </span>
+                     </div>
+
+                     <div className="h-[280px] sm:h-[320px] w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                           <BarChart data={deptDistribution} layout="vertical" margin={{ top: 5, right: 15, left: 10, bottom: 5 }}>
+                              <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#f1f5f9" />
+                              <XAxis type="number" hide />
+                              <YAxis 
+                                dataKey="name" 
+                                type="category" 
+                                width={110} 
+                                tick={{ fontSize: 10, fontWeight: 700, fill: '#64748b' }} 
+                                axisLine={false} 
+                                tickLine={false}
+                                orientation={isRTL ? 'right' : 'left'}
+                              />
+                              <RechartsTooltip 
+                                 cursor={{ fill: 'rgba(99, 102, 241, 0.05)' }} 
+                                 contentStyle={{ 
+                                    backgroundColor: '#0f172a', 
+                                    borderRadius: '12px', 
+                                    border: 'none', 
+                                    color: '#ffffff',
+                                    fontSize: '11px',
+                                    fontWeight: 'bold',
+                                    boxShadow: '0 10px 15px -3px rgba(0,0,0,0.2)', 
+                                    textAlign: isRTL ? 'right' : 'left' 
+                                 }} 
+                              />
+                              <Bar dataKey="count" fill="#6366f1" radius={isRTL ? [8, 0, 0, 8] : [0, 8, 8, 0]} barSize={22} />
+                           </BarChart>
+                        </ResponsiveContainer>
+                     </div>
+                  </div>
+
+                  {/* Leave Distribution */}
+                  <div className="bg-white dark:bg-slate-800 p-4 sm:p-6 lg:p-7 rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-slate-700/80 shadow-xs flex flex-col justify-between">
+                     <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-2.5">
+                           <div className="p-2 rounded-xl bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400">
+                              <Calendar size={16} />
+                           </div>
+                           <div>
+                              <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+                                 {t('leaveRequestsBreakdown')}
+                              </h3>
+                              <p className="text-[11px] text-slate-400">
+                                 {theme?.language === 'so' ? 'Kala saaridda noocyada fasaxyada la qaatay' : isRTL ? 'تصنيف أنواع الإجازات المصرح بها' : 'Distribution of leave categories taken'}
+                              </p>
+                           </div>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[10px] font-black uppercase">
+                           {leaveRequests.length} {theme?.language === 'so' ? 'Codsi' : 'Total'}
+                        </span>
+                     </div>
+
+                     <div className="h-[220px] sm:h-[240px] w-full flex items-center justify-center">
+                        <ResponsiveContainer width="100%" height="100%">
+                           <PieChart>
+                              <Pie 
+                                 data={leaveDistribution} 
+                                 dataKey="value" 
+                                 nameKey="name" 
+                                 cx="50%" 
+                                 cy="50%" 
+                                 innerRadius={55} 
+                                 outerRadius={75} 
+                                 paddingAngle={4}
+                              >
+                                 {leaveDistribution.map((_, index) => (
+                                    <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                                 ))}
+                              </Pie>
+                              <RechartsTooltip 
+                                 contentStyle={{ 
+                                    backgroundColor: '#0f172a', 
+                                    borderRadius: '12px', 
+                                    border: 'none', 
+                                    color: '#ffffff',
+                                    fontSize: '11px',
+                                    fontWeight: 'bold',
+                                    boxShadow: '0 10px 15px -3px rgba(0,0,0,0.2)', 
+                                    textAlign: isRTL ? 'right' : 'left' 
+                                 }} 
+                              />
+                           </PieChart>
+                        </ResponsiveContainer>
+                     </div>
+
+                     <div className="flex justify-center gap-3 flex-wrap pt-2 border-t border-slate-100 dark:border-slate-800">
+                        {leaveDistribution.map((entry, index) => (
+                           <div key={index} className="flex items-center gap-1.5">
+                              <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }}></div>
+                              <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
+                                 {entry.name} ({entry.value})
+                              </span>
+                           </div>
+                        ))}
+                     </div>
+                  </div>
+               </div>
+
+            </div>
+         );
+      })()}
+      
+      {/* EMPLOYEES TAB */}
+      {activeTab === 'Employees' && (
+         <div className="space-y-4 sm:space-y-6 animate-in slide-in-from-right-4">
+            
+            {/* Top Interactive KPI Cards Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5">
+               {/* Card 1: Total Personnel */}
+               <div 
+                  onClick={() => { setFilterStatus('All'); setSelectedEmployeeId('All'); }}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group select-none ${
+                     filterStatus === 'All' && selectedEmployeeId === 'All'
+                        ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20 border-indigo-500'
+                        : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-600'
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${filterStatus === 'All' && selectedEmployeeId === 'All' ? 'text-indigo-100' : 'text-slate-400'}`}>
+                        {t('totalStaff')}
+                     </span>
+                     <div className={`p-2.5 rounded-xl transition-colors ${
+                        filterStatus === 'All' && selectedEmployeeId === 'All'
+                           ? 'bg-indigo-700/60 text-white'
+                           : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400'
+                     }`}>
+                        <Users size={18} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono">
+                     {instructors.length}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold truncate">
+                     <span className={`w-1.5 h-1.5 rounded-full ${filterStatus === 'All' && selectedEmployeeId === 'All' ? 'bg-white' : 'bg-indigo-500'}`} />
+                     <span className={filterStatus === 'All' && selectedEmployeeId === 'All' ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'}>
+                        {theme?.language === 'so' ? 'Dhammaan shaqaalaha' : isRTL ? 'كافة الكادر المسجل' : 'All Registered Personnel'}
+                     </span>
+                  </div>
+               </div>
+
+               {/* Card 2: Active Personnel */}
+               <div 
+                  onClick={() => setFilterStatus('Active')}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group select-none ${
+                     filterStatus === 'Active'
+                        ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20 border-emerald-500'
+                        : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-emerald-300 dark:hover:border-emerald-600'
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${filterStatus === 'Active' ? 'text-emerald-100' : 'text-slate-400'}`}>
+                        {theme?.language === 'so' ? 'Shaqaalaha Shaqada Ku Jira' : isRTL ? 'الموظفون على رأس العمل' : 'Active Duty'}
+                     </span>
+                     <div className={`p-2.5 rounded-xl transition-colors relative ${
+                        filterStatus === 'Active'
+                           ? 'bg-emerald-700/60 text-white'
+                           : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400'
+                     }`}>
+                        <UserCheck size={18} />
+                        <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                     </div>
+                  </div>
+                  <div className={`text-2xl sm:text-3xl font-black font-mono ${filterStatus === 'Active' ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                     {instructors.filter(i => i.status === 'Active').length}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold truncate">
+                     <span className={`w-1.5 h-1.5 rounded-full ${filterStatus === 'Active' ? 'bg-white' : 'bg-emerald-500'}`} />
+                     <span className={filterStatus === 'Active' ? 'text-emerald-100' : 'text-emerald-600 dark:text-emerald-400'}>
+                        {theme?.language === 'so' ? 'Shaqada ku jira hadda' : isRTL ? 'متاح ومباشر للعمل' : 'Currently Active'}
+                     </span>
+                  </div>
+               </div>
+
+               {/* Card 3: On Leave */}
+               <div 
+                  onClick={() => setFilterStatus('On Leave')}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group select-none ${
+                     filterStatus === 'On Leave'
+                        ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20 border-amber-500'
+                        : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-amber-300 dark:hover:border-amber-600'
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${filterStatus === 'On Leave' ? 'text-amber-100' : 'text-slate-400'}`}>
+                        {t('onLeave')}
+                     </span>
+                     <div className={`p-2.5 rounded-xl transition-colors ${
+                        filterStatus === 'On Leave'
+                           ? 'bg-amber-700/60 text-white'
+                           : 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400'
+                     }`}>
+                        <Clock size={18} />
+                     </div>
+                  </div>
+                  <div className={`text-2xl sm:text-3xl font-black font-mono ${filterStatus === 'On Leave' ? 'text-white' : 'text-amber-600 dark:text-amber-400'}`}>
+                     {instructors.filter(i => i.status === 'On Leave').length}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold truncate">
+                     <span className={`w-1.5 h-1.5 rounded-full ${filterStatus === 'On Leave' ? 'bg-white' : 'bg-amber-400'}`} />
+                     <span className={filterStatus === 'On Leave' ? 'text-amber-100' : 'text-amber-600 dark:text-amber-400'}>
+                        {theme?.language === 'so' ? 'Fasax la ansixiyay' : isRTL ? 'إجازة رسمية معتمدة' : 'Authorized Leaves'}
+                     </span>
+                  </div>
+               </div>
+
+               {/* Card 4: Inactive / Terminated */}
+               <div 
+                  onClick={() => setFilterStatus('Terminated')}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group select-none ${
+                     filterStatus === 'Terminated'
+                        ? 'bg-rose-700 text-white shadow-md border-rose-600'
+                        : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-rose-300 dark:hover:border-rose-600'
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${filterStatus === 'Terminated' ? 'text-rose-100' : 'text-slate-400'}`}>
+                        {theme?.language === 'so' ? 'Shaqada Ka Tagay / Hakiyay' : isRTL ? 'منتهية خدمتهم' : 'Terminated / Inactive'}
+                     </span>
+                     <div className={`p-2.5 rounded-xl transition-colors ${
+                        filterStatus === 'Terminated'
+                           ? 'bg-rose-800/80 text-white'
+                           : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400'
+                     }`}>
+                        <XCircle size={18} />
+                     </div>
+                  </div>
+                  <div className={`text-2xl sm:text-3xl font-black font-mono ${filterStatus === 'Terminated' ? 'text-white' : 'text-rose-600 dark:text-rose-400'}`}>
+                     {instructors.filter(i => i.status === 'Terminated' || i.status === 'Suspended').length}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold truncate">
+                     <span className={`w-1.5 h-1.5 rounded-full ${filterStatus === 'Terminated' ? 'bg-white' : 'bg-rose-500'}`} />
+                     <span className={filterStatus === 'Terminated' ? 'text-rose-100' : 'text-slate-500 dark:text-slate-400'}>
+                        {theme?.language === 'so' ? 'Diiwaanka aan shaqeyneyn' : isRTL ? 'سجلات غير نشطة' : 'Archived records'}
+                     </span>
+                  </div>
                </div>
             </div>
 
@@ -934,9 +1333,9 @@ export const HR = () => {
                const selectedEmp = instructors.find(i => i.id === selectedEmployeeId);
                if (!selectedEmp) return null;
                return (
-                  <div className="p-4 bg-indigo-50/90 dark:bg-indigo-950/40 rounded-2xl border border-indigo-200 dark:border-indigo-800 flex flex-wrap items-center justify-between gap-4 animate-in fade-in shadow-sm">
-                     <div className="flex items-center gap-3.5">
-                        <div className="w-12 h-12 rounded-xl overflow-hidden bg-indigo-600 text-white flex items-center justify-center font-black text-sm shadow-md shrink-0">
+                  <div className="p-3.5 sm:p-4 bg-indigo-50/90 dark:bg-indigo-950/40 rounded-2xl border border-indigo-200 dark:border-indigo-800 flex flex-wrap items-center justify-between gap-3 animate-in fade-in shadow-xs">
+                     <div className="flex items-center gap-3">
+                        <div className="w-11 h-11 rounded-xl overflow-hidden bg-indigo-600 text-white flex items-center justify-center font-black text-sm shadow-md shrink-0 border border-indigo-200 dark:border-indigo-700">
                            {selectedEmp.avatarUrl ? (
                               <img src={selectedEmp.avatarUrl} alt="" className="w-full h-full object-cover" />
                            ) : (
@@ -946,9 +1345,11 @@ export const HR = () => {
                         <div>
                            <div className="flex items-center gap-2 mb-0.5">
                               <span className="text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">{t('selectedEmployeeBadge')}</span>
-                              <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${selectedEmp.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-rose-100 text-rose-700'}`}>{getStatusLabel(selectedEmp.status)}</span>
+                              <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${selectedEmp.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-rose-100 text-rose-700'}`}>
+                                 {getStatusLabel(selectedEmp.status)}
+                              </span>
                            </div>
-                           <h4 className="text-base font-black text-gray-900 dark:text-white">
+                           <h4 className="text-sm sm:text-base font-black text-gray-900 dark:text-white">
                               {getEmployeeDisplayName(selectedEmp)} <span className="text-gray-500 dark:text-gray-400 font-normal text-xs">• {getLocalizedDepartment(selectedEmp.faculty)} ({selectedEmp.subject})</span>
                            </h4>
                         </div>
@@ -957,203 +1358,1588 @@ export const HR = () => {
                         <button
                            type="button"
                            onClick={() => setViewingStaff(selectedEmp)}
-                           className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black uppercase tracking-wider rounded-xl shadow-sm transition-all"
+                           className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold uppercase tracking-wider rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
                         >
-                           {t('viewDossier')}
+                           <Eye size={14} />
+                           <span>{t('viewDossier')}</span>
                         </button>
                         <button
                            type="button"
                            onClick={() => setSelectedEmployeeId('All')}
-                           className="px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-600 dark:text-gray-300 text-[10px] font-black uppercase tracking-wider rounded-xl border border-gray-200 dark:border-slate-700 transition-all flex items-center gap-1.5"
+                           className="px-3 py-2 bg-white dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-600 dark:text-gray-300 text-[11px] font-bold uppercase tracking-wider rounded-xl border border-gray-200 dark:border-slate-700 transition-all flex items-center gap-1 cursor-pointer"
                         >
-                           <X size={13} /> {t('showAllBtn')}
+                           <X size={13} /> <span>{t('showAllBtn')}</span>
                         </button>
                      </div>
                   </div>
                );
             })()}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-               {instructors.filter(i => {
-                  const matchesSelected = selectedEmployeeId === 'All' || i.id === selectedEmployeeId;
-                  const term = searchTerm.toLowerCase();
-                  const matchesSearch = `${i.firstName} ${i.lastName}`.toLowerCase().includes(term) || i.email.toLowerCase().includes(term) || (i.faculty || '').toLowerCase().includes(term);
-                  const matchesDept = filterDept === 'All' || i.faculty === filterDept;
-                  const matchesStatus = filterStatus === 'All' || i.status === filterStatus;
-                  return matchesSelected && matchesSearch && matchesDept && matchesStatus;
-               }).map(inst => (
-                  <div key={inst.id} className="bg-white dark:bg-slate-800 p-6 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm hover:shadow-lg transition-all group relative overflow-hidden flex flex-col justify-between">
-                     <div>
-                        <div className="flex items-center gap-4 mb-6 relative z-10">
-                           <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl font-black overflow-hidden border-2 border-indigo-100 dark:border-indigo-900/50 shadow-inner shrink-0 group-hover:border-indigo-400 transition-colors">
-                              {inst.avatarUrl ? (
-                                 <img src={inst.avatarUrl} alt={`${inst.firstName} ${inst.lastName}`} className="w-full h-full object-cover" />
-                              ) : (
-                                 <span>{inst.firstName[0]}{inst.lastName[0]}</span>
-                              )}
-                           </div>
-                           <div className="min-w-0 flex-1">
-                              <h4 className="font-black text-gray-900 dark:text-white text-lg truncate">{getEmployeeDisplayName(inst)}</h4>
-                              <p className="text-xs font-bold text-gray-500 truncate">{inst.subject}</p>
-                              {inst.avatarUrl && (
-                                 <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
-                                    <CheckCircle2 size={11} /> {t('photoVerifiedBadge')}
-                                 </span>
-                              )}
-                           </div>
-                        </div>
-                        <div className="space-y-3 relative z-10">
-                           <div className="flex justify-between items-center text-xs font-medium text-gray-500">
-                              <span>{t('departmentLabel')}</span>
-                              <span className={`font-bold text-gray-800 dark:text-gray-200 truncate ${isRTL ? 'mr-2' : 'ml-2'}`}>{getLocalizedDepartment(inst.faculty)}</span>
-                           </div>
-                           <div className="flex justify-between items-center text-xs font-medium text-gray-500">
-                              <span>{t('joinedLabel')}</span>
-                              <span className="font-bold text-gray-800 dark:text-gray-200"><span dir="ltr">{inst.joinDate || (isRTL ? 'غير متوفر' : 'N/A')}</span></span>
-                           </div>
-                           <div className="flex justify-between items-center text-xs font-medium text-gray-500">
-                              <span>{t('statusLabel')}</span>
-                              <span className={`font-black px-2 py-0.5 rounded ${inst.status === 'Active' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400' : 'bg-rose-50 text-rose-600 dark:bg-rose-900/40 dark:text-rose-400'}`}>
-                                 {getStatusLabel(inst.status)}
-                              </span>
-                           </div>
-                        </div>
-                     </div>
-                     <div className="mt-6 pt-4 border-t dark:border-slate-700 flex justify-between items-center relative z-10">
-                        <button onClick={() => setViewingStaff(inst)} className="text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400 cursor-pointer hover:underline">{t('viewProfileBtn')}</button>
-                        <div className="flex gap-1">
-                           <button onClick={() => handleOpenEditStaff(inst)} className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg transition-colors" title={t('editProfileAndPhotoTooltip')}>
-                              <Pencil size={16}/>
-                           </button>
-                        </div>
-                     </div>
-                     <div className={`absolute -bottom-6 ${isRTL ? '-left-6' : '-right-6'} text-gray-50 dark:text-slate-700/50 opacity-50 rotate-12 group-hover:scale-110 transition-transform pointer-events-none`}><UserCheck size={120} /></div>
+            {/* Filter & Actions Responsive Toolbar */}
+            <div className="bg-white/95 dark:bg-slate-900/80 p-2.5 sm:p-3.5 lg:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3 lg:gap-4 transition-all">
+               {/* Search bar + count pill */}
+               <div className="flex flex-row items-center gap-2 sm:gap-3 flex-1 min-w-0 w-full lg:w-auto">
+                  <div className="relative flex-1 min-w-0 group">
+                     <Search className={`absolute ${isRTL ? 'right-3 sm:right-3.5' : 'left-3 sm:left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 dark:group-focus-within:text-indigo-400 transition-colors pointer-events-none`} size={16} />
+                     <input 
+                        type="text" 
+                        value={searchTerm}
+                        onChange={e => setSearchTerm(e.target.value)}
+                        placeholder={
+                           theme?.language === 'so' 
+                              ? 'Raadi magaca shaqaalaha, xirfadda, waaxda ama iimaylka...' 
+                              : isRTL 
+                              ? 'البحث باسم الموظف، التخصص، القسم أو البريد...' 
+                              : 'Search staff by name, role, dept or email...'
+                        } 
+                        className={`w-full h-10 sm:h-11 ${isRTL ? 'pr-10 sm:pr-11 pl-9' : 'pl-10 sm:pl-11 pr-9'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 focus:bg-white dark:focus:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:truncate focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 dark:focus:border-indigo-400 outline-none transition-all shadow-xs`}
+                     />
+                     {searchTerm && (
+                        <button
+                           type="button"
+                           onClick={() => setSearchTerm('')}
+                           className={`absolute ${isRTL ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer`}
+                        >
+                           <X size={14} />
+                        </button>
+                     )}
                   </div>
-               ))}
-            </div>
-         </div>
-      )}
+                  
+                  {/* Count Pill */}
+                  <div className="h-10 sm:h-11 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 bg-slate-50 dark:bg-slate-800/90 rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-xs shrink-0 select-none">
+                     <Users size={15} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                     <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        <span className="sm:hidden font-mono font-bold text-xs text-slate-700 dark:text-slate-200">{filteredInstructors.length}</span>
+                        <span className="hidden sm:inline">{filteredInstructors.length} {theme?.language === 'so' ? 'Shaqaale' : isRTL ? 'موظف' : 'Staff'}</span>
+                     </span>
+                  </div>
+               </div>
 
-      {/* LEAVE MANAGEMENT TAB */}
-      {activeTab === 'Leave Management' && (
-         <div className="space-y-6 animate-in slide-in-from-right-4">
-            <div className="flex justify-between items-center bg-gray-50 dark:bg-slate-900/50 p-4 rounded-[2rem] border border-gray-100 dark:border-slate-800 shadow-inner">
-               <div className="flex items-center gap-4">
-                  <h3 className="text-lg font-black text-gray-900 dark:text-white mx-2">{t('leaveRequestsHeader')}</h3>
+               {/* Filter Dropdowns, View Switch & Action Buttons */}
+               <div className="grid grid-cols-2 sm:flex sm:flex-row items-center gap-2 sm:gap-2.5 lg:gap-3 shrink-0 w-full lg:w-auto">
+                  {/* Department Filter */}
+                  <select
+                     value={filterDept}
+                     onChange={e => setFilterDept(e.target.value)}
+                     className={`h-10 sm:h-11 ${isRTL ? 'pr-3 pl-8' : 'pl-3 pr-8'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs`}
+                  >
+                     <option value="All">{theme?.language === 'so' ? 'Dhammaan Waaxyaha' : isRTL ? 'كافة الأقسام' : 'All Departments'}</option>
+                     {faculties.map(f => (
+                        <option key={f.id} value={f.name}>{getLocalizedDepartment(f.name)}</option>
+                     ))}
+                  </select>
+
+                  {/* Status Filter */}
+                  <select
+                     value={filterStatus}
+                     onChange={e => setFilterStatus(e.target.value)}
+                     className={`h-10 sm:h-11 ${isRTL ? 'pr-3 pl-8' : 'pl-3 pr-8'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs`}
+                  >
+                     <option value="All">{theme?.language === 'so' ? 'Dhammaan Xaaladaha' : isRTL ? 'كافة الحالات' : 'All Statuses'}</option>
+                     <option value="Active">{getStatusLabel('Active')}</option>
+                     <option value="On Leave">{getStatusLabel('On Leave')}</option>
+                     <option value="Terminated">{getStatusLabel('Terminated')}</option>
+                  </select>
+
+                  {/* View Mode Switcher (Table vs Grid Cards) */}
+                  <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-700 h-10 sm:h-11 shrink-0">
+                     <button
+                        type="button"
+                        onClick={() => setEmployeeViewMode('table')}
+                        className={`px-2.5 sm:px-3 h-full rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                           employeeViewMode === 'table'
+                              ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
+                        }`}
+                        title={theme?.language === 'so' ? 'Muuqaalka Shaxda' : 'Table View'}
+                     >
+                        <List size={15} />
+                        <span className="hidden sm:inline text-[11px] uppercase tracking-wider">{theme?.language === 'so' ? 'Shax' : 'Table'}</span>
+                     </button>
+                     <button
+                        type="button"
+                        onClick={() => setEmployeeViewMode('grid')}
+                        className={`px-2.5 sm:px-3 h-full rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                           employeeViewMode === 'grid'
+                              ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
+                        }`}
+                        title={theme?.language === 'so' ? 'Muuqaalka Kaadhadhka' : 'Cards View'}
+                     >
+                        <LayoutGrid size={15} />
+                        <span className="hidden sm:inline text-[11px] uppercase tracking-wider">{theme?.language === 'so' ? 'Kaadh' : 'Cards'}</span>
+                     </button>
+                  </div>
+
+                  {/* Import / Export Group */}
                   {(canImportCurrent || canExportCurrent) && (
-                     <div className="flex bg-white dark:bg-slate-800 p-1 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm">
+                     <div className="col-span-2 sm:col-span-1 flex items-center justify-between bg-slate-50 dark:bg-slate-800/90 h-10 sm:h-11 px-1 rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-xs">
                         {canImportCurrent && (
-                           <button onClick={() => { setImportStep('input'); setIsImportModalOpen(true); }} className="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-all flex items-center gap-2 group">
-                              <TableProperties size={14} className="group-hover:rotate-12 transition-transform"/> {t('bulkImport')}
+                           <button 
+                              type="button"
+                              onClick={() => { setImportStep('input'); setIsImportModalOpen(true); }} 
+                              className="px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-white dark:hover:bg-slate-700 transition-all flex items-center gap-1.5 cursor-pointer"
+                              title={t('bulkImport')}
+                           >
+                              <TableProperties size={14} />
+                              <span className="hidden md:inline">{t('bulkImport')}</span>
                            </button>
                         )}
-                        {canImportCurrent && canExportCurrent && <div className="w-px bg-gray-200 dark:border-slate-700 mx-1"></div>}
+                        {canImportCurrent && canExportCurrent && <div className="w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1" />}
                         {canExportCurrent && (
                            <div className="relative">
-                              <button onClick={() => setIsExportMenuOpen(!isExportMenuOpen)} className="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-700 transition-all flex items-center gap-2">
-                                 <Download size={14} /> {t('exportLabel')} <ChevronDown size={12} className={`transition-transform ${isExportMenuOpen ? 'rotate-180' : ''}`} />
+                              <button 
+                                 type="button"
+                                 onClick={() => setIsExportMenuOpen(!isExportMenuOpen)} 
+                                 className="px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition-all flex items-center gap-1.5 cursor-pointer"
+                              >
+                                 <Download size={14} />
+                                 <span>{t('exportLabel')}</span>
+                                 <ChevronDown size={11} className={`transition-transform ${isExportMenuOpen ? 'rotate-180' : ''}`} />
                               </button>
                               {isExportMenuOpen && (
-                                 <div className={`absolute top-full ${isRTL ? 'right-0' : 'left-0'} mt-2 w-40 bg-white dark:bg-slate-800 rounded-xl shadow-xl z-20 border border-gray-100 dark:border-slate-700 p-1`}>
-                                    <button onClick={handleExportCSV} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-3 py-2 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg`}>{t('exportCsv')}</button>
-                                    <button onClick={handleExportPDF} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-3 py-2 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg`}>{t('exportPdf')}</button>
+                                 <div className={`absolute top-full ${isRTL ? 'left-0' : 'right-0'} mt-2 w-44 bg-white dark:bg-slate-800 rounded-xl shadow-xl z-30 border border-slate-100 dark:border-slate-700 p-1 animate-in fade-in zoom-in-95`}>
+                                    <button onClick={handleExportCSV} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors flex items-center gap-2`}>
+                                       <FileSpreadsheet size={13} className="text-emerald-500" />
+                                       <span>{t('exportCsv')}</span>
+                                    </button>
+                                    <button onClick={handleExportPDF} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors flex items-center gap-2`}>
+                                       <FileDown size={13} className="text-rose-500" />
+                                       <span>{t('exportPdf')}</span>
+                                    </button>
                                  </div>
                               )}
                            </div>
                         )}
                      </div>
                   )}
+
+                  {/* Add Staff Button */}
+                  {canWriteCurrent && (
+                     <Button 
+                        onClick={handleOpenAddStaff} 
+                        className="col-span-2 sm:col-span-1 h-10 sm:h-11 px-3.5 sm:px-5 rounded-xl sm:rounded-2xl shadow-sm sm:shadow-md shadow-indigo-600/20 bg-indigo-600 hover:bg-indigo-700 text-white font-bold uppercase text-[10px] sm:text-xs tracking-wider transition-all active:scale-95 group flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                     >
+                        <UserPlus size={16} className="group-hover:scale-110 transition-transform shrink-0" />
+                        <span className="truncate">{t('addStaffBtn')}</span>
+                     </Button>
+                  )}
                </div>
-               {canWriteCurrent && (
-                  <Button onClick={() => { setEditingLeaveId(null); setLeaveFormData({employeeId: '', type: 'Annual', startDate: '', endDate: '', reason: '', status: 'Pending'}); setIsLeaveModalOpen(true); }} className="rounded-xl h-12 px-6 bg-indigo-600 text-white font-black uppercase text-[10px] tracking-wider shadow-lg shadow-indigo-600/20 flex items-center gap-2"><Plus size={16}/> {t('newRequestBtn')}</Button>
-               )}
             </div>
 
-            <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm overflow-hidden">
+            {/* Display View: Table vs Card Grid */}
+            {employeeViewMode === 'table' ? (
+               <div className="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-slate-700/80 shadow-xs overflow-hidden">
+                  <div className="overflow-x-auto">
+                     <table className={`w-full ${isRTL ? 'text-right' : 'text-left'} border-collapse`}>
+                        <thead className="bg-slate-50/80 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-700/80">
+                           <tr>
+                              <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('colEmployee')}</th>
+                              <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('departmentLabel')}</th>
+                              <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('rolePositionLabel')}</th>
+                              <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('joinedLabel')}</th>
+                              <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('statusLabel')}</th>
+                              <th className={`px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap ${isRTL ? 'text-left' : 'text-right'}`}>{t('monthlySalaryLabel')}</th>
+                              <th className={`px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap ${isRTL ? 'text-left' : 'text-right'}`}>{t('colActions')}</th>
+                           </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
+                           {filteredInstructors.map(inst => {
+                              const statusBadgeClass = (() => {
+                                 switch (inst.status) {
+                                    case 'Active': return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60';
+                                    case 'On Leave': return 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60';
+                                    case 'Terminated': return 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/60';
+                                    default: return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200';
+                                 }
+                              })();
+
+                              return (
+                                 <tr 
+                                    key={inst.id}
+                                    onClick={() => setViewingStaff(inst)}
+                                    className="hover:bg-indigo-50/30 dark:hover:bg-slate-700/30 transition-colors cursor-pointer group"
+                                 >
+                                    {/* Personnel Name & Avatar */}
+                                    <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
+                                       <div className="flex items-center gap-3">
+                                          <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-indigo-100 dark:border-indigo-800/60 group-hover:scale-105 transition-transform shadow-xs">
+                                             {inst.avatarUrl ? (
+                                                <img src={inst.avatarUrl} alt="" className="w-full h-full object-cover" />
+                                             ) : (
+                                                <span>{inst.firstName[0]}{inst.lastName[0]}</span>
+                                             )}
+                                          </div>
+                                          <div className="min-w-0">
+                                             <div className="flex items-center gap-1.5">
+                                                <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
+                                                   {getEmployeeDisplayName(inst)}
+                                                </p>
+                                                {inst.avatarUrl && (
+                                                   <CheckCircle2 size={12} className="text-emerald-500 shrink-0" />
+                                                )}
+                                             </div>
+                                             <p className="text-[10px] text-slate-400 truncate">
+                                                {inst.email || 'staff@medibridge.internal'}
+                                             </p>
+                                          </div>
+                                       </div>
+                                    </td>
+
+                                    {/* Department */}
+                                    <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
+                                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-600">
+                                          <Building2 size={11} className="text-slate-400 shrink-0" />
+                                          <span className="truncate max-w-[130px]">{getLocalizedDepartment(inst.faculty)}</span>
+                                       </span>
+                                    </td>
+
+                                    {/* Role / Position */}
+                                    <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
+                                       <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                          {inst.subject || (theme?.language === 'so' ? 'Khabiir Caafimaad' : 'Clinical Specialist')}
+                                       </p>
+                                       <p className="text-[10px] text-slate-400">
+                                          {inst.program || 'Hospital Facilitation'}
+                                       </p>
+                                    </td>
+
+                                    {/* Joined Date */}
+                                    <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
+                                       <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-slate-700 dark:text-slate-300">
+                                          <Calendar size={13} className="text-slate-400 shrink-0" />
+                                          <span dir="ltr">{inst.joinDate || '2025-01-15'}</span>
+                                       </div>
+                                    </td>
+
+                                    {/* Status */}
+                                    <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
+                                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0 ${statusBadgeClass}`}>
+                                          <span className={`w-1.5 h-1.5 rounded-full ${inst.status === 'Active' ? 'bg-emerald-500 animate-pulse' : inst.status === 'On Leave' ? 'bg-amber-500' : 'bg-rose-500'}`} />
+                                          <span>{getStatusLabel(inst.status)}</span>
+                                       </span>
+                                    </td>
+
+                                    {/* Salary */}
+                                    <td className={`px-4 sm:px-6 py-3.5 whitespace-nowrap ${isRTL ? 'text-left' : 'text-right'}`}>
+                                       <span className="font-mono font-black text-sm text-slate-900 dark:text-white">
+                                          <span dir="ltr">${inst.salary?.toLocaleString() || '0'}</span>
+                                       </span>
+                                    </td>
+
+                                    {/* Actions */}
+                                    <td className={`px-4 sm:px-6 py-3.5 whitespace-nowrap ${isRTL ? 'text-left' : 'text-right'}`} onClick={e => e.stopPropagation()}>
+                                       <div className={`flex items-center ${isRTL ? 'justify-start' : 'justify-end'} gap-1.5`}>
+                                          <button 
+                                             type="button"
+                                             onClick={() => setViewingStaff(inst)}
+                                             className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                                             title={theme?.language === 'so' ? 'Eeg Dossier-ka' : 'View Profile'}
+                                          >
+                                             <Eye size={15} />
+                                          </button>
+
+                                          {canUpdateCurrent && (
+                                             <button 
+                                                type="button"
+                                                onClick={() => handleOpenEditStaff(inst)}
+                                                className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                                                title={t('editLabel') || 'Edit'}
+                                             >
+                                                <Pencil size={15} />
+                                             </button>
+                                          )}
+
+                                          {canWriteCurrent && (
+                                             <button 
+                                                type="button"
+                                                onClick={() => {
+                                                   if (window.confirm(theme?.language === 'so' ? 'Ma hubtaa inaad tirtirto shaqaalahan?' : 'Delete this employee?')) {
+                                                      deleteInstructor(inst.id);
+                                                   }
+                                                }}
+                                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
+                                                title={t('deleteLabel') || 'Delete'}
+                                             >
+                                                <Trash2 size={15} />
+                                             </button>
+                                          )}
+                                       </div>
+                                    </td>
+                                 </tr>
+                              );
+                           })}
+
+                           {filteredInstructors.length === 0 && (
+                              <tr>
+                                 <td colSpan={7} className="py-16 text-center text-slate-400">
+                                    <div className="max-w-xs mx-auto space-y-2">
+                                       <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-2">
+                                          <Users size={24} />
+                                       </div>
+                                       <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                                          {theme?.language === 'so' ? 'Lama helin shaqaale ku habboon raadinta' : isRTL ? 'لم يتم العثور على موظفين مطابقين' : 'No personnel found'}
+                                       </p>
+                                       <p className="text-xs text-slate-400">
+                                          {theme?.language === 'so' ? 'Wax ka beddel raadinta ama xulashada shaandhada.' : 'Try adjusting your search criteria or filter options.'}
+                                       </p>
+                                    </div>
+                                 </td>
+                              </tr>
+                           )}
+                        </tbody>
+                     </table>
+                  </div>
+               </div>
+            ) : (
+               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 lg:gap-6">
+                  {filteredInstructors.map(inst => {
+                     const statusBadgeClass = (() => {
+                        switch (inst.status) {
+                           case 'Active': return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60';
+                           case 'On Leave': return 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60';
+                           case 'Terminated': return 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/60';
+                           default: return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200';
+                        }
+                     })();
+
+                     return (
+                        <div 
+                           key={inst.id} 
+                           onClick={() => setViewingStaff(inst)}
+                           className="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-slate-700/80 p-4 sm:p-5 shadow-xs hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-600 transition-all flex flex-col justify-between group cursor-pointer relative overflow-hidden"
+                        >
+                           <div>
+                              {/* Header Badges */}
+                              <div className="flex items-center justify-between gap-2 mb-3.5">
+                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-600">
+                                    <Building2 size={11} className="text-slate-400 shrink-0" />
+                                    <span className="truncate max-w-[130px]">{getLocalizedDepartment(inst.faculty)}</span>
+                                 </span>
+                                 <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0 ${statusBadgeClass}`}>
+                                    <span className={`w-1.5 h-1.5 rounded-full ${inst.status === 'Active' ? 'bg-emerald-500 animate-pulse' : inst.status === 'On Leave' ? 'bg-amber-500' : 'bg-rose-500'}`} />
+                                    <span>{getStatusLabel(inst.status)}</span>
+                                 </span>
+                              </div>
+
+                              {/* Personnel Profile Row */}
+                              <div className="flex items-center gap-3.5 mb-4">
+                                 <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-lg font-black overflow-hidden border border-indigo-100 dark:border-indigo-800/60 shadow-xs shrink-0 group-hover:scale-105 transition-transform">
+                                    {inst.avatarUrl ? (
+                                       <img src={inst.avatarUrl} alt="" className="w-full h-full object-cover" />
+                                    ) : (
+                                       <span>{inst.firstName[0]}{inst.lastName[0]}</span>
+                                    )}
+                                 </div>
+                                 <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5">
+                                       <h4 className="font-black text-slate-900 dark:text-white text-base truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                                          {getEmployeeDisplayName(inst)}
+                                       </h4>
+                                       {inst.avatarUrl && (
+                                          <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
+                                       )}
+                                    </div>
+                                    <p className="text-xs font-bold text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                       {inst.subject || 'Clinical Specialist'}
+                                    </p>
+                                    <p className="text-[10px] text-slate-400 truncate">
+                                       {inst.email || 'staff@medibridge.internal'}
+                                    </p>
+                                 </div>
+                              </div>
+
+                              {/* Information Rows */}
+                              <div className="space-y-2 p-3 bg-slate-50/80 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-800 text-xs">
+                                 <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
+                                    <span>{t('joinedLabel')}</span>
+                                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{inst.joinDate || '2025-01-15'}</span>
+                                 </div>
+                                 <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
+                                    <span>{t('monthlySalaryLabel')}</span>
+                                    <span className="font-mono font-black text-emerald-600 dark:text-emerald-400">${inst.salary?.toLocaleString() || '0'}</span>
+                                 </div>
+                              </div>
+                           </div>
+
+                           {/* Card Footer Actions */}
+                           <div className="border-t border-slate-100 dark:border-slate-700/70 pt-3.5 mt-4 flex items-center justify-between gap-2" onClick={e => e.stopPropagation()}>
+                              <button 
+                                 type="button"
+                                 onClick={() => setViewingStaff(inst)}
+                                 className="text-xs font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer"
+                              >
+                                 <span>{t('viewProfileBtn')}</span>
+                                 <ArrowRight size={13} className={isRTL ? 'rotate-180' : ''} />
+                              </button>
+
+                              <div className="flex items-center gap-1">
+                                 {canUpdateCurrent && (
+                                    <button 
+                                       type="button"
+                                       onClick={() => handleOpenEditStaff(inst)}
+                                       className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                                       title={t('editLabel') || 'Edit'}
+                                    >
+                                       <Pencil size={15} />
+                                    </button>
+                                 )}
+
+                                 {canWriteCurrent && (
+                                    <button 
+                                       type="button"
+                                       onClick={() => {
+                                          if (window.confirm(theme?.language === 'so' ? 'Ma hubtaa inaad tirtirto shaqaalahan?' : 'Delete this employee?')) {
+                                             deleteInstructor(inst.id);
+                                          }
+                                       }}
+                                       className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                       title={t('deleteLabel') || 'Delete'}
+                                    >
+                                       <Trash2 size={15} />
+                                    </button>
+                                 )}
+                              </div>
+                           </div>
+                        </div>
+                     );
+                  })}
+               </div>
+            )}
+
+            {/* Empty State */}
+            {filteredInstructors.length === 0 && (
+               <div className="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-slate-700/80 p-8 sm:p-12 text-center shadow-xs">
+                  <div className="max-w-md mx-auto space-y-3">
+                     <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-2 border border-indigo-100 dark:border-indigo-900/40 shadow-inner">
+                        <Users size={26} />
+                     </div>
+                     <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                        {theme?.language === 'so' ? 'Ma jiraan shaqaale la helay' : isRTL ? 'لم يتم العثور على سجلات موظفين' : 'No personnel found'}
+                     </h4>
+                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                        {theme?.language === 'so' 
+                           ? 'Wax ka beddel baaritaanka ama shaandhada waaxda iyo xaaladda shaqada.' 
+                           : isRTL 
+                           ? 'يرجى تجربة تعديل معايير البحث أو اختيار قسم مختلف.' 
+                           : 'Try adjusting your search query, department, or status filters.'}
+                     </p>
+                     {(searchTerm || filterDept !== 'All' || filterStatus !== 'All' || selectedEmployeeId !== 'All') && (
+                        <div className="pt-2">
+                           <Button 
+                              variant="secondary"
+                              onClick={() => {
+                                 setSearchTerm('');
+                                 setFilterDept('All');
+                                 setFilterStatus('All');
+                                 setSelectedEmployeeId('All');
+                              }}
+                              className="text-xs font-bold"
+                           >
+                              {theme?.language === 'so' ? 'Dib u deji Shaandhada' : isRTL ? 'إعادة ضبط الفلاتر' : 'Reset Filters'}
+                           </Button>
+                        </div>
+                     )}
+                  </div>
+               </div>
+            )}
+
+         </div>
+      )}
+      
+      {/* LEAVE MANAGEMENT TAB */}
+      {activeTab === "Leave Management" && (
+         <div className="space-y-6 animate-in slide-in-from-right-4">
+            {/* Top Interactive KPI Cards Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+               {/* Card 1: Total Leave Requests */}
+               <div 
+                  onClick={() => setLeaveStatusFilter("All")} 
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group ${
+                     leaveStatusFilter === "All" 
+                       ? "bg-indigo-600 text-white border-indigo-500 shadow-md sm:shadow-lg shadow-indigo-600/20" 
+                       : "bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-indigo-300"
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${leaveStatusFilter === "All" ? "text-indigo-200" : "text-slate-400"}`}>
+                        {theme?.language === "so" ? "Wadarta Codsiyada" : "Total Requests"}
+                     </span>
+                     <div className={`p-2.5 rounded-xl ${leaveStatusFilter === "All" ? "bg-white/15 text-white" : "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400"}`}>
+                        <CalendarDays size={18} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono">{leaveStats.total}</div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold truncate">
+                     <span className={`w-1.5 h-1.5 rounded-full ${leaveStatusFilter === "All" ? "bg-white" : "bg-indigo-500"} animate-pulse`} />
+                     <span className={leaveStatusFilter === "All" ? "text-indigo-100" : "text-slate-400"}>
+                        {theme?.language === "so" ? "Galalka Fasaxa ee Nidaamka" : "Leave Records"}
+                     </span>
+                  </div>
+               </div>
+
+               {/* Card 2: Pending Approval */}
+               <div 
+                  onClick={() => setLeaveStatusFilter("Pending")} 
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group ${
+                     leaveStatusFilter === "Pending" 
+                       ? "bg-amber-600 text-white border-amber-500 shadow-md sm:shadow-lg shadow-amber-600/20" 
+                       : "bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-amber-300"
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${leaveStatusFilter === "Pending" ? "text-amber-200" : "text-slate-400"}`}>
+                        {theme?.language === "so" ? "La Sugayo / In Review" : "Pending Approval"}
+                     </span>
+                     <div className={`p-2.5 rounded-xl ${leaveStatusFilter === "Pending" ? "bg-white/15 text-white" : "bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400"}`}>
+                        <Hourglass size={18} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono text-amber-500 group-hover:scale-105 transition-transform" style={leaveStatusFilter === "Pending" ? { color: "#ffffff" } : {}}>
+                     {leaveStats.pending}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold truncate">
+                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
+                     <span className={leaveStatusFilter === "Pending" ? "text-amber-100" : "text-amber-600 dark:text-amber-400"}>
+                        {theme?.language === "so" ? "U Baahan Go'aan Qaadasho" : "Awaiting HR Decision"}
+                     </span>
+                  </div>
+               </div>
+
+               {/* Card 3: Approved Leaves */}
+               <div 
+                  onClick={() => setLeaveStatusFilter("Approved")} 
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group ${
+                     leaveStatusFilter === "Approved" 
+                       ? "bg-emerald-600 text-white border-emerald-500 shadow-md sm:shadow-lg shadow-emerald-600/20" 
+                       : "bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-emerald-300"
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${leaveStatusFilter === "Approved" ? "text-emerald-200" : "text-slate-400"}`}>
+                        {theme?.language === "so" ? "La Ogolaaday" : "Authorized Leaves"}
+                     </span>
+                     <div className={`p-2.5 rounded-xl ${leaveStatusFilter === "Approved" ? "bg-white/15 text-white" : "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"}`}>
+                        <CheckCircle2 size={18} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono text-emerald-600 dark:text-emerald-400" style={leaveStatusFilter === "Approved" ? { color: "#ffffff" } : {}}>
+                     {leaveStats.approved}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold truncate">
+                     <span className={`w-1.5 h-1.5 rounded-full ${leaveStatusFilter === "Approved" ? "bg-white" : "bg-emerald-500"}`} />
+                     <span className={leaveStatusFilter === "Approved" ? "text-emerald-100" : "text-emerald-600 dark:text-emerald-400"}>
+                        {theme?.language === "so" ? "Fasaxyo Firfircoon" : "Active Cleared Leaves"}
+                     </span>
+                  </div>
+               </div>
+
+               {/* Card 4: Total Authorized Days Off */}
+               <div className="p-4 sm:p-5 rounded-2xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 relative overflow-hidden group">
+                  <div className="flex items-center justify-between mb-2">
+                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        {theme?.language === "so" ? "Wadarta Maalmaha" : "Authorized Days Off"}
+                     </span>
+                     <div className="p-2.5 rounded-xl bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400">
+                        <Clock size={18} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono text-purple-600 dark:text-purple-400">
+                     {leaveStats.totalDaysTaken} <span className="text-xs font-bold text-slate-400 uppercase">{theme?.language === "so" ? "Maalmood" : "Days"}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-slate-400 truncate">
+                     <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
+                     <span>{theme?.language === "so" ? "Wadarta Maalmaha Fasaxa" : "Cumulative Approved Days"}</span>
+                  </div>
+               </div>
+            </div>
+
+            {/* Filter & Actions Responsive Toolbar */}
+            <div className="bg-white/95 dark:bg-slate-900/80 p-2.5 sm:p-3.5 lg:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3 lg:gap-4 transition-all">
+               {/* Search bar + count pill */}
+               <div className="flex flex-row items-center gap-2 sm:gap-3 flex-1 min-w-0 w-full lg:w-auto">
+                  <div className="relative flex-1 min-w-0 group">
+                     <Search className={`absolute ${isRTL ? "right-3 sm:right-3.5" : "left-3 sm:left-3.5"} top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 dark:group-focus-within:text-indigo-400 transition-colors pointer-events-none`} size={16} />
+                     <input 
+                       type="text" 
+                       value={leaveSearchQuery}
+                       onChange={e => setLeaveSearchQuery(e.target.value)}
+                       placeholder={
+                         theme?.language === "so" 
+                           ? "Raadi codsi, shaqaale ama sabab..." 
+                           : theme?.language === "ar" 
+                           ? "البحث باسم الموظف أو السبب..." 
+                           : "Search staff name, reason, or dept..."
+                       } 
+                       className={`w-full h-10 sm:h-11 ${isRTL ? "pr-10 sm:pr-11 pl-9" : "pl-10 sm:pl-11 pr-9"} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 focus:bg-white dark:focus:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:truncate focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 dark:focus:border-indigo-400 outline-none transition-all shadow-xs`}
+                     />
+                     {leaveSearchQuery && (
+                       <button
+                         type="button"
+                         onClick={() => setLeaveSearchQuery("")}
+                         className={`absolute ${isRTL ? "left-2.5" : "right-2.5"} top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer`}
+                       >
+                         <X size={14} />
+                       </button>
+                     )}
+                  </div>
+                  
+                  {/* Count Pill */}
+                  <div className="h-10 sm:h-11 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 bg-slate-50 dark:bg-slate-800/90 rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-xs shrink-0 select-none">
+                     <Calendar size={15} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                     <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                       <span className="sm:hidden font-mono font-bold text-xs text-slate-700 dark:text-slate-200">{filteredLeaveRequests.length}</span>
+                       <span className="hidden sm:inline">{filteredLeaveRequests.length} {theme?.language === "so" ? "Codsi" : "Requests"}</span>
+                     </span>
+                  </div>
+               </div>
+
+               {/* Filter Dropdowns & Action Buttons */}
+               <div className="grid grid-cols-2 sm:flex sm:flex-row items-center gap-2 sm:gap-2.5 lg:gap-3 shrink-0 w-full lg:w-auto">
+                  {/* Status Filter */}
+                  <select
+                     value={leaveStatusFilter}
+                     onChange={e => setLeaveStatusFilter(e.target.value as any)}
+                     className={`h-10 sm:h-11 ${isRTL ? "pr-3 pl-8" : "pl-3 pr-8"} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs`}
+                  >
+                     <option value="All">{theme?.language === "so" ? "Dhammaan Xaaladaha" : "All Statuses"}</option>
+                     <option value="Pending">{getStatusLabel("Pending")}</option>
+                     <option value="Approved">{getStatusLabel("Approved")}</option>
+                     <option value="Rejected">{getStatusLabel("Rejected")}</option>
+                  </select>
+
+                  {/* Type Filter */}
+                  <select
+                     value={leaveTypeFilter}
+                     onChange={e => setLeaveTypeFilter(e.target.value)}
+                     className={`h-10 sm:h-11 ${isRTL ? "pr-3 pl-8" : "pl-3 pr-8"} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs`}
+                  >
+                     <option value="All">{theme?.language === "so" ? "Dhammaan Noocyada" : "All Leave Types"}</option>
+                     {["Annual", "Sick", "Casual", "Maternity", "Study", "Unpaid"].map(t => (
+                        <option key={t} value={t}>{getLeaveTypeLabel(t)}</option>
+                     ))}
+                  </select>
+
+                  {/* Import / Export Group */}
+                  {(canImportCurrent || canExportCurrent) && (
+                     <div className="col-span-2 sm:col-span-1 flex items-center justify-between bg-slate-50 dark:bg-slate-800/90 h-10 sm:h-11 px-1 rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-xs">
+                        {canImportCurrent && (
+                           <button 
+                              type="button"
+                              onClick={() => { setImportStep("input"); setIsImportModalOpen(true); }} 
+                              className="px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-white dark:hover:bg-slate-700 transition-all flex items-center gap-1.5 cursor-pointer"
+                              title={t("bulkImport")}
+                           >
+                              <TableProperties size={14} />
+                              <span className="hidden md:inline">{t("bulkImport")}</span>
+                           </button>
+                        )}
+                        {canImportCurrent && canExportCurrent && <div className="w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1" />}
+                        {canExportCurrent && (
+                           <div className="relative">
+                              <button 
+                                 type="button"
+                                 onClick={() => setIsExportMenuOpen(!isExportMenuOpen)} 
+                                 className="px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition-all flex items-center gap-1.5 cursor-pointer"
+                              >
+                                 <Download size={14} />
+                                 <span>{t("exportLabel")}</span>
+                                 <ChevronDown size={11} className={`transition-transform ${isExportMenuOpen ? "rotate-180" : ""}`} />
+                              </button>
+                              {isExportMenuOpen && (
+                                 <div className={`absolute top-full ${isRTL ? "left-0" : "right-0"} mt-2 w-44 bg-white dark:bg-slate-800 rounded-xl shadow-xl z-30 border border-slate-100 dark:border-slate-700 p-1 animate-in fade-in zoom-in-95`}>
+                                    <button onClick={handleExportCSV} className={`w-full ${isRTL ? "text-right" : "text-left"} px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors flex items-center gap-2`}>
+                                       <FileSpreadsheet size={13} className="text-emerald-500" />
+                                       <span>{t("exportCsv")}</span>
+                                    </button>
+                                    <button onClick={handleExportPDF} className={`w-full ${isRTL ? "text-right" : "text-left"} px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors flex items-center gap-2`}>
+                                       <FileDown size={13} className="text-rose-500" />
+                                       <span>{t("exportPdf")}</span>
+                                    </button>
+                                 </div>
+                              )}
+                           </div>
+                        )}
+                     </div>
+                  )}
+
+                  {/* New Request Button */}
+                  {canWriteCurrent && (
+                     <Button 
+                        onClick={() => { 
+                           setEditingLeaveId(null); 
+                           setLeaveFormData({ employeeId: "", type: "Annual", startDate: "", endDate: "", reason: "", status: "Pending" }); 
+                           setIsLeaveModalOpen(true); 
+                        }} 
+                        className="col-span-2 sm:col-span-1 h-10 sm:h-11 px-3.5 sm:px-5 rounded-xl sm:rounded-2xl shadow-sm sm:shadow-md shadow-indigo-600/20 bg-indigo-600 hover:bg-indigo-700 text-white font-bold uppercase text-[10px] sm:text-xs tracking-wider transition-all active:scale-95 group flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                     >
+                        <Plus size={16} className="group-hover:rotate-90 transition-transform shrink-0" />
+                        <span className="truncate">{t("newRequestBtn")}</span>
+                     </Button>
+                  )}
+               </div>
+            </div>
+
+            {/* Leave Requests Table Container */}
+            <div className="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-slate-700 shadow-sm overflow-hidden">
                <div className="overflow-x-auto">
-                 <table className={`w-full ${isRTL ? 'text-right' : 'text-left'}`}>
-                    <thead className="bg-gray-50 dark:bg-slate-900/50 border-b dark:border-slate-700">
+                 <table className={`w-full ${isRTL ? "text-right" : "text-left"} border-collapse`}>
+                    <thead className="bg-slate-50/80 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-700/80">
                        <tr>
-                          <th className="px-8 py-5 text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('colEmployee')}</th>
-                          <th className="px-6 py-5 text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('colType')}</th>
-                          <th className="px-6 py-5 text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('colDuration')}</th>
-                          <th className="px-6 py-5 text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('colStatus')}</th>
-                          <th className={`px-6 py-5 text-[10px] font-black text-gray-400 uppercase tracking-widest ${isRTL ? 'text-left' : 'text-right'}`}>{t('colActions')}</th>
+                          <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t("colEmployee")}</th>
+                          <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t("colType")}</th>
+                          <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t("colDuration")}</th>
+                          <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{theme?.language === "so" ? "Sababta" : "Reason / Notes"}</th>
+                          <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t("colStatus")}</th>
+                          <th className={`px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap ${isRTL ? "text-left" : "text-right"}`}>{t("colActions")}</th>
                        </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-50 dark:divide-slate-700">
-                       {leaveRequests.map(leave => {
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
+                       {filteredLeaveRequests.map(leave => {
                           const emp = instructors.find(i => i.id === leave.employeeId);
+                          const typeBadgeClass = (() => {
+                             switch (leave.type) {
+                                case "Annual": return "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border-blue-200/80 dark:border-blue-800/60";
+                                case "Sick": return "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/60";
+                                case "Casual": return "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60";
+                                case "Maternity": return "bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300 border-purple-200/80 dark:border-purple-800/60";
+                                case "Study": return "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-800/60";
+                                default: return "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700";
+                             }
+                          })();
+
                           return (
-                             <tr key={leave.id} className="hover:bg-gray-50 dark:hover:bg-slate-700/20 transition-colors">
-                                <td className="px-8 py-4">
+                             <tr 
+                               key={leave.id} 
+                               onClick={() => setViewingLeaveDetail(leave)}
+                               className="hover:bg-indigo-50/30 dark:hover:bg-slate-700/30 transition-colors cursor-pointer group"
+                             >
+                                {/* Column 1: Employee */}
+                                <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
                                    <div className="flex items-center gap-3">
-                                      <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-xs overflow-hidden shrink-0">
+                                      <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-indigo-100 dark:border-indigo-800/60 group-hover:scale-105 transition-transform">
                                          {emp?.avatarUrl ? (
                                             <img src={emp.avatarUrl} alt="" className="w-full h-full object-cover" />
                                          ) : (
-                                            <span>{emp?.firstName[0] || '?'}</span>
+                                            <span>{emp?.firstName[0] || "?"}</span>
                                          )}
                                       </div>
-                                      <div>
-                                         <p className="text-sm font-bold text-gray-900 dark:text-white">{emp ? `${emp.firstName} ${emp.lastName}` : (isRTL ? 'غير معروف' : 'Unknown')}</p>
-                                         <p className="text-[10px] text-gray-400">{t('appliedOnLabel').replace('{date}', leave.appliedOn)}</p>
+                                      <div className="min-w-0">
+                                         <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
+                                            {emp ? `${emp.firstName} ${emp.lastName}` : (isRTL ? "غير معروف" : "Unknown")}
+                                         </p>
+                                         <p className="text-[10px] text-slate-400 truncate">
+                                            {emp?.faculty ? getLocalizedDepartment(emp.faculty) : t("appliedOnLabel").replace("{date}", leave.appliedOn)}
+                                         </p>
                                       </div>
                                    </div>
                                 </td>
-                                <td className="px-6 py-4"><span className="text-xs font-bold text-gray-700 dark:text-gray-300">{getLeaveTypeLabel(leave.type)}</span></td>
-                                <td className="px-6 py-4">
-                                   <span className="text-xs font-mono font-bold text-gray-500">
-                                      <span dir="ltr">{leave.startDate} → {leave.endDate}</span> ({leave.days} {isRTL ? 'أيام' : 'd'})
+
+                                {/* Column 2: Leave Type */}
+                                <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
+                                   <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${typeBadgeClass}`}>
+                                      {getLeaveTypeLabel(leave.type)}
                                    </span>
                                 </td>
-                                <td className="px-6 py-4">
-                                   <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${leave.status === 'Approved' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400' : leave.status === 'Rejected' ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400' : 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400'}`}>
-                                      {getStatusLabel(leave.status)}
-                                   </span>
-                                </td>
-                                <td className={`px-6 py-4 ${isRTL ? 'text-left' : 'text-right'}`}>
-                                   {leave.status === 'Pending' && (
-                                      <div className={`flex ${isRTL ? 'justify-start' : 'justify-end'} gap-2`}>
-                                         <button onClick={() => updateLeaveRequest({...leave, status: 'Approved'})} className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-400" title={getStatusLabel('Approved')}><CheckCircle2 size={16}/></button>
-                                         <button onClick={() => updateLeaveRequest({...leave, status: 'Rejected'})} className="p-1.5 bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400" title={getStatusLabel('Rejected')}><XCircle size={16}/></button>
+
+                                {/* Column 3: Duration & Dates */}
+                                <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
+                                   <div className="space-y-0.5">
+                                      <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-slate-700 dark:text-slate-300">
+                                         <Calendar size={13} className="text-slate-400 shrink-0" />
+                                         <span dir="ltr">{leave.startDate} → {leave.endDate}</span>
                                       </div>
-                                   )}
-                                   {leave.status !== 'Pending' && <button onClick={() => deleteLeaveRequest(leave.id)} className="text-gray-400 hover:text-rose-600 transition-colors"><Trash2 size={16}/></button>}
+                                      <div className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                                         {leave.days} {theme?.language === "so" ? "Maalmood" : isRTL ? "أيام" : "days"}
+                                      </div>
+                                   </div>
+                                </td>
+
+                                {/* Column 4: Reason / Notes */}
+                                <td className="px-4 sm:px-6 py-3.5 max-w-[200px] sm:max-w-xs truncate">
+                                   <p className="text-xs text-slate-600 dark:text-slate-300 font-medium truncate" title={leave.reason}>
+                                      {leave.reason || "—"}
+                                   </p>
+                                   <p className="text-[10px] text-slate-400">
+                                      {t("appliedOnLabel").replace("{date}", leave.appliedOn)}
+                                   </p>
+                                </td>
+
+                                {/* Column 5: Status */}
+                                <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
+                                   <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                                      leave.status === "Approved" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60" :
+                                      leave.status === "Rejected" ? "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/60" :
+                                      "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60"
+                                   }`}>
+                                      <span className={`w-1.5 h-1.5 rounded-full ${leave.status === "Approved" ? "bg-emerald-500" : leave.status === "Rejected" ? "bg-rose-500" : "bg-amber-500 animate-ping"}`} />
+                                      <span>{getStatusLabel(leave.status)}</span>
+                                   </span>
+                                </td>
+
+                                {/* Column 6: Actions */}
+                                <td className={`px-4 sm:px-6 py-3.5 whitespace-nowrap ${isRTL ? "text-left" : "text-right"}`} onClick={e => e.stopPropagation()}>
+                                   <div className={`flex items-center ${isRTL ? "justify-start" : "justify-end"} gap-1.5`}>
+                                      <button 
+                                         type="button"
+                                         onClick={() => setViewingLeaveDetail(leave)}
+                                         className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                                         title={theme?.language === "so" ? "Eeg Faahfaahinta" : "View Details"}
+                                      >
+                                         <Eye size={15} />
+                                      </button>
+                                      
+                                      {leave.status === "Pending" && canUpdateCurrent && (
+                                         <>
+                                            <button 
+                                               type="button"
+                                               onClick={() => updateLeaveRequest({...leave, status: "Approved"})} 
+                                               className="p-1.5 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-400 rounded-lg transition-colors cursor-pointer" 
+                                               title={getStatusLabel("Approved")}
+                                            >
+                                               <CheckCircle2 size={15} />
+                                            </button>
+                                            <button 
+                                               type="button"
+                                               onClick={() => updateLeaveRequest({...leave, status: "Rejected"})} 
+                                               className="p-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 rounded-lg transition-colors cursor-pointer" 
+                                               title={getStatusLabel("Rejected")}
+                                            >
+                                               <XCircle size={15} />
+                                            </button>
+                                         </>
+                                      )}
+
+                                      {leave.status !== "Pending" && canWriteCurrent && (
+                                         <button 
+                                            type="button"
+                                            onClick={() => deleteLeaveRequest(leave.id)} 
+                                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
+                                            title={t("deleteLabel") || "Delete"}
+                                         >
+                                            <Trash2 size={15} />
+                                         </button>
+                                      )}
+                                   </div>
                                 </td>
                              </tr>
                           );
                        })}
+
+                       {filteredLeaveRequests.length === 0 && (
+                          <tr>
+                             <td colSpan={6} className="py-16 text-center text-slate-400">
+                                <div className="max-w-xs mx-auto space-y-2">
+                                   <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-2">
+                                      <CalendarDays size={24} />
+                                   </div>
+                                   <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                                      {theme?.language === "so" ? "Ma jiraan codsiyo fasax oo la helay" : "No leave requests found"}
+                                   </p>
+                                   <p className="text-xs text-slate-400">
+                                      {theme?.language === "so" ? "Wax ka beddel raadinta ama xaaladda aad dooratay." : "Try adjusting your search query or filter selection."}
+                                   </p>
+                                </div>
+                             </td>
+                          </tr>
+                       )}
                     </tbody>
                  </table>
                </div>
             </div>
          </div>
       )}
-
+      
       {/* RECRUITMENT TAB */}
       {activeTab === 'Recruitment' && (
-         <div className="space-y-6 animate-in slide-in-from-right-4">
-            <div className="flex justify-between items-center bg-gray-50 dark:bg-slate-900/50 p-4 rounded-[2rem] border border-gray-100 dark:border-slate-800 shadow-inner">
-               <div className="flex items-center gap-4">
-                  <h3 className="text-xl font-black text-gray-900 dark:text-white mx-2">{t('activeVacanciesHeader')}</h3>
+         <div className="space-y-4 sm:space-y-6 animate-in slide-in-from-right-4">
+            
+            {/* Top Stat Summary Grid (Interactive KPI Cards) */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5">
+               {/* Card 1: Total Vacancies */}
+               <div 
+                  onClick={() => setVacancyStatusFilter('All')}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group select-none ${
+                     vacancyStatusFilter === 'All'
+                        ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20 border-indigo-500'
+                        : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-600'
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${vacancyStatusFilter === 'All' ? 'text-indigo-100' : 'text-slate-400'}`}>
+                        {theme?.language === 'so' ? 'Wadarta Boosaska' : isRTL ? 'إجمالي الوظائف' : 'Total Vacancies'}
+                     </span>
+                     <div className={`p-2.5 rounded-xl transition-colors ${
+                        vacancyStatusFilter === 'All'
+                           ? 'bg-indigo-700/60 text-white'
+                           : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400'
+                     }`}>
+                        <Briefcase size={18} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono">
+                     {vacancyStats.total}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold truncate">
+                     <span className={`w-1.5 h-1.5 rounded-full ${vacancyStatusFilter === 'All' ? 'bg-white' : 'bg-indigo-500'}`} />
+                     <span className={vacancyStatusFilter === 'All' ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'}>
+                        {theme?.language === 'so' ? 'Dhammaan Jagooyinka' : isRTL ? 'كافة الشواغر المسجلة' : 'All Listed Positions'}
+                     </span>
+                  </div>
+               </div>
+
+               {/* Card 2: Open / Active Vacancies */}
+               <div 
+                  onClick={() => setVacancyStatusFilter('Open')}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group select-none ${
+                     vacancyStatusFilter === 'Open'
+                        ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20 border-emerald-500'
+                        : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-emerald-300 dark:hover:border-emerald-600'
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${vacancyStatusFilter === 'Open' ? 'text-emerald-100' : 'text-slate-400'}`}>
+                        {theme?.language === 'so' ? 'Boosaska Furan' : isRTL ? 'الوظائف المتاحة' : 'Active Openings'}
+                     </span>
+                     <div className={`p-2.5 rounded-xl transition-colors relative ${
+                        vacancyStatusFilter === 'Open'
+                           ? 'bg-emerald-700/60 text-white'
+                           : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400'
+                     }`}>
+                        <Zap size={18} />
+                        <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                     </div>
+                  </div>
+                  <div className={`text-2xl sm:text-3xl font-black font-mono ${vacancyStatusFilter === 'Open' ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                     {vacancyStats.open}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold truncate">
+                     <span className={`w-1.5 h-1.5 rounded-full ${vacancyStatusFilter === 'Open' ? 'bg-white' : 'bg-emerald-500'}`} />
+                     <span className={vacancyStatusFilter === 'Open' ? 'text-emerald-100' : 'text-emerald-600 dark:text-emerald-400'}>
+                        {theme?.language === 'so' ? 'U Furan Codsiyada' : isRTL ? 'استقبال الطلبات جاري' : 'Actively Hiring'}
+                     </span>
+                  </div>
+               </div>
+
+               {/* Card 3: Total Candidates / Applicants */}
+               <div className="p-4 sm:p-5 rounded-2xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 relative overflow-hidden group">
+                  <div className="flex items-center justify-between mb-2">
+                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        {theme?.language === 'so' ? 'Wadarta Codsadayaasha' : isRTL ? 'إجمالي المتقدمين' : 'Total Applicants'}
+                     </span>
+                     <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+                        <Users size={18} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono text-blue-600 dark:text-blue-400">
+                     {vacancyStats.totalApplicants}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-slate-400 truncate">
+                     <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                     <span>
+                        {theme?.language === 'so' ? 'Dossiers & CV-yada la helay' : isRTL ? 'ملفات السير الذاتية المستلمة' : 'Dossiers & CVs received'}
+                     </span>
+                  </div>
+               </div>
+
+               {/* Card 4: Closed / Archived */}
+               <div 
+                  onClick={() => setVacancyStatusFilter('Closed')}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group select-none ${
+                     vacancyStatusFilter === 'Closed'
+                        ? 'bg-slate-800 text-white shadow-md border-slate-700'
+                        : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 hover:border-slate-400'
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${vacancyStatusFilter === 'Closed' ? 'text-slate-300' : 'text-slate-400'}`}>
+                        {theme?.language === 'so' ? 'Xiran / Qabyo' : isRTL ? 'مغلقة ومسودات' : 'Closed & Drafts'}
+                     </span>
+                     <div className={`p-2.5 rounded-xl transition-colors ${
+                        vacancyStatusFilter === 'Closed'
+                           ? 'bg-slate-700 text-white'
+                           : 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400'
+                     }`}>
+                        <Hourglass size={18} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono">
+                     {vacancyStats.closed + vacancyStats.draft}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold truncate">
+                     <span className={`w-1.5 h-1.5 rounded-full ${vacancyStatusFilter === 'Closed' ? 'bg-amber-400' : 'bg-slate-400'}`} />
+                     <span className={vacancyStatusFilter === 'Closed' ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400'}>
+                        {theme?.language === 'so' ? 'Shaqada la xiray ama qabyada ah' : isRTL ? 'وظائف مغلقة أو مسودات' : 'Filled or Archived'}
+                     </span>
+                  </div>
+               </div>
+            </div>
+
+            {/* Filter & Actions Responsive Toolbar */}
+            <div className="bg-white/95 dark:bg-slate-900/80 p-2.5 sm:p-3.5 lg:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3 lg:gap-4 transition-all">
+               {/* Search bar + count pill */}
+               <div className="flex flex-row items-center gap-2 sm:gap-3 flex-1 min-w-0 w-full lg:w-auto">
+                  <div className="relative flex-1 min-w-0 group">
+                     <Search className={`absolute ${isRTL ? 'right-3 sm:right-3.5' : 'left-3 sm:left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 dark:group-focus-within:text-indigo-400 transition-colors pointer-events-none`} size={16} />
+                     <input 
+                        type="text" 
+                        value={vacancySearchQuery}
+                        onChange={e => setVacancySearchQuery(e.target.value)}
+                        placeholder={
+                           theme?.language === 'so' 
+                              ? 'Raadi booska, waaxda, goobta ama shuruudaha...' 
+                              : isRTL 
+                              ? 'البحث في المسمى الوظيفي، القسم، أو الموقع...' 
+                              : 'Search job title, department, type or location...'
+                        } 
+                        className={`w-full h-10 sm:h-11 ${isRTL ? 'pr-10 sm:pr-11 pl-9' : 'pl-10 sm:pl-11 pr-9'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 focus:bg-white dark:focus:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:truncate focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 dark:focus:border-indigo-400 outline-none transition-all shadow-xs`}
+                     />
+                     {vacancySearchQuery && (
+                        <button
+                           type="button"
+                           onClick={() => setVacancySearchQuery('')}
+                           className={`absolute ${isRTL ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer`}
+                        >
+                           <X size={14} />
+                        </button>
+                     )}
+                  </div>
+                  
+                  {/* Count Pill */}
+                  <div className="h-10 sm:h-11 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 bg-slate-50 dark:bg-slate-800/90 rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-xs shrink-0 select-none">
+                     <Briefcase size={15} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                     <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        <span className="sm:hidden font-mono font-bold text-xs text-slate-700 dark:text-slate-200">{filteredJobVacancies.length}</span>
+                        <span className="hidden sm:inline">{filteredJobVacancies.length} {theme?.language === 'so' ? 'Jago' : isRTL ? 'وظيفة' : 'Vacancies'}</span>
+                     </span>
+                  </div>
+               </div>
+
+               {/* Filter Dropdowns & Action Buttons */}
+               <div className="grid grid-cols-2 sm:flex sm:flex-row items-center gap-2 sm:gap-2.5 lg:gap-3 shrink-0 w-full lg:w-auto">
+                  {/* Status Filter */}
+                  <select
+                     value={vacancyStatusFilter}
+                     onChange={e => setVacancyStatusFilter(e.target.value as any)}
+                     className={`h-10 sm:h-11 ${isRTL ? 'pr-3 pl-8' : 'pl-3 pr-8'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs`}
+                  >
+                     <option value="All">{theme?.language === 'so' ? 'Dhammaan Xaaladaha' : isRTL ? 'كافة الحالات' : 'All Statuses'}</option>
+                     <option value="Open">{getStatusLabel('Open')}</option>
+                     <option value="Closed">{getStatusLabel('Closed')}</option>
+                     <option value="Draft">{getStatusLabel('Draft')}</option>
+                  </select>
+
+                  {/* Department Filter */}
+                  <select
+                     value={vacancyDeptFilter}
+                     onChange={e => setVacancyDeptFilter(e.target.value)}
+                     className={`h-10 sm:h-11 ${isRTL ? 'pr-3 pl-8' : 'pl-3 pr-8'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs`}
+                  >
+                     <option value="All">{theme?.language === 'so' ? 'Dhammaan Waaxyaha' : isRTL ? 'كافة الأقسام' : 'All Departments'}</option>
+                     {faculties.map(f => (
+                        <option key={f.id} value={f.name}>{getLocalizedDepartment(f.name)}</option>
+                     ))}
+                  </select>
+
+                  {/* Employment Type Filter */}
+                  <select
+                     value={vacancyTypeFilter}
+                     onChange={e => setVacancyTypeFilter(e.target.value)}
+                     className={`h-10 sm:h-11 ${isRTL ? 'pr-3 pl-8' : 'pl-3 pr-8'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs`}
+                  >
+                     <option value="All">{theme?.language === 'so' ? 'Dhammaan Noocyada' : isRTL ? 'كافة أنواع الدوام' : 'All Types'}</option>
+                     {['Full-time', 'Part-time', 'Contract'].map(tType => (
+                        <option key={tType} value={tType}>{getJobTypeLabel(tType)}</option>
+                     ))}
+                  </select>
+
+                  {/* Import / Export Group */}
                   {(canImportCurrent || canExportCurrent) && (
-                     <div className="flex bg-white dark:bg-slate-800 p-1 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm">
+                     <div className="col-span-2 sm:col-span-1 flex items-center justify-between bg-slate-50 dark:bg-slate-800/90 h-10 sm:h-11 px-1 rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-xs">
                         {canImportCurrent && (
-                           <button onClick={() => { setImportStep('input'); setIsImportModalOpen(true); }} className="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-all flex items-center gap-2 group">
-                              <TableProperties size={14} className="group-hover:rotate-12 transition-transform"/> {t('bulkImport')}
+                           <button 
+                              type="button"
+                              onClick={() => { setImportStep('input'); setIsImportModalOpen(true); }} 
+                              className="px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-white dark:hover:bg-slate-700 transition-all flex items-center gap-1.5 cursor-pointer"
+                              title={t('bulkImport')}
+                           >
+                              <TableProperties size={14} />
+                              <span className="hidden md:inline">{t('bulkImport')}</span>
                            </button>
                         )}
-                        {canImportCurrent && canExportCurrent && <div className="w-px bg-gray-200 dark:border-slate-700 mx-1"></div>}
+                        {canImportCurrent && canExportCurrent && <div className="w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1" />}
                         {canExportCurrent && (
                            <div className="relative">
-                              <button onClick={() => setIsExportMenuOpen(!isExportMenuOpen)} className="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-700 transition-all flex items-center gap-2">
-                                 <Download size={14} /> {t('exportLabel')} <ChevronDown size={12} className={`transition-transform ${isExportMenuOpen ? 'rotate-180' : ''}`} />
+                              <button 
+                                 type="button"
+                                 onClick={() => setIsExportMenuOpen(!isExportMenuOpen)} 
+                                 className="px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition-all flex items-center gap-1.5 cursor-pointer"
+                              >
+                                 <Download size={14} />
+                                 <span>{t('exportLabel')}</span>
+                                 <ChevronDown size={11} className={`transition-transform ${isExportMenuOpen ? 'rotate-180' : ''}`} />
                               </button>
                               {isExportMenuOpen && (
-                                 <div className={`absolute top-full ${isRTL ? 'right-0' : 'left-0'} mt-2 w-40 bg-white dark:bg-slate-800 rounded-xl shadow-xl z-20 border border-gray-100 dark:border-slate-700 p-1`}>
-                                    <button onClick={handleExportCSV} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-3 py-2 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg`}>{t('exportCsv')}</button>
-                                    <button onClick={handleExportPDF} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-3 py-2 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg`}>{t('exportPdf')}</button>
+                                 <div className={`absolute top-full ${isRTL ? 'left-0' : 'right-0'} mt-2 w-44 bg-white dark:bg-slate-800 rounded-xl shadow-xl z-30 border border-slate-100 dark:border-slate-700 p-1 animate-in fade-in zoom-in-95`}>
+                                    <button onClick={handleExportCSV} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors flex items-center gap-2`}>
+                                       <FileSpreadsheet size={13} className="text-emerald-500" />
+                                       <span>{t('exportCsv')}</span>
+                                    </button>
+                                    <button onClick={handleExportPDF} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors flex items-center gap-2`}>
+                                       <FileDown size={13} className="text-rose-500" />
+                                       <span>{t('exportPdf')}</span>
+                                    </button>
+                                 </div>
+                              )}
+                           </div>
+                        )}
+                     </div>
+                  )}
+
+                  {/* Post Vacancy Action Button */}
+                  {canWriteCurrent && (
+                     <Button 
+                        onClick={() => { 
+                           setEditingVacancyId(null); 
+                           setVacancyFormData({
+                              title: '', 
+                              department: faculties[0]?.name || 'Cardiology', 
+                              type: 'Full-time', 
+                              location: 'Main Hospital / Tele-Consult', 
+                              status: 'Open', 
+                              postedDate: new Date().toISOString().split('T')[0], 
+                              closingDate: '', 
+                              description: ''
+                           }); 
+                           setIsVacancyModalOpen(true); 
+                        }} 
+                        className="col-span-2 sm:col-span-1 h-10 sm:h-11 px-3.5 sm:px-5 rounded-xl sm:rounded-2xl shadow-sm sm:shadow-md shadow-indigo-600/20 bg-indigo-600 hover:bg-indigo-700 text-white font-bold uppercase text-[10px] sm:text-xs tracking-wider transition-all active:scale-95 group flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                     >
+                        <Plus size={16} className="group-hover:rotate-90 transition-transform shrink-0" />
+                        <span className="truncate">{t('postVacancyBtn')}</span>
+                     </Button>
+                  )}
+               </div>
+            </div>
+
+            {/* Vacancies Responsive Card Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 lg:gap-6">
+               {filteredJobVacancies.map(job => {
+                  const statusBadgeClass = (() => {
+                     switch (job.status) {
+                        case 'Open': return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60';
+                        case 'Closed': return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+                        case 'Draft': return 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60';
+                        default: return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200';
+                     }
+                  })();
+
+                  const typeBadgeClass = (() => {
+                     switch (job.type) {
+                        case 'Full-time': return 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border-blue-200/80 dark:border-blue-800/60';
+                        case 'Part-time': return 'bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300 border-purple-200/80 dark:border-purple-800/60';
+                        case 'Contract': return 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60';
+                        default: return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200';
+                     }
+                  })();
+
+                  return (
+                     <div 
+                        key={job.id} 
+                        onClick={() => setViewingVacancyDetail(job)}
+                        className="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-slate-700/80 p-4 sm:p-5 shadow-xs hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-600 transition-all flex flex-col justify-between group cursor-pointer relative overflow-hidden"
+                     >
+                        <div>
+                           {/* Card Header Badges */}
+                           <div className="flex items-center justify-between gap-2 mb-3">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-600">
+                                    <Building2 size={11} className="text-slate-400 shrink-0" />
+                                    <span className="truncate max-w-[120px]">{getLocalizedDepartment(job.department)}</span>
+                                 </span>
+                                 <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-wider border ${typeBadgeClass}`}>
+                                    {getJobTypeLabel(job.type)}
+                                 </span>
+                              </div>
+                              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0 ${statusBadgeClass}`}>
+                                 <span className={`w-1.5 h-1.5 rounded-full ${job.status === 'Open' ? 'bg-emerald-500 animate-pulse' : job.status === 'Draft' ? 'bg-amber-500' : 'bg-slate-400'}`} />
+                                 <span>{getStatusLabel(job.status)}</span>
+                              </span>
+                           </div>
+
+                           {/* Job Title */}
+                           <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-1 mb-2">
+                              {job.title}
+                           </h4>
+
+                           {/* Meta Information: Location & Deadline */}
+                           <div className="space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+                              <div className="flex items-center gap-1.5">
+                                 <MapPin size={13} className="text-slate-400 shrink-0" />
+                                 <span className="truncate">{job.location || 'Main Hospital / Tele-Consult'}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                                 <Calendar size={13} className="text-slate-400 shrink-0" />
+                                 <span>
+                                    {theme?.language === 'so' ? 'Xiritaanka:' : isRTL ? 'تاريخ الإغلاق:' : 'Closing:'} {' '}
+                                    <strong className="text-slate-700 dark:text-slate-300">{job.closingDate || (theme?.language === 'so' ? 'Ilaa la buuxiyo' : 'Open until filled')}</strong>
+                                 </span>
+                              </div>
+                           </div>
+
+                           {/* Description Preview */}
+                           {job.description && (
+                              <div className="mt-3 p-2.5 bg-slate-50/80 dark:bg-slate-900/40 rounded-xl border border-slate-100 dark:border-slate-800/80">
+                                 <p className="text-xs text-slate-600 dark:text-slate-300 font-medium line-clamp-2 leading-relaxed">
+                                    {job.description}
+                                 </p>
+                              </div>
+                           )}
+                        </div>
+
+                        {/* Card Footer: Applicants count + Actions */}
+                        <div className="border-t border-slate-100 dark:border-slate-700/70 pt-3.5 mt-4 flex items-center justify-between gap-2" onClick={e => e.stopPropagation()}>
+                           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/40 text-xs font-mono font-bold text-indigo-700 dark:text-indigo-300">
+                              <Users size={13} className="text-indigo-500" />
+                              <span>{job.applicantsCount}</span>
+                              <span className="text-[10px] font-sans font-bold uppercase text-indigo-500/80">
+                                 {theme?.language === 'so' ? 'Codsade' : isRTL ? 'متقدم' : 'Candidates'}
+                              </span>
+                           </div>
+
+                           <div className="flex items-center gap-1">
+                              <button 
+                                 type="button"
+                                 onClick={() => setViewingVacancyDetail(job)}
+                                 className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                                 title={theme?.language === 'so' ? 'Eeg Faahfaahinta' : 'View Details'}
+                              >
+                                 <Eye size={15} />
+                              </button>
+
+                              {canUpdateCurrent && (
+                                 <button 
+                                    type="button"
+                                    onClick={() => { 
+                                       setEditingVacancyId(job.id); 
+                                       setVacancyFormData(job); 
+                                       setIsVacancyModalOpen(true); 
+                                    }} 
+                                    className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                                    title={t('editLabel') || 'Edit'}
+                                 >
+                                    <Pencil size={15} />
+                                 </button>
+                              )}
+
+                              {canWriteCurrent && (
+                                 <button 
+                                    type="button"
+                                    onClick={() => deleteJobVacancy(job.id)} 
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                    title={t('deleteLabel') || 'Delete'}
+                                 >
+                                    <Trash2 size={15} />
+                                 </button>
+                              )}
+                           </div>
+                        </div>
+                     </div>
+                  );
+               })}
+            </div>
+
+            {/* Empty State */}
+            {filteredJobVacancies.length === 0 && (
+               <div className="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-slate-700/80 p-8 sm:p-12 text-center shadow-xs">
+                  <div className="max-w-md mx-auto space-y-3">
+                     <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-2 border border-indigo-100 dark:border-indigo-900/40 shadow-inner">
+                        <Briefcase size={26} />
+                     </div>
+                     <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                        {theme?.language === 'so' ? 'Ma jiraan boosas shaqo oo la helay' : isRTL ? 'لم يتم العثور على وظائف مطابقة' : 'No job vacancies found'}
+                     </h4>
+                     <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                        {theme?.language === 'so' 
+                           ? 'Wax ka beddel raadinta ama shaandhooyinka xaaladda, waaxda ama nooca shaqada.' 
+                           : isRTL 
+                           ? 'يرجى تجربة تعديل معايير البحث أو تصفية الحالات والأقسام.' 
+                           : 'Try adjusting your search criteria, status, department or employment type filters.'}
+                     </p>
+                     {(vacancySearchQuery || vacancyDeptFilter !== 'All' || vacancyStatusFilter !== 'All' || vacancyTypeFilter !== 'All') && (
+                        <div className="pt-2">
+                           <Button 
+                              variant="secondary"
+                              onClick={() => {
+                                 setVacancySearchQuery('');
+                                 setVacancyDeptFilter('All');
+                                 setVacancyStatusFilter('All');
+                                 setVacancyTypeFilter('All');
+                              }}
+                              className="text-xs font-bold"
+                           >
+                              {theme?.language === 'so' ? 'Dib u deji Shaandhada' : isRTL ? 'إعادة ضبط الفلاتر' : 'Reset Filters'}
+                           </Button>
+                        </div>
+                     )}
+                  </div>
+               </div>
+            )}
+
+         </div>
+      )}
+      
+      {/* PAYROLL TAB */}
+      {activeTab === 'Payroll' && (
+         <div className="space-y-6 sm:space-y-8 animate-in slide-in-from-right-4">
+            
+            {/* Top Interactive Metric Grid */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-5">
+               {/* Card 1: Monthly Commitment */}
+               <div className="p-4 sm:p-5 rounded-2xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 relative overflow-hidden group shadow-xs">
+                  <div className="flex items-center justify-between mb-2">
+                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        {theme?.language === 'so' ? 'Miisaaniyadda Bishan' : isRTL ? 'ميزانية الرواتب الشهرية' : 'Monthly Payroll'}
+                     </span>
+                     <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
+                        <DollarSign size={18} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+                     <span dir="ltr">${stats.totalSalary.toLocaleString()}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                     <span>
+                        {theme?.language === 'so' ? 'Wadarta mushaharka aasaasiga ah' : isRTL ? 'إجمالي الرواتب الأساسية' : 'Total base staff remuneration'}
+                     </span>
+                  </div>
+               </div>
+
+               {/* Card 2: Eligible Active Personnel */}
+               <div className="p-4 sm:p-5 rounded-2xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 relative overflow-hidden group shadow-xs">
+                  <div className="flex items-center justify-between mb-2">
+                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        {theme?.language === 'so' ? 'Shaqaalaha Xaqa u Leh' : isRTL ? 'الموظفون المستحقون' : 'Eligible Personnel'}
+                     </span>
+                     <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
+                        <Users size={18} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono text-indigo-600 dark:text-indigo-400">
+                     {activeEmployees.length}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                     <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                     <span>
+                        {theme?.language === 'so' ? 'Shaqaale firfircoon' : isRTL ? 'موظف نشط في المسير' : 'Active payroll recipients'}
+                     </span>
+                  </div>
+               </div>
+
+               {/* Card 3: Average Compensation */}
+               <div className="p-4 sm:p-5 rounded-2xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 relative overflow-hidden group shadow-xs">
+                  <div className="flex items-center justify-between mb-2">
+                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        {theme?.language === 'so' ? 'Celceliska Mushaharka' : isRTL ? 'متوسط الراتب' : 'Average Pay'}
+                     </span>
+                     <div className="p-2.5 rounded-xl bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400">
+                        <Wallet size={18} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono text-purple-600 dark:text-purple-400">
+                     <span dir="ltr">${payrollStats.avgSalary.toLocaleString()}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                     <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
+                     <span>
+                        {theme?.language === 'so' ? 'Shaqaale kasta bishii' : isRTL ? 'لكل موظف شهرياً' : 'Per active employee'}
+                     </span>
+                  </div>
+               </div>
+
+               {/* Card 4: Historical Disbursed Amount */}
+               <div className="p-4 sm:p-5 rounded-2xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200/90 dark:border-slate-700 relative overflow-hidden group shadow-xs">
+                  <div className="flex items-center justify-between mb-2">
+                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        {theme?.language === 'so' ? 'Guud ahaan La Bixiyay' : isRTL ? 'إجمالي المصروفات السابقة' : 'Total Disbursed'}
+                     </span>
+                     <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+                        <Receipt size={18} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono text-blue-600 dark:text-blue-400">
+                     <span dir="ltr">${payrollStats.totalDisbursedAllTime.toLocaleString()}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                     <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                     <span>
+                        {payrollHistory.length} {theme?.language === 'so' ? 'voucher oo la xareeyay' : isRTL ? 'سند صرف مؤرشف' : 'settled vouchers'}
+                     </span>
+                  </div>
+               </div>
+            </div>
+
+            {/* Hero Action Banner */}
+            <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-indigo-900 p-5 sm:p-7 md:p-8 rounded-2xl sm:rounded-[2.5rem] text-white shadow-xl relative overflow-hidden border border-indigo-800/40">
+               <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                  <div className="space-y-2 max-w-2xl">
+                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-[10px] sm:text-xs font-bold text-indigo-200 uppercase tracking-wider backdrop-blur-xs">
+                        <CheckCircle2 size={13} className="text-emerald-400" />
+                        <span>{theme?.language === 'so' ? 'Xarunta Dhexe ee Mushaharka' : isRTL ? 'نظام مسير الرواتب المعتمد' : 'Institutional Payroll Engine'}</span>
+                        <span className="opacity-40">•</span>
+                        <span>{payrollMonth}</span>
+                     </div>
+                     <h3 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight">
+                        {t('payrollCenterHeader')}
+                     </h3>
+                     <p className="text-xs sm:text-sm text-indigo-100/80 leading-relaxed font-normal">
+                        {t('payrollReadyNotice').replace('{n}', String(activeEmployees.length))} {' '}
+                        {theme?.language === 'so' ? 'Bixinta xigta waxay ku beegan tahay 28-ka bishan.' : isRTL ? 'موعد الصرف القادم: 28 من الشهر الحالي.' : 'Disbursement scheduled for 28th.'}
+                     </p>
+                     
+                     <div className="pt-2 flex flex-wrap items-center gap-4 text-xs font-medium text-indigo-200/90">
+                        <div className="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-xl backdrop-blur-xs">
+                           <Clock size={13} className="text-amber-400" />
+                           <span>{theme?.language === 'so' ? 'Taariikhda Bixinta:' : isRTL ? 'موعد الصرف:' : 'Next Pay Date:'} <strong>{isRTL ? '28 من الشهر' : '28th'}</strong></span>
+                        </div>
+                        <div className="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-xl backdrop-blur-xs">
+                           <DollarSign size={13} className="text-emerald-400" />
+                           <span>{theme?.language === 'so' ? 'Wadarta Bishan:' : isRTL ? 'إجمالي الدفعة:' : 'Run Total:'} <strong className="font-mono">${stats.totalSalary.toLocaleString()}</strong></span>
+                        </div>
+                     </div>
+                  </div>
+
+                  {/* Hero Actions */}
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+                     {canWriteCurrent && (
+                        <Button 
+                           onClick={() => setIsPayrollModalOpen(true)} 
+                           className="h-11 sm:h-12 px-6 sm:px-8 bg-indigo-500 hover:bg-indigo-400 text-white rounded-xl sm:rounded-2xl font-black uppercase text-[11px] sm:text-xs tracking-wider shadow-lg shadow-indigo-600/30 transition-all active:scale-95 flex items-center justify-center gap-2 group cursor-pointer border-none"
+                        >
+                           <Zap size={16} className="group-hover:scale-110 transition-transform text-amber-300" />
+                           <span>{t('initiatePayrollRun')}</span>
+                        </Button>
+                     )}
+                     <button
+                        type="button"
+                        onClick={handleExportPDF}
+                        className="h-11 sm:h-12 px-5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl sm:rounded-2xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                     >
+                        <FileDown size={15} />
+                        <span>{theme?.language === 'so' ? 'Warbixinta PDF' : isRTL ? 'تقرير الرواتب' : 'Payroll Report'}</span>
+                     </button>
+                  </div>
+               </div>
+
+               {/* Watermark */}
+               <div className={`absolute -bottom-8 ${isRTL ? '-left-8' : '-right-8'} text-white/5 pointer-events-none transform -rotate-12`}>
+                  <Wallet size={240} />
+               </div>
+            </div>
+
+            {/* Filter & Actions Responsive Toolbar */}
+            <div className="bg-white/95 dark:bg-slate-900/80 p-2.5 sm:p-3.5 lg:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3 lg:gap-4 transition-all">
+               {/* Search bar + count pill */}
+               <div className="flex flex-row items-center gap-2 sm:gap-3 flex-1 min-w-0 w-full lg:w-auto">
+                  <div className="relative flex-1 min-w-0 group">
+                     <Search className={`absolute ${isRTL ? 'right-3 sm:right-3.5' : 'left-3 sm:left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 dark:group-focus-within:text-indigo-400 transition-colors pointer-events-none`} size={16} />
+                     <input 
+                        type="text" 
+                        value={payrollSearchQuery}
+                        onChange={e => setPayrollSearchQuery(e.target.value)}
+                        placeholder={
+                           theme?.language === 'so' 
+                              ? 'Raadi magaca shaqaalaha, sharaxaadda ama taariikhda...' 
+                              : isRTL 
+                              ? 'البحث باسم الموظف، الوصف، أو التاريخ...' 
+                              : 'Search beneficiary name, description, date...'
+                        } 
+                        className={`w-full h-10 sm:h-11 ${isRTL ? 'pr-10 sm:pr-11 pl-9' : 'pl-10 sm:pl-11 pr-9'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 focus:bg-white dark:focus:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:truncate focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 dark:focus:border-indigo-400 outline-none transition-all shadow-xs`}
+                     />
+                     {payrollSearchQuery && (
+                        <button
+                           type="button"
+                           onClick={() => setPayrollSearchQuery('')}
+                           className={`absolute ${isRTL ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer`}
+                        >
+                           <X size={14} />
+                        </button>
+                     )}
+                  </div>
+                  
+                  {/* Count Pill */}
+                  <div className="h-10 sm:h-11 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 bg-slate-50 dark:bg-slate-800/90 rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-xs shrink-0 select-none">
+                     <Receipt size={15} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                     <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        <span className="sm:hidden font-mono font-bold text-xs text-slate-700 dark:text-slate-200">{filteredPayrollHistory.length}</span>
+                        <span className="hidden sm:inline">{filteredPayrollHistory.length} {theme?.language === 'so' ? 'Diiwaan' : isRTL ? 'سجل' : 'Vouchers'}</span>
+                     </span>
+                  </div>
+               </div>
+
+               {/* Filter Dropdowns & Action Buttons */}
+               <div className="grid grid-cols-2 sm:flex sm:flex-row items-center gap-2 sm:gap-2.5 lg:gap-3 shrink-0 w-full lg:w-auto">
+                  {/* Department Filter */}
+                  <select
+                     value={payrollDeptFilter}
+                     onChange={e => setPayrollDeptFilter(e.target.value)}
+                     className={`h-10 sm:h-11 ${isRTL ? 'pr-3 pl-8' : 'pl-3 pr-8'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs`}
+                  >
+                     <option value="All">{theme?.language === 'so' ? 'Dhammaan Waaxyaha' : isRTL ? 'كافة الأقسام' : 'All Departments'}</option>
+                     {faculties.map(f => (
+                        <option key={f.id} value={f.name}>{getLocalizedDepartment(f.name)}</option>
+                     ))}
+                  </select>
+
+                  {/* Sort Order */}
+                  <select
+                     value={payrollSort}
+                     onChange={e => setPayrollSort(e.target.value as any)}
+                     className={`h-10 sm:h-11 ${isRTL ? 'pr-3 pl-8' : 'pl-3 pr-8'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs`}
+                  >
+                     <option value="newest">{theme?.language === 'so' ? 'Ugu Dambeeyay' : isRTL ? 'الأحدث أولاً' : 'Newest Date'}</option>
+                     <option value="oldest">{theme?.language === 'so' ? 'Ugu Horreeyay' : isRTL ? 'الأقدم أولاً' : 'Oldest Date'}</option>
+                     <option value="highest">{theme?.language === 'so' ? 'Qaddarka Sare' : isRTL ? 'الأعلى مبلغاً' : 'Highest Amount'}</option>
+                     <option value="lowest">{theme?.language === 'so' ? 'Qaddarka Hoose' : isRTL ? 'الأقل مبلغاً' : 'Lowest Amount'}</option>
+                  </select>
+
+                  {/* Import / Export Group */}
+                  {(canImportCurrent || canExportCurrent) && (
+                     <div className="col-span-2 sm:col-span-1 flex items-center justify-between bg-slate-50 dark:bg-slate-800/90 h-10 sm:h-11 px-1 rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-xs">
+                        {canImportCurrent && (
+                           <button 
+                              type="button"
+                              onClick={() => { setImportStep('input'); setIsImportModalOpen(true); }} 
+                              className="px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-white dark:hover:bg-slate-700 transition-all flex items-center gap-1.5 cursor-pointer"
+                              title={t('bulkImport')}
+                           >
+                              <TableProperties size={14} />
+                              <span className="hidden md:inline">{t('bulkImport')}</span>
+                           </button>
+                        )}
+                        {canImportCurrent && canExportCurrent && <div className="w-px h-5 bg-slate-200 dark:bg-slate-700 mx-1" />}
+                        {canExportCurrent && (
+                           <div className="relative">
+                              <button 
+                                 type="button"
+                                 onClick={() => setIsExportMenuOpen(!isExportMenuOpen)} 
+                                 className="px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition-all flex items-center gap-1.5 cursor-pointer"
+                              >
+                                 <Download size={14} />
+                                 <span>{t('exportLabel')}</span>
+                                 <ChevronDown size={11} className={`transition-transform ${isExportMenuOpen ? 'rotate-180' : ''}`} />
+                              </button>
+                              {isExportMenuOpen && (
+                                 <div className={`absolute top-full ${isRTL ? 'left-0' : 'right-0'} mt-2 w-44 bg-white dark:bg-slate-800 rounded-xl shadow-xl z-30 border border-slate-100 dark:border-slate-700 p-1 animate-in fade-in zoom-in-95`}>
+                                    <button onClick={handleExportCSV} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors flex items-center gap-2`}>
+                                       <FileSpreadsheet size={13} className="text-emerald-500" />
+                                       <span>{t('exportCsv')}</span>
+                                    </button>
+                                    <button onClick={handleExportPDF} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors flex items-center gap-2`}>
+                                       <FileDown size={13} className="text-rose-500" />
+                                       <span>{t('exportPdf')}</span>
+                                    </button>
                                  </div>
                               )}
                            </div>
@@ -1161,113 +2947,151 @@ export const HR = () => {
                      </div>
                   )}
                </div>
-               {canWriteCurrent && (
-                  <Button onClick={() => { setEditingVacancyId(null); setVacancyFormData({title: '', department: faculties[0]?.name || 'Cardiology', type: 'Full-time', location: 'Main Hospital / Tele-Consult', status: 'Open', postedDate: new Date().toISOString().split('T')[0], closingDate: '', description: ''}); setIsVacancyModalOpen(true); }} className="rounded-xl h-12 px-6 bg-indigo-600 text-white font-black uppercase text-[10px] tracking-wider shadow-lg shadow-indigo-600/20 flex items-center gap-2"><Plus size={16}/> {t('postVacancyBtn')}</Button>
-               )}
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-               {jobVacancies.map(job => (
-                  <div key={job.id} className="bg-white dark:bg-slate-800 p-6 rounded-[2rem] border border-gray-100 dark:border-slate-700 shadow-sm hover:shadow-lg transition-all relative overflow-hidden group">
-                     <div className="flex justify-between items-start mb-4">
-                        <div className="p-3 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-2xl"><Briefcase size={24}/></div>
-                        <span className={`px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest ${job.status === 'Open' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400' : 'bg-gray-100 text-gray-500 dark:bg-slate-700 dark:text-gray-400'}`}>{getStatusLabel(job.status)}</span>
-                     </div>
-                     <h4 className="text-lg font-black text-gray-900 dark:text-white mb-1">{job.title}</h4>
-                     <p className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-4">{getLocalizedDepartment(job.department)} • {getJobTypeLabel(job.type)}</p>
-                     <div className="flex justify-between items-center text-xs text-gray-500 border-t dark:border-slate-700 pt-4">
-                        <span className="font-mono">{t('applicantsCountLabel').replace('{n}', '')}<strong className="text-indigo-600 dark:text-indigo-400">{job.applicantsCount}</strong></span>
-                        <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                           <button onClick={() => { setEditingVacancyId(job.id); setVacancyFormData(job); setIsVacancyModalOpen(true); }} className="p-2 bg-gray-50 dark:bg-slate-700 text-gray-500 dark:text-gray-300 rounded-lg hover:text-indigo-600"><Pencil size={14}/></button>
-                           <button onClick={() => deleteJobVacancy(job.id)} className="p-2 bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-lg hover:bg-rose-100"><Trash2 size={14}/></button>
-                        </div>
-                     </div>
-                  </div>
-               ))}
-            </div>
-         </div>
-      )}
-
-      {/* PAYROLL TAB */}
-      {activeTab === 'Payroll' && (
-         <div className="space-y-8 animate-in slide-in-from-right-4">
-            <div className="bg-gradient-to-r from-indigo-600 to-blue-600 p-10 rounded-[3rem] text-white shadow-xl relative overflow-hidden">
-               <div className="relative z-10">
-                  <h3 className="text-3xl font-black mb-2">{t('payrollCenterHeader')}</h3>
-                  <p className="opacity-90 mb-8">{t('payrollReadyNotice').replace('{n}', String(activeEmployees.length))}</p>
-                  <div className="flex items-center gap-8">
-                     <div>
-                        <p className="text-xs font-bold uppercase opacity-70 mb-1">{t('totalPayout')}</p>
-                        <p className="text-4xl font-black"><span dir="ltr">${stats.totalSalary.toLocaleString()}</span></p>
-                     </div>
-                     <div>
-                        <p className="text-xs font-bold uppercase opacity-70 mb-1">{t('nextPayDate')}</p>
-                        <p className="text-4xl font-black">{isRTL ? '28 من الشهر' : '28th'}</p>
-                     </div>
-                  </div>
-                  {canWriteCurrent && (
-                     <Button onClick={() => setIsPayrollModalOpen(true)} className="mt-8 bg-white text-indigo-600 h-14 px-10 rounded-2xl font-black uppercase text-xs tracking-wider hover:bg-gray-50 shadow-lg border-none">
-                        {t('initiatePayrollRun')}
-                     </Button>
-                  )}
-               </div>
-               <div className={`absolute top-0 ${isRTL ? 'left-0' : 'right-0'} p-8 opacity-10 pointer-events-none`}><Wallet size={300} /></div>
             </div>
 
-            <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm p-8">
-               <div className="flex justify-between items-center border-b dark:border-slate-700 pb-4 mb-6">
-                  <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('payrollHistoryHeader')}</h4>
-                  <div className="flex bg-white dark:bg-slate-800 p-1 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm">
-                     <button onClick={() => { setImportStep('input'); setIsImportModalOpen(true); }} className="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-all flex items-center gap-2 group">
-                        <TableProperties size={14} className="group-hover:rotate-12 transition-transform"/> {t('bulkImport')}
-                     </button>
-                     <div className="w-px bg-gray-200 dark:border-slate-700 mx-1"></div>
-                     <div className="relative">
-                        <button onClick={() => setIsExportMenuOpen(!isExportMenuOpen)} className="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-slate-700 transition-all flex items-center gap-2">
-                           <Download size={14} /> {t('exportLabel')} <ChevronDown size={12} className={`transition-transform ${isExportMenuOpen ? 'rotate-180' : ''}`} />
-                        </button>
-                        {isExportMenuOpen && (
-                           <div className={`absolute top-full ${isRTL ? 'left-0' : 'right-0'} mt-2 w-40 bg-white dark:bg-slate-800 rounded-xl shadow-xl z-20 border border-gray-100 dark:border-slate-700 p-1`}>
-                              <button onClick={handleExportCSV} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-3 py-2 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg`}>{t('exportCsv')}</button>
-                              <button onClick={handleExportPDF} className={`w-full ${isRTL ? 'text-right' : 'text-left'} px-3 py-2 text-xs hover:bg-gray-50 dark:hover:bg-slate-700 rounded-lg`}>{t('exportPdf')}</button>
-                           </div>
-                        )}
-                     </div>
-                  </div>
-               </div>
-               
-               {payrollHistory.length > 0 ? (
-                  <div className="overflow-x-auto">
-                     <table className={`w-full ${isRTL ? 'text-right' : 'text-left'}`}>
-                        <thead className="bg-gray-50 dark:bg-slate-900/50 border-b dark:border-slate-700">
-                           <tr>
-                              <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('colDate')}</th>
-                              <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('colBeneficiary')}</th>
-                              <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('colDescription')}</th>
-                              <th className={`px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest ${isRTL ? 'text-left' : 'text-right'}`}>{t('colAmount')}</th>
-                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-50 dark:divide-slate-700">
-                           {payrollHistory.map(p => (
-                              <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-slate-700/20">
-                                 <td className="px-6 py-4 text-xs font-mono text-gray-500"><span dir="ltr">{p.date}</span></td>
-                                 <td className="px-6 py-4 text-sm font-bold text-gray-900 dark:text-white">{p.relatedName}</td>
-                                 <td className="px-6 py-4 text-xs text-gray-500">{p.description}</td>
-                                 <td className={`px-6 py-4 ${isRTL ? 'text-left' : 'text-right'} font-black text-emerald-600 dark:text-emerald-400`}><span dir="ltr">${p.amount.toLocaleString()}</span></td>
+            {/* Payroll History Ledger & Table */}
+            <div className="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-slate-700/80 shadow-xs overflow-hidden">
+               <div className="overflow-x-auto">
+                  <table className={`w-full ${isRTL ? 'text-right' : 'text-left'} border-collapse`}>
+                     <thead className="bg-slate-50/80 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-700/80">
+                        <tr>
+                           <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('colBeneficiary')}</th>
+                           <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('departmentLabel')}</th>
+                           <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('colDate')}</th>
+                           <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('colDescription')}</th>
+                           <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('statusLabel')}</th>
+                           <th className={`px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap ${isRTL ? 'text-left' : 'text-right'}`}>{t('colAmount')}</th>
+                           <th className={`px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap ${isRTL ? 'text-left' : 'text-right'}`}>{t('colActions')}</th>
+                        </tr>
+                     </thead>
+                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
+                        {filteredPayrollHistory.map(p => {
+                           const emp = instructors.find(i => i.id === p.personId);
+                           return (
+                              <tr 
+                                 key={p.id} 
+                                 onClick={() => setViewingPayrollDetail(p)}
+                                 className="hover:bg-indigo-50/30 dark:hover:bg-slate-700/30 transition-colors cursor-pointer group"
+                              >
+                                 {/* Beneficiary */}
+                                 <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
+                                    <div className="flex items-center gap-3">
+                                       <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-indigo-100 dark:border-indigo-800/60 group-hover:scale-105 transition-transform">
+                                          {emp?.avatarUrl ? (
+                                             <img src={emp.avatarUrl} alt="" className="w-full h-full object-cover" />
+                                          ) : (
+                                             <span>{p.relatedName ? p.relatedName[0] : 'S'}</span>
+                                          )}
+                                       </div>
+                                       <div className="min-w-0">
+                                          <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
+                                             {p.relatedName}
+                                          </p>
+                                          <p className="text-[10px] text-slate-400 truncate">
+                                             {emp?.email || 'staff@medibridge.internal'}
+                                          </p>
+                                       </div>
+                                    </div>
+                                 </td>
+
+                                 {/* Department */}
+                                 <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-600">
+                                       <Building2 size={11} className="text-slate-400 shrink-0" />
+                                       <span className="truncate max-w-[120px]">{emp?.faculty ? getLocalizedDepartment(emp.faculty) : 'Medical Operations'}</span>
+                                    </span>
+                                 </td>
+
+                                 {/* Date */}
+                                 <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
+                                    <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-slate-700 dark:text-slate-300">
+                                       <Calendar size={13} className="text-slate-400 shrink-0" />
+                                       <span dir="ltr">{p.date}</span>
+                                    </div>
+                                 </td>
+
+                                 {/* Description */}
+                                 <td className="px-4 sm:px-6 py-3.5 max-w-[200px] truncate">
+                                    <p className="text-xs text-slate-700 dark:text-slate-300 font-medium truncate" title={p.description}>
+                                       {p.description}
+                                    </p>
+                                    <p className="text-[10px] text-slate-400">
+                                       {theme?.language === 'so' ? 'Mushaharka tooska ah' : 'Direct Clearing'}
+                                    </p>
+                                 </td>
+
+                                 {/* Status */}
+                                 <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
+                                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                       <span>{getStatusLabel(p.status || 'Settled')}</span>
+                                    </span>
+                                 </td>
+
+                                 {/* Amount */}
+                                 <td className={`px-4 sm:px-6 py-3.5 whitespace-nowrap ${isRTL ? 'text-left' : 'text-right'}`}>
+                                    <span className="font-mono font-black text-sm text-emerald-600 dark:text-emerald-400">
+                                       <span dir="ltr">${p.amount.toLocaleString()}</span>
+                                    </span>
+                                 </td>
+
+                                 {/* Actions */}
+                                 <td className={`px-4 sm:px-6 py-3.5 whitespace-nowrap ${isRTL ? 'text-left' : 'text-right'}`} onClick={e => e.stopPropagation()}>
+                                    <div className={`flex items-center ${isRTL ? 'justify-start' : 'justify-end'} gap-1.5`}>
+                                       <button 
+                                          type="button"
+                                          onClick={() => setViewingPayrollDetail(p)}
+                                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                                          title={theme?.language === 'so' ? 'Eeg Faahfaahinta' : isRTL ? 'عرض سند الصرف' : 'View Payslip'}
+                                       >
+                                          <Eye size={15} />
+                                       </button>
+
+                                       {canWriteCurrent && (
+                                          <button 
+                                             type="button"
+                                             onClick={() => {
+                                                if (window.confirm(theme?.language === 'so' ? 'Ma hubtaa inaad tirtirto diiwaankan mushaharka?' : 'Delete this payroll voucher?')) {
+                                                   deleteTransaction(p.id);
+                                                }
+                                             }}
+                                             className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
+                                             title={t('deleteLabel') || 'Delete'}
+                                          >
+                                             <Trash2 size={15} />
+                                          </button>
+                                       )}
+                                    </div>
+                                 </td>
                               </tr>
-                           ))}
-                        </tbody>
-                     </table>
-                  </div>
-               ) : (
-                  <div className="text-center py-10 opacity-40">
-                     <FileText size={48} className="mx-auto mb-3 text-gray-300"/>
-                     <p className="text-sm font-bold text-gray-500">{t('noPayrollRecordsFound')}</p>
-                  </div>
-               )}
+                           );
+                        })}
+
+                        {filteredPayrollHistory.length === 0 && (
+                           <tr>
+                              <td colSpan={7} className="py-16 text-center text-slate-400">
+                                 <div className="max-w-xs mx-auto space-y-2">
+                                    <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-2">
+                                       <Receipt size={24} />
+                                    </div>
+                                    <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                                       {t('noPayrollRecordsFound')}
+                                    </p>
+                                    <p className="text-xs text-slate-400">
+                                       {theme?.language === 'so' ? 'Wax ka beddel raadinta ama xilliga aad dooratay.' : isRTL ? 'يرجى تجربة تعديل معايير البحث أو القسم.' : 'Try adjusting your search query or department filter.'}
+                                    </p>
+                                 </div>
+                              </td>
+                           </tr>
+                        )}
+                     </tbody>
+                  </table>
+               </div>
             </div>
+
          </div>
       )}
-
+      
       {/* MODALS */}
       
       {/* Import Modal */}
@@ -1556,6 +3380,378 @@ export const HR = () => {
                <Button onClick={runPayroll} className="rounded-xl px-10 bg-indigo-600 text-white font-black uppercase tracking-wider shadow-lg">{t('confirmAndPayBtn')}</Button>
             </div>
          </div>
+      </Modal>
+
+      {/* Official Payroll Payslip / Voucher Modal */}
+      <Modal
+         isOpen={!!viewingPayrollDetail}
+         onClose={() => setViewingPayrollDetail(null)}
+         title={theme?.language === 'so' ? 'Warqadda Bixinta Mushaharka (Payslip Voucher)' : isRTL ? 'سند صرف الراتب المعتمد' : 'Official Payslip Voucher'}
+      >
+         {viewingPayrollDetail && (() => {
+            const emp = instructors.find(i => i.id === viewingPayrollDetail.personId);
+            return (
+               <div dir={isRTL ? 'rtl' : 'ltr'} className={`space-y-4 p-2 sm:p-3 ${isRTL ? 'text-right' : 'text-left'}`}>
+                  {/* Voucher Header Banner */}
+                  <div className="p-4 bg-slate-900 text-white rounded-2xl flex items-center justify-between border border-slate-800 shadow-sm relative overflow-hidden">
+                     <div className="relative z-10">
+                        <div className="flex items-center gap-2 mb-1">
+                           <ShieldCheck size={16} className="text-emerald-400" />
+                           <span className="text-[10px] font-black uppercase tracking-widest text-indigo-300">Medi-Bridge Enterprise Financial Clearing</span>
+                        </div>
+                        <h4 className="text-lg font-black text-white font-mono">
+                           #MB-PAY-{viewingPayrollDetail.id.slice(0, 8).toUpperCase()}
+                        </h4>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                           {viewingPayrollDetail.description}
+                        </p>
+                     </div>
+                     <div className="text-right z-10 shrink-0">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                           <span>{getStatusLabel(viewingPayrollDetail.status || 'Settled')}</span>
+                        </span>
+                     </div>
+                  </div>
+
+                  {/* Beneficiary Details Card */}
+                  <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-700/80 flex items-center gap-3.5">
+                     <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs">
+                        {emp?.avatarUrl ? (
+                           <img src={emp.avatarUrl} alt="" className="w-full h-full object-cover rounded-xl" />
+                        ) : (
+                           <span>{viewingPayrollDetail.relatedName ? viewingPayrollDetail.relatedName[0] : 'S'}</span>
+                        )}
+                     </div>
+                     <div className="min-w-0 flex-1">
+                        <h5 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                           {viewingPayrollDetail.relatedName}
+                        </h5>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                           {emp?.faculty ? getLocalizedDepartment(emp.faculty) : 'Clinical Specialist'} • {emp?.email || 'staff@medibridge.internal'}
+                        </p>
+                     </div>
+                     <div className="text-right shrink-0">
+                        <span className="text-[10px] font-bold uppercase text-slate-400 block">{theme?.language === 'so' ? 'Taariikhda' : 'Date'}</span>
+                        <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">{viewingPayrollDetail.date}</span>
+                     </div>
+                  </div>
+
+                  {/* Itemized Calculation Matrix */}
+                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                     <div className="flex items-center justify-between p-3 bg-slate-50/50 dark:bg-slate-800/40">
+                        <span className="font-semibold text-slate-600 dark:text-slate-300">{theme?.language === 'so' ? 'Mushaharka Aasaasiga ah (Base Salary)' : 'Base Monthly Salary'}</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white">${viewingPayrollDetail.amount.toLocaleString()}</span>
+                     </div>
+                     <div className="flex items-center justify-between p-3 bg-slate-50/50 dark:bg-slate-800/40">
+                        <span className="font-semibold text-slate-600 dark:text-slate-300">{theme?.language === 'so' ? 'Gunnooyinka Dhaqtarka & Kalkaaliyaha' : 'Clinical & On-Call Allowances'}</span>
+                        <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{theme?.language === 'so' ? 'Lagu daray' : 'Included'}</span>
+                     </div>
+                     <div className="flex items-center justify-between p-3 bg-slate-50/50 dark:bg-slate-800/40">
+                        <span className="font-semibold text-slate-600 dark:text-slate-300">{theme?.language === 'so' ? 'Jariidada Canshuurta & Caymiska' : 'Deductions & Withholdings'}</span>
+                        <span className="font-mono text-slate-400">$0.00</span>
+                     </div>
+                     <div className="flex items-center justify-between p-3.5 bg-indigo-50/70 dark:bg-indigo-950/40 text-sm font-bold">
+                        <span className="text-indigo-900 dark:text-indigo-200">{theme?.language === 'so' ? 'Wadarta Net ee La Bixiyay' : 'Net Disbursed Amount'}</span>
+                        <span className="font-mono font-black text-emerald-600 dark:text-emerald-400 text-base">${viewingPayrollDetail.amount.toLocaleString()}</span>
+                     </div>
+                  </div>
+
+                  {/* Payment Channel Verification */}
+                  <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs">
+                     <div className="flex items-center gap-2">
+                        <CreditCard size={15} className="text-indigo-600 dark:text-indigo-400" />
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">
+                           {theme?.language === 'so' ? 'Dariiqa Bixinta: Xisaabinta Tooska ah ee Bangiga' : 'Method: Direct Institutional Health Clearing'}
+                        </span>
+                     </div>
+                     <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                        <Check size={14} />
+                        <span>{theme?.language === 'so' ? 'La Hubiyay' : 'Verified'}</span>
+                     </div>
+                  </div>
+
+                  {/* Modal Footer Actions */}
+                  <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                     {canWriteCurrent && (
+                        <button
+                           type="button"
+                           onClick={() => {
+                              if (window.confirm(theme?.language === 'so' ? 'Ma hubtaa inaad tirtirto diiwaankan mushaharka?' : 'Delete this payroll voucher?')) {
+                                 deleteTransaction(viewingPayrollDetail.id);
+                                 setViewingPayrollDetail(null);
+                              }
+                           }}
+                           className="px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                        >
+                           <Trash2 size={14} />
+                           <span>{t('deleteLabel') || 'Delete'}</span>
+                        </button>
+                     )}
+                     <div className="flex items-center gap-2 ms-auto">
+                        <Button 
+                           variant="ghost"
+                           onClick={() => setViewingPayrollDetail(null)}
+                           className="px-4 py-2 text-xs font-bold"
+                        >
+                           {t('closeBtn') || 'Close'}
+                        </Button>
+                     </div>
+                  </div>
+               </div>
+            );
+         })()}
+      </Modal>
+
+      {/* Vacancy Detail Dossier Modal */}
+      <Modal 
+         isOpen={!!viewingVacancyDetail} 
+         onClose={() => setViewingVacancyDetail(null)} 
+         title={theme?.language === 'so' ? 'Dossier-ka Booska Shaqada' : isRTL ? 'تفاصيل شاغر الوظيفة' : 'Job Vacancy Dossier'}
+      >
+         {viewingVacancyDetail && (() => {
+            const statusBadgeClass = (() => {
+               switch (viewingVacancyDetail.status) {
+                  case 'Open': return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60';
+                  case 'Closed': return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+                  case 'Draft': return 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60';
+                  default: return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200';
+               }
+            })();
+
+            return (
+               <div dir={isRTL ? 'rtl' : 'ltr'} className={`space-y-4 p-2 sm:p-3 ${isRTL ? 'text-right' : 'text-left'}`}>
+                  {/* Header Profile */}
+                  <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-start justify-between gap-3">
+                     <div className="flex items-start gap-3">
+                        <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold shrink-0 border border-indigo-100 dark:border-indigo-800/60 shadow-xs">
+                           <Briefcase size={22} />
+                        </div>
+                        <div>
+                           <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                              {viewingVacancyDetail.title}
+                           </h4>
+                           <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+                              {getLocalizedDepartment(viewingVacancyDetail.department)} • {getJobTypeLabel(viewingVacancyDetail.type)}
+                           </p>
+                        </div>
+                     </div>
+                     <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border shrink-0 ${statusBadgeClass}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${viewingVacancyDetail.status === 'Open' ? 'bg-emerald-500 animate-pulse' : viewingVacancyDetail.status === 'Draft' ? 'bg-amber-500' : 'bg-slate-400'}`} />
+                        <span>{getStatusLabel(viewingVacancyDetail.status)}</span>
+                     </span>
+                  </div>
+
+                  {/* Key Stats Cards */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                     <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200/70 dark:border-slate-800">
+                        <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                           <MapPin size={11} /> {theme?.language === 'so' ? 'Goobta' : isRTL ? 'الموقع' : 'Location'}
+                        </p>
+                        <p className="text-xs font-black text-slate-800 dark:text-slate-200 mt-1 truncate">
+                           {viewingVacancyDetail.location || 'Main Hospital'}
+                        </p>
+                     </div>
+                     <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200/70 dark:border-slate-800">
+                        <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                           <Users size={11} /> {theme?.language === 'so' ? 'Codsadayaasha' : isRTL ? 'المتقدمين' : 'Applicants'}
+                        </p>
+                        <p className="text-xs font-black font-mono text-indigo-600 dark:text-indigo-400 mt-1">
+                           {viewingVacancyDetail.applicantsCount} {theme?.language === 'so' ? 'Codsade' : 'Candidates'}
+                        </p>
+                     </div>
+                     <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200/70 dark:border-slate-800 col-span-2 sm:col-span-1">
+                        <p className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
+                           <Calendar size={11} /> {theme?.language === 'so' ? 'Taariikhda Xiritaanka' : isRTL ? 'آخر موعد' : 'Closing Date'}
+                        </p>
+                        <p className="text-xs font-black font-mono text-slate-800 dark:text-slate-200 mt-1">
+                           {viewingVacancyDetail.closingDate || (theme?.language === 'so' ? 'Ilaa la buuxiyo' : 'Until filled')}
+                        </p>
+                     </div>
+                  </div>
+
+                  {/* Full Job Description */}
+                  <div className="space-y-1.5">
+                     <label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                        {theme?.language === 'so' ? 'Faahfaahinta & Shuruudaha Booska' : isRTL ? 'الوصف الوظيفي والشروط' : 'Job Description & Specifications'}
+                     </label>
+                     <div className="p-3.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed min-h-[90px] whitespace-pre-wrap max-h-56 overflow-y-auto">
+                        {viewingVacancyDetail.description || (theme?.language === 'so' ? 'Faahfaahin dheeri ah laguma darin booskan shaqo.' : 'No detailed specifications provided for this position.')}
+                     </div>
+                  </div>
+
+                  {/* Actions in Dossier Modal */}
+                  <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                     {canWriteCurrent && (
+                        <button 
+                           type="button"
+                           onClick={() => {
+                              deleteJobVacancy(viewingVacancyDetail.id);
+                              setViewingVacancyDetail(null);
+                           }}
+                           className="px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                        >
+                           <Trash2 size={14} />
+                           <span>{t('deleteLabel') || 'Delete'}</span>
+                        </button>
+                     )}
+                     <div className="flex items-center gap-2 ms-auto">
+                        {canUpdateCurrent && (
+                           <Button 
+                              onClick={() => {
+                                 setEditingVacancyId(viewingVacancyDetail.id);
+                                 setVacancyFormData(viewingVacancyDetail);
+                                 setViewingVacancyDetail(null);
+                                 setIsVacancyModalOpen(true);
+                              }}
+                              className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                           >
+                              <Pencil size={14} />
+                              <span>{t('editLabel') || 'Edit'}</span>
+                           </Button>
+                        )}
+                        <Button 
+                           variant="ghost" 
+                           onClick={() => setViewingVacancyDetail(null)}
+                           className="px-4 py-2 text-xs font-bold"
+                        >
+                           {t('closeBtn') || 'Close'}
+                        </Button>
+                     </div>
+                  </div>
+               </div>
+            );
+         })()}
+      </Modal>
+
+      {/* Leave Detail Dossier Modal */}
+      <Modal 
+         isOpen={!!viewingLeaveDetail} 
+         onClose={() => setViewingLeaveDetail(null)} 
+         title={theme?.language === 'so' ? 'Faahfaahinta Codsiga Fasaxa' : theme?.language === 'ar' ? 'تفاصيل طلب الإجازة' : 'Leave Request Dossier'}
+      >
+         {viewingLeaveDetail && (() => {
+            const emp = instructors.find(i => i.id === viewingLeaveDetail.employeeId);
+            return (
+               <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-4 p-1">
+                  {/* Employee card */}
+                  <div className="flex items-center gap-3.5 p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200/80 dark:border-slate-700/80">
+                     <div className="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-base overflow-hidden shrink-0 shadow-sm">
+                        {emp?.avatarUrl ? (
+                           <img src={emp.avatarUrl} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                           <span>{emp?.firstName[0] || '?'}</span>
+                        )}
+                     </div>
+                     <div className="min-w-0 flex-1">
+                        <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
+                           {emp ? `${emp.firstName} ${emp.lastName}` : (isRTL ? 'غير معروف' : 'Unknown')}
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold truncate">
+                           {emp?.faculty ? getLocalizedDepartment(emp.faculty) : 'Clinical Staff'} • {emp?.email || 'staff@medibridge.internal'}
+                        </p>
+                     </div>
+                     <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 ${
+                        viewingLeaveDetail.status === 'Approved' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/80' :
+                        viewingLeaveDetail.status === 'Rejected' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border border-rose-200/80' :
+                        'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200/80'
+                     }`}>
+                        {getStatusLabel(viewingLeaveDetail.status)}
+                     </span>
+                  </div>
+
+                  {/* Summary Metric Badges */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                     <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200/70 dark:border-slate-800">
+                        <p className="text-[10px] font-bold uppercase text-slate-400">{theme?.language === 'so' ? 'Nooca Fasaxa' : 'Leave Type'}</p>
+                        <p className="text-sm font-black text-indigo-600 dark:text-indigo-400 mt-0.5">{getLeaveTypeLabel(viewingLeaveDetail.type)}</p>
+                     </div>
+                     <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200/70 dark:border-slate-800">
+                        <p className="text-[10px] font-bold uppercase text-slate-400">{theme?.language === 'so' ? 'Muddada' : 'Total Days'}</p>
+                        <p className="text-sm font-black font-mono text-slate-900 dark:text-white mt-0.5">{viewingLeaveDetail.days} {theme?.language === 'so' ? 'Maalmood' : isRTL ? 'أيام' : 'Days'}</p>
+                     </div>
+                     <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200/70 dark:border-slate-800 col-span-2 sm:col-span-1">
+                        <p className="text-[10px] font-bold uppercase text-slate-400">{theme?.language === 'so' ? 'Taariikhda Codsiga' : 'Applied Date'}</p>
+                        <p className="text-sm font-black font-mono text-slate-900 dark:text-white mt-0.5">{viewingLeaveDetail.appliedOn}</p>
+                     </div>
+                  </div>
+
+                  {/* Date Period Card */}
+                  <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/30 rounded-xl border border-indigo-100 dark:border-indigo-900/40 flex items-center justify-between text-xs font-mono font-bold text-indigo-900 dark:text-indigo-200">
+                     <div className="flex items-center gap-2">
+                        <Calendar size={14} className="text-indigo-600 dark:text-indigo-400" />
+                        <span>{viewingLeaveDetail.startDate}</span>
+                     </div>
+                     <span className="text-indigo-400 font-sans">→</span>
+                     <div className="flex items-center gap-2">
+                        <Calendar size={14} className="text-indigo-600 dark:text-indigo-400" />
+                        <span>{viewingLeaveDetail.endDate}</span>
+                     </div>
+                  </div>
+
+                  {/* Reason Text */}
+                  <div className="space-y-1.5">
+                     <label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                        {theme?.language === 'so' ? 'Sababta & Faahfaahinta Fasaxa' : 'Reason / Justification'}
+                     </label>
+                     <div className="p-3.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed min-h-[60px]">
+                        {viewingLeaveDetail.reason || (theme?.language === 'so' ? 'Faahfaahin lama bixin' : 'No details provided')}
+                     </div>
+                  </div>
+
+                  {/* Action Buttons in Modal */}
+                  <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                     {canWriteCurrent && (
+                        <button 
+                           type="button"
+                           onClick={() => {
+                              deleteLeaveRequest(viewingLeaveDetail.id);
+                              setViewingLeaveDetail(null);
+                           }}
+                           className="px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                        >
+                           <Trash2 size={14} />
+                           <span>{t('deleteLabel') || 'Delete'}</span>
+                        </button>
+                     )}
+                     <div className="flex items-center gap-2 ms-auto">
+                        {viewingLeaveDetail.status === 'Pending' && canUpdateCurrent && (
+                           <>
+                              <Button 
+                                 variant="secondary" 
+                                 onClick={() => {
+                                    updateLeaveRequest({...viewingLeaveDetail, status: 'Rejected'});
+                                    setViewingLeaveDetail(null);
+                                 }}
+                                 className="px-3.5 py-2 rounded-xl text-rose-600 border border-rose-200 dark:border-rose-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                              >
+                                 <XCircle size={14} />
+                                 <span>{getStatusLabel('Rejected')}</span>
+                              </Button>
+                              <Button 
+                                 onClick={() => {
+                                    updateLeaveRequest({...viewingLeaveDetail, status: 'Approved'});
+                                    setViewingLeaveDetail(null);
+                                 }}
+                                 className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                              >
+                                 <CheckCircle2 size={14} />
+                                 <span>{getStatusLabel('Approved')}</span>
+                              </Button>
+                           </>
+                        )}
+                        <Button 
+                           variant="ghost" 
+                           onClick={() => setViewingLeaveDetail(null)}
+                           className="px-4 py-2 text-xs font-bold"
+                        >
+                           {t('closeBtn') || 'Close'}
+                        </Button>
+                     </div>
+                  </div>
+               </div>
+            );
+         })()}
       </Modal>
 
     </div>
