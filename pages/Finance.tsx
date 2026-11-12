@@ -716,7 +716,8 @@ export const Finance = () => {
                 setDraftId('REC-' + Math.random().toString(36).substr(2, 6).toUpperCase()); 
                 setIsModalOpen(true); 
               }} 
-              className="h-10 sm:h-12 px-4 sm:px-6 rounded-xl sm:rounded-2xl shadow-md sm:shadow-lg shadow-indigo-500/20 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-xs tracking-wider transition-all active:scale-95 group shrink-0 flex items-center gap-2 cursor-pointer"
+              style={{ width: '300px' }}
+              className="h-10 sm:h-12 px-4 sm:px-6 rounded-xl sm:rounded-2xl shadow-md sm:shadow-lg shadow-indigo-500/20 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-xs tracking-wider transition-all active:scale-95 group shrink-0 flex items-center justify-center gap-2 cursor-pointer"
             >
               <Plus size={18} className="group-hover:rotate-90 transition-transform" />
               <span>{t('addNewRecord')}</span>
