@@ -690,7 +690,7 @@ export const Finance = () => {
         <HeaderBannerWatermarkBg />
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5 sm:gap-5 relative z-10">
           <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
-            <div className="p-2 sm:p-3.5 bg-indigo-600 text-white rounded-xl sm:rounded-2xl shadow-md sm:shadow-xl shadow-indigo-600/20 shrink-0 ring-2 sm:ring-4 ring-indigo-500/10 mt-0.5 sm:mt-0">
+            <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-indigo-600/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 shrink-0 ring-2 sm:ring-4 ring-indigo-500/10 mt-0.5 sm:mt-0">
               <Wallet size={22} className="sm:w-7 sm:h-7" />
             </div>
             <div className="min-w-0 flex-1">

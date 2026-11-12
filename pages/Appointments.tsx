@@ -273,10 +273,10 @@ export const Appointments: React.FC = () => {
               </div>
               <h1 className="text-base sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
                 {tr(
-                  'Clinical Consultations, Treatment, SOAP & Follow-Up',
-                  'Ballamaha Caafimaadka, Daweynta, SOAP & Dabagalka',
-                  'الاستشارات الطبية وخطة العلاج وملاحظات SOAP والمتابعة',
-                  'የህክምና ምክክር፣ ሕክምና፣ የ SOAP ማስታወሻ እና ክትትል'
+                  'Clinical Consultations & Care',
+                  'Ballamaha & Daryeelka Caafimaadka',
+                  'الاستشارات والمتابعة الطبية',
+                  'የህክምና ቀጠሮ እና ክትትል'
                 )}
               </h1>
               <p className="text-[11px] sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">

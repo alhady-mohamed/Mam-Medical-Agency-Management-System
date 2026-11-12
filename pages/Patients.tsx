@@ -409,10 +409,10 @@ export const Patients: React.FC = () => {
               </div>
               <h1 className="text-base sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
                 {tr(
-                  'Patient Registry & Clinical Triage',
-                  'Diiwaanka Bukaannada & Kala-soocidda Caafimaadka',
-                  'سجل المرضى والفرز الطبي السريري',
-                  'የታካሚዎች መዝገብ እና የህክምና ልየታ'
+                  'Patient Registry & Triage',
+                  'Diiwaanka & Kala-soocidda Bukaanka',
+                  'سجل وفرز المرضى',
+                  'የታካሚዎች መዝገብ እና ልየታ'
                 )}
               </h1>
               <p className="text-[11px] sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">

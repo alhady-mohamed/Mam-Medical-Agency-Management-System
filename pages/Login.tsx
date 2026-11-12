@@ -16,8 +16,7 @@ import {
   Activity,
   Globe,
   Award,
-  Stethoscope,
-  BadgeCheck
+  Stethoscope
 } from 'lucide-react';
 import { LanguageSelector } from '../components/LanguageSelector';
 import { ThemeDropdown } from '../components/ThemeDropdown';
@@ -348,22 +347,6 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                 
                 {/* Frosted Glass Quote Card */}
                 <div className="hidden sm:block backdrop-blur-xl bg-slate-950/70 border border-white/20 rounded-2xl p-4 sm:p-5 shadow-2xl text-start space-y-3">
-                  <div className="flex items-center gap-3">
-                    <div 
-                      className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-md border border-white/30"
-                      style={{ backgroundColor: theme.primaryColor || '#0284c7' }}
-                    >
-                      <Stethoscope size={20} />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
-                        <span>Medi-Bridge Clinical Council</span>
-                        <BadgeCheck size={16} className="text-sky-400 shrink-0" />
-                      </h4>
-                      <p className="text-[11px] text-slate-300 font-medium">Dr. Marian Hassan · Specialist Medical Director</p>
-                    </div>
-                  </div>
-
                   <p className="text-xs text-slate-200 leading-relaxed font-normal italic">
                     "{curr.quoteDoctor}"
                   </p>

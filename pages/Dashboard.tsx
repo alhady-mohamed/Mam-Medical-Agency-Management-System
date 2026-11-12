@@ -197,7 +197,7 @@ export const Dashboard = () => {
       <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3.5 sm:gap-5 relative overflow-hidden">
         <HeaderBannerWatermarkBg />
         <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 relative z-10 flex-1 min-w-0">
-          <div className="p-2 sm:p-3.5 bg-gradient-to-br from-blue-600 via-indigo-600 to-indigo-700 text-white rounded-xl sm:rounded-2xl shadow-md sm:shadow-lg shadow-blue-600/25 shrink-0 flex items-center justify-center ring-2 sm:ring-4 ring-blue-500/10 mt-0.5 sm:mt-0">
+          <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 shrink-0 flex items-center justify-center ring-2 sm:ring-4 ring-blue-500/10 mt-0.5 sm:mt-0">
             <HeartPulse size={22} className="sm:w-7 sm:h-7" />
           </div>
           <div className="min-w-0 flex-1">
@@ -218,10 +218,10 @@ export const Dashboard = () => {
             </div>
             <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
               {tr(
-                'Medi-Bridge Healthcare Referral & Patient Care Hub',
-                'Xarunta Isku-xirka Caafimaadka & Daryeelka Bukaanka',
-                'مركز التنسيق الطبي الشامل وإحالة المرضى - ميدي-بريدج',
-                'የሜዲ-ብሪጅ የታካሚዎች ህክምና እና ሪፈራል ማስተባበሪያ ማዕከል'
+                'Clinical Care & Referral Hub',
+                'Xarunta Daryeelka Caafimaadka',
+                'مركز الرعاية والتنسيق الطبي',
+                'የህክምና እና ሪፈራል ማስተባበሪያ'
               )}
             </h2>
             <p className="text-[11px] sm:text-sm text-gray-500 dark:text-gray-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">

@@ -669,7 +669,7 @@ export const HR = () => {
         <HeaderBannerWatermarkBg />
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5 sm:gap-5 w-full relative z-10">
            <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
-             <div className="p-2 sm:p-3.5 bg-indigo-600 text-white rounded-xl sm:rounded-2xl shadow-md sm:shadow-xl shadow-indigo-600/20 shrink-0 ring-2 sm:ring-4 ring-indigo-500/10 mt-0.5 sm:mt-0">
+             <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-indigo-600/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 shrink-0 ring-2 sm:ring-4 ring-indigo-500/10 mt-0.5 sm:mt-0">
                 <Briefcase size={22} className="sm:w-7 sm:h-7" />
              </div>
              <div className="min-w-0 flex-1">
@@ -1442,32 +1442,32 @@ export const HR = () => {
                   </select>
 
                   {/* View Mode Switcher (Table vs Grid Cards) */}
-                  <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-700 h-10 sm:h-11 shrink-0">
+                  <div className="col-span-2 sm:col-span-auto w-full sm:w-auto flex items-center bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-700 h-10 sm:h-11 shrink-0 shadow-2xs">
                      <button
                         type="button"
                         onClick={() => setEmployeeViewMode('table')}
-                        className={`px-2.5 sm:px-3 h-full rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                        className={`flex-1 sm:flex-initial h-full px-3 sm:px-3.5 rounded-lg sm:rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
                            employeeViewMode === 'table'
                               ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
+                              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-700/50'
                         }`}
                         title={theme?.language === 'so' ? 'Muuqaalka Shaxda' : 'Table View'}
                      >
                         <List size={15} />
-                        <span className="hidden sm:inline text-[11px] uppercase tracking-wider">{theme?.language === 'so' ? 'Shax' : 'Table'}</span>
+                        <span className="text-[11px] uppercase tracking-wider">{theme?.language === 'so' ? 'Shax' : 'Table'}</span>
                      </button>
                      <button
                         type="button"
                         onClick={() => setEmployeeViewMode('grid')}
-                        className={`px-2.5 sm:px-3 h-full rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                        className={`flex-1 sm:flex-initial h-full px-3 sm:px-3.5 rounded-lg sm:rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
                            employeeViewMode === 'grid'
                               ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
+                              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-700/50'
                         }`}
                         title={theme?.language === 'so' ? 'Muuqaalka Kaadhadhka' : 'Cards View'}
                      >
                         <LayoutGrid size={15} />
-                        <span className="hidden sm:inline text-[11px] uppercase tracking-wider">{theme?.language === 'so' ? 'Kaadh' : 'Cards'}</span>
+                        <span className="text-[11px] uppercase tracking-wider">{theme?.language === 'so' ? 'Kaadh' : 'Cards'}</span>
                      </button>
                   </div>
 
