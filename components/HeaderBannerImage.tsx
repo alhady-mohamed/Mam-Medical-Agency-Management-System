@@ -34,9 +34,9 @@ export const HeaderBannerImage: React.FC<HeaderBannerImageProps> = ({
         <img 
           src={HEADER_BANNER_IMAGE_URL} 
           alt="Medi-Bridge Specialist Clinician Banner" 
-          className="w-52 xl:w-60 2xl:w-64 h-26 xl:h-28 2xl:h-32 object-cover object-center brightness-110 contrast-105 transition-transform duration-500 group-hover:scale-105"
+          className="w-52 xl:w-60 2xl:w-64 h-26 xl:h-28 2xl:h-32 object-cover object-center brightness-125 contrast-110 transition-transform duration-500 group-hover:scale-105"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-transparent pointer-events-none" />
         
         {/* Top subtle badge */}
         <div className="absolute top-2 left-2 right-2 flex items-center justify-between text-white/90 pointer-events-none z-10">
@@ -64,7 +64,7 @@ export const HeaderBannerWatermarkBg: React.FC = () => {
   return (
     <div 
       aria-hidden="true"
-      className="absolute inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-[0.22] dark:opacity-[0.35] brightness-110 contrast-105 transition-opacity duration-300"
+      className="absolute inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-[0.38] dark:opacity-[0.35] brightness-125 contrast-110 transition-opacity duration-300"
       style={{ backgroundImage: `url("${HEADER_BANNER_IMAGE_URL}")` }}
     />
   );
