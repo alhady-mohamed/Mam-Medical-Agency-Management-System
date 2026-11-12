@@ -466,10 +466,10 @@ export const DoctorsTranslators: React.FC = () => {
               </div>
               <h1 className="text-base sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
                 {tr(
-                  'Specialist Medical Board & Certified Interpreters',
-                  'Dhakhaatiirta Takhasuska & Turjubaannada Caafimaadka',
-                  'الهيئة الطبية الاستشارية والمترجمون المعتمدون',
-                  'የስፔሻሊስት ሐኪሞች ቦርድ እና የተረጋገጡ ተርጓሚዎች'
+                  'Specialists & Medical Interpreters',
+                  'Dhakhaatiirta & Turjubaannada Caafimaadka',
+                  'الأطباء والمترجمون الطبيون',
+                  'ስፔሻሊስቶች እና የህክምና ተርጓሚዎች'
                 )}
               </h1>
               <p className="text-[11px] sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">

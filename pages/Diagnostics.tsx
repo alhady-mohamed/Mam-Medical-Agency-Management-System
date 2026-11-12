@@ -304,10 +304,10 @@ export const Diagnostics: React.FC = () => {
               </div>
               <h1 className="text-base sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
                 {tr(
-                  'Diagnostic Laboratory & Radiology Imaging Hub',
-                  'Xarunta Natiijooyinka Shaybaarka & Raajada',
-                  'مركز التحاليل المخبرية والأشعة التشخيصية',
-                  'የላብራቶሪ ምርመራ እና የራዲዮሎጂ ማዕከል'
+                  'Diagnostics & Imaging Hub',
+                  'Xarunta Shaybaarka & Raajada',
+                  'مركز التحاليل والأشعة',
+                  'የላብራቶሪ እና የምስል ማዕከል'
                 )}
               </h1>
               <p className="text-[11px] sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">
