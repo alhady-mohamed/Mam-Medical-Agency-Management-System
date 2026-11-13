@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import heroCareImg from '../src/assets/images/hero_medibridge_care_1794587794059.jpg';
+import heroDoctorImg from '../src/assets/images/hero_specialist_doctor_1794608780732.jpg';
 import aboutLeadershipImg from '../src/assets/images/about_clinical_leadership_1794588331049.jpg';
 import triageScanImg from '../src/assets/images/specialty_clinical_triage_1794587793665.jpg';
 import interpreterConsultImg from '../src/assets/images/bilingual_interpreter_care_1794587793831.jpg';
@@ -693,83 +694,168 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
           </AnimatePresence>
         </header>
 
-        {/* Hero Section — Structured Proposition + Corridor Infographic + Lookup + Animated Proof Strip */}
-        <section id="top" className="relative pt-7 pb-16 sm:pt-10 sm:pb-20 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 overflow-hidden">
-          {/* Subtle Architectural Grid Backdrop */}
+        {/* Hero Section — Brand Gradient Horizon Banner + Geometric Cross Portrait + Floating 3-Column Metrics */}
+        <section id="top" className="relative bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 pb-14 sm:pb-16 overflow-x-clip">
+          {/* Upper Colored Horizon Band (Natural Flow Height) */}
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-[0.035] dark:opacity-[0.05]"
+            className="relative overflow-x-clip pb-24 sm:pb-28 lg:pb-24"
             style={{
-              backgroundImage:
-                'linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)',
-              backgroundSize: '48px 48px'
+              background: `linear-gradient(125deg, #0b192c 0%, #0f304c 52%, ${accentColor} 145%)`
             }}
-          />
+          >
+            {/* Soft Luminous Studio Halo Behind Portrait */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-12 start-[8%] w-[460px] h-[460px] rounded-full opacity-30 blur-3xl"
+              style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.45) 0%, transparent 70%)' }}
+            />
 
-          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            {/* Quiet Institutional Location & Preference Bar */}
-            <motion.div
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: EASE_OUT }}
-              className="hidden sm:flex items-center justify-between gap-4 pb-5 mb-8 lg:mb-10 border-b border-slate-200/80 dark:border-slate-800/80"
+            {/* Subtle Regional & International Medical Corridor Skyline Silhouette */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 1440 170"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute bottom-0 inset-x-0 w-full h-24 sm:h-32 text-white opacity-[0.14]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.35"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                <span>{tr('Medical Consultancy & International Referral Institution', 'Hay’adda La-talinta Caafimaadka & Gudbinta Dibadda', 'مؤسسة الاستشارات الطبية والتنسيق العلاجي الدولي', 'የህክምና አማካሪ እና ዓለም አቀፍ የሪፈራል ተቋም')}</span>
-                <span aria-hidden="true">·</span>
-                <span>{tr('Hargeisa · Mogadishu · Addis Ababa · Nairobi · Istanbul · Dubai', 'Hargeysa · Muqdisho · Addis Ababa · Nayroobi · Istanbuul · Dubai', 'هرجيسا · مقديشو · أديس أبابا · نيروبي · إسطنبول · دبي', 'ሃርጌሳ · ሞቃዲሾ · አዲስ አበባ · ናይሮቢ · ኢስታንቡል · ዱባይ')}</span>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <PWAInstallButton lang={lang} />
-              </div>
-            </motion.div>
+              <path d="M0 165 H1440" />
+              <path d="M40 165 V125 H72 V165 M86 165 V95 L104 72 L122 95 V165 M136 165 V132 H170 V165" />
+              <path d="M190 165 V110 H218 V86 H240 V110 H266 V165 M229 86 V62" />
+              <path d="M310 165 V118 C310 92 354 92 354 118 V165 M332 92 V74" />
+              <path d="M294 165 V76 L300 58 L306 76 V165 M360 165 V82 L366 64 L372 82 V165" />
+              <path d="M410 165 V124 H462 V165 M424 124 V102 H448 V124" />
+              <path d="M510 165 V94 M596 165 V94 M488 140 Q553 84 618 140 M488 140 H618" />
+              <path d="M665 165 V105 H705 V165 M685 105 V85 M725 165 V72 L744 48 L763 72 V165" />
+              <path d="M790 165 V122 C790 100 830 100 830 122 V165 M852 165 V112 H902 V165" />
+              <path d="M945 165 V130 H962 V94 H976 V54 L984 22 L992 54 V94 H1006 V130 H1024 V165" />
+              <path d="M1065 165 V115 H1115 V165 M1080 165 V136 C1080 124 1100 124 1100 136 V165" />
+              <path d="M1145 165 V96 H1185 V165 M1158 112 H1172 M1158 128 H1172 M1210 165 V122 H1260 V165" />
+              <path d="M1292 165 V88 L1315 62 L1338 88 V165 M1358 165 V118 H1405 V165" />
+            </svg>
 
-            {/* 2-Column Balanced Split */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-              {/* Left Institutional Proposition, Timeline Infographic & Referral Lookup */}
-              <motion.div
-                initial="hidden"
-                animate="visible"
-                variants={fadeUpVariants}
-                custom={0}
-                className="lg:col-span-6 flex flex-col justify-between gap-7 py-1"
-              >
-                <div className="space-y-5">
-                  <p className="text-xs font-semibold tracking-wide flex flex-wrap items-center gap-2" style={{ color: accentColor }}>
-                    <span>{tr('International Referrals', 'Gudbinta Caalamiga ah', 'الإحالات الطبية الدولية', 'ዓለም አቀፍ ሪፈራሎች')}</span>
-                    <span aria-hidden="true">/</span>
-                    <span>{tr('Specialist Consults', 'La-talinta Takhasuska', 'الاستشارات التخصصية', 'የስፔሻሊስት ምክክር')}</span>
-                    <span aria-hidden="true">/</span>
-                    <span>{tr('Medical Accompaniment', 'Wehlinta Bukaanka', 'مرافقة المرضى', 'የታካሚ ድጋፍ')}</span>
-                  </p>
+            <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 lg:pt-14">
+              {/* 2-Column Balanced Showcase */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+                {/* Left Column: Doctor Portrait Framed in Geometric Medical Cross / Petal Layers */}
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.55, ease: EASE_OUT }}
+                  className="lg:col-span-5 flex justify-center lg:justify-end"
+                >
+                  <div className="relative w-[285px] sm:w-[340px] lg:w-[375px] h-[335px] sm:h-[395px] lg:h-[430px]">
+                    {/* Deep Brand Accent Cross Arm */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute -bottom-3 start-[34%] w-[36%] h-[42%] rounded-b-[44px] shadow-lg"
+                      style={{ backgroundColor: '#0e4a73' }}
+                    />
 
+                    {/* Secondary Translucent Left Petal Layer */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute bottom-[10%] start-0 w-[56%] h-[58%] rounded-tl-[64px] rounded-br-[64px] rounded-tr-xl rounded-bl-xl bg-white/15 border border-white/15 backdrop-blur-xs"
+                    />
+
+                    {/* Upper-Right Deep Geometric Cross Petal Behind Doctor */}
+                    <div
+                      aria-hidden="true"
+                      className="absolute top-[4%] end-[4%] w-[60%] h-[68%] rounded-tr-[68px] rounded-bl-[68px] rounded-tl-xl rounded-br-xl opacity-55"
+                      style={{ backgroundColor: '#093454' }}
+                    />
+
+                    {/* Top-Left Clinical Accreditation Rosette Emblem */}
+                    <motion.div
+                      initial={{ scale: 0.85, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ duration: 0.45, delay: 0.2, ease: EASE_OUT }}
+                      className="absolute top-3 start-2 sm:start-3 z-20 w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-full bg-white shadow-lg flex flex-col items-center justify-center text-center p-1.5 border-[3px] border-sky-200/80"
+                    >
+                      <ShieldCheck size={14} className="text-[#0e4a73] mb-0.5 shrink-0" />
+                      <span className="text-[8px] sm:text-[9px] font-extrabold leading-[1.05] text-slate-900 tracking-tight">
+                        {tr('24/7 TRIAGE', '24/7 QIIMEYN', 'فرز 24/7', '24/7 ምርመራ')}
+                      </span>
+                      <span className="text-[7px] font-semibold text-slate-500 uppercase tracking-wider mt-0.5">
+                        {tr('VERIFIED', 'LA HUBIYAY', 'معتمد', 'የተረጋገጠ')}
+                      </span>
+                    </motion.div>
+
+                    {/* Primary Sculpted Portrait Frame */}
+                    <div className="relative z-10 mx-auto w-[84%] h-[92%] mt-[4%] rounded-tl-[84px] rounded-br-[84px] rounded-tr-2xl rounded-bl-2xl overflow-hidden shadow-2xl border-2 border-white/25 bg-slate-800">
+                      {!imgErrors.hero ? (
+                        <motion.img
+                          initial={{ scale: 1.04 }}
+                          animate={{ scale: 1 }}
+                          transition={{ duration: 0.85, ease: EASE_OUT }}
+                          src={heroDoctorImg}
+                          alt="Senior specialist physician representing Medi-Bridge medical board"
+                          referrerPolicy="no-referrer"
+                          onError={() => markImageFailed('hero')}
+                          className="w-full h-full object-cover object-top"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-slate-800 via-sky-950 to-slate-900 flex flex-col items-center justify-center p-6 text-center text-white">
+                          <HeartPulse size={44} className="text-sky-300 mb-3" />
+                          <p className="font-display font-bold text-base">{brandName}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </motion.div>
+
+                {/* Right Column: Stacked Display Headline, Value Proposition, Primary CTA & Quick Referral Lookup */}
+                <motion.div
+                  initial="hidden"
+                  animate="visible"
+                  variants={fadeUpVariants}
+                  custom={0.05}
+                  className="lg:col-span-7 text-white space-y-5 lg:ps-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xs sm:text-[13px] font-medium text-sky-100/85 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span>{tr('International Medical Consultancy', 'La-talinta Caafimaadka Caalamiga', 'الاستشارات الطبية الدولية', 'ዓለም አቀፍ የህክምና አማካሪ')}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{tr('Hargeisa · Mogadishu · Addis Ababa · Nairobi · Istanbul · Dubai', 'Hargeysa · Muqdisho · Addis Ababa · Nayroobi · Istanbuul · Dubai', 'هرجيسا · مقديشو · أديس أبابا · نيروبي · إسطنبول · دبي', 'ሃርጌሳ · ሞቃዲሾ · አዲስ አበባ · ናይሮቢ · ኢስታንቡል · ዱባይ')}</span>
+                    </p>
+                    <div className="hidden sm:block shrink-0">
+                      <PWAInstallButton lang={lang} />
+                    </div>
+                  </div>
+
+                  {/* Stacked Weight-Contrasted Display Headline */}
                   <h1
-                    className="font-display font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.12] max-w-xl"
-                    style={{ fontSize: 'clamp(1.85rem, 3.05vw, 2.75rem)', textWrap: 'balance' }}
+                    className="font-display tracking-tight text-white leading-[1.12] max-w-2xl"
+                    style={{ fontSize: 'clamp(2rem, 3.65vw, 3.25rem)', textWrap: 'balance' }}
                   >
-                    {tr(
-                      'Trusted Specialist Care Without Borders.',
-                      'Daryeel Takhasus Leh oo Xuduud La’aan Ah.',
-                      'رعاية طبية تخصصية موثوقة بلا حدود.',
-                      'ድንበር የለሽ አስተማማኝ የስፔሻሊስት ህክምና።'
-                    )}
+                    <span className="block font-normal text-white/90">
+                      {tr('Connecting', 'Isku-xirka', 'نربط', 'በማገናኘት')}
+                    </span>
+                    <span className="block font-extrabold text-white">
+                      {tr('Patients & Specialists', 'Bukaanka & Dhakhaatiirta', 'المرضى بالاستشاريين', 'ታካሚዎችን እና ስፔሻሊስቶችን')}
+                    </span>
+                    <span className="block font-normal text-white/95">
+                      {tr('Together Worldwide.', 'Dunida Oo Dhan.', 'في كل مكان.', 'በዓለም ዙሪያ።')}
+                    </span>
                   </h1>
 
-                  <p className="text-[15px] sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+                  <p className="text-sm sm:text-[15px] text-slate-100/85 leading-relaxed max-w-xl">
                     {tr(
-                      'We guide patients and families through every stage of specialized care—from physician-led dossier triage and certified medical translation to priority placement at accredited hospitals in Addis Ababa, Nairobi, Istanbul, and Dubai, with continuous recovery follow-up.',
-                      'Waxaan bukaanka iyo qoyskiisa la garab istaagnaa tallaabo kasta—laga bilaabo qiimeynta faylka ee dhakhaatiirta takhasuska leh iyo turjumaadda saxda ah ee warqadaha, ilaa ballamo degdeg ah oo isbitaallada la aqoonsan yahay ee Addis Ababa, Nayroobi, Istanbuul, iyo Dubai, iyo dabagal joogto ah oo bogsooshada kadib ah.',
-                      'نرافق المريض وأسرته في كل مرحلة من مراحل العلاج؛ بدءاً من مراجعة الملف الطبي بإشراف استشاريين مختصين والترجمة الطبية المعتمدة للتقارير، وصولاً إلى تنسيق القبول والمواعيد في المستشفيات المعتمدة في أديس أبابا ونيروبي وإسطنبول ودبي مع متابعة مستمرة بعد العلاج.',
-                      'ታካሚዎችን እና ቤተሰቦቻቸውን በእያንዳንዱ የህክምና ደረጃ እንመራለን—በስፔሻሊስት ሐኪሞች ከሚመራ የሰነድ ግምገማ እና የተረጋገጠ የህክምና ትርጉም ጀምሮ፣ በአዲስ አበባ፣ ናይሮቢ፣ ኢስታንቡል እና ዱባይ በሚገኙ እውቅ ሆስፒታሎች ቅድሚያ ህክምና እስከ ማመቻቸት እና ከህክምና በኋላ ክትትል ድረስ።'
+                      'Physician-led dossier triage, certified medical translation, and priority hospital placement across Addis Ababa, Nairobi, Istanbul, and Dubai—with continuous follow-up.',
+                      'Qiimeynta faylka ee dhakhaatiirta takhasuska leh, turjumaadda saxda ah ee warqadaha, iyo ballamo degdeg ah oo isbitaallada Addis Ababa, Nayroobi, Istanbuul, iyo Dubai ah.',
+                      'فرز الملفات الطبية بإشراف استشاريين مختصين، وترجمة طبية معتمدة، وتنسيق القبول والمواعيد في مستشفيات أديس أبابا ونيروبي وإسطنبول ودبي مع متابعة مستمرة.',
+                      'በስፔሻሊስት ሐኪሞች የሚመራ የሰነድ ግምገማ፣ የተረጋገጠ የህክምና ትርጉም፣ እና በአዲስ አበባ፣ ናይሮቢ፣ ኢስታንቡል እና ዱባይ ሆስፒታሎች ቅድሚያ ህክምና ማመቻቸት።'
                     )}
                   </p>
 
-                  {/* Primary Institution CTA + Secondary Portal Link */}
-                  <div className="flex flex-wrap items-center gap-3.5 pt-1">
+                  {/* Primary CTA + Secondary Portal Button */}
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
                     <a
                       href="#referral-request"
-                      className="h-12 px-6 rounded-xl text-white text-sm font-semibold transition-all hover:opacity-90 active:scale-[0.98] inline-flex items-center gap-2 whitespace-nowrap"
-                      style={{ backgroundColor: accentColor }}
+                      className="h-12 px-7 rounded-full bg-[#e0a229] hover:bg-[#cf921d] text-slate-950 text-sm font-bold tracking-tight shadow-lg shadow-slate-950/25 transition-all active:scale-[0.98] inline-flex items-center gap-2.5 whitespace-nowrap"
                     >
                       <span>{tr('Request Medical Referral', 'Codso Qiimeyn & Gudbin', 'طلب استشارة أو إحالة طبية', 'የህክምና ሪፈራል ይጠይቁ')}</span>
                       <ArrowRight size={16} className={isRTL ? 'rotate-180' : ''} />
@@ -777,294 +863,104 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                     <button
                       type="button"
                       onClick={onLogin}
-                      className="h-12 px-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors cursor-pointer"
+                      className="h-12 px-5 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-white text-sm font-semibold backdrop-blur-xs transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
                     >
-                      <span>{tr('Staff & Clinician Portal', 'Xafiiska Dhakhaatiirta & Shaqaalaha', 'بوابة الأطباء والكادر', 'የሐኪሞች እና የሰራተኞች መግቢያ')}</span>
+                      <span>{tr('Staff & Clinician Portal', 'Xafiiska Shaqaalaha', 'بوابة الأطباء والكادر', 'የሐኪሞች መግቢያ')}</span>
                     </button>
                   </div>
-                </div>
 
-                {/* Interactive Patient Referral Verification Form */}
-                <div className="pt-5 border-t border-slate-200 dark:border-slate-800">
-                  <label htmlFor="hero-case-lookup" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">
-                    {tr(
-                      'Track an active patient referral',
-                      'La soco xaaladda kiiskaaga gudbinta caafimaadka',
-                      'تابع حالة ملف الإحالة الطبية برقم المرجع',
-                      'የታካሚውን የሪፈራል ሂደት በመለያ ቁጥር ይከታተሉ'
-                    )}
-                  </label>
-                  <form onSubmit={handleHeroLookup} className="flex flex-col sm:flex-row gap-2.5">
+                  {/* Compact Inline Referral Status Lookup */}
+                  <form
+                    onSubmit={handleHeroLookup}
+                    className="max-w-lg pt-1 flex flex-col sm:flex-row gap-2"
+                  >
                     <div className="relative flex-1">
                       <Search
-                        size={16}
-                        className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400`}
+                        size={15}
+                        className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-300`}
                       />
                       <input
                         id="hero-case-lookup"
                         type="text"
+                        aria-label={tr('Track an active patient referral', 'La soco xaaladda kiiskaaga', 'متابعة ملف الإحالة الطبية', 'የታካሚውን ሪፈራል ይከታተሉ')}
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}
                         placeholder={tr(
-                          `Referral ID (e.g. ${samplePatientCode})`,
-                          `Lambarka kiiska (tusaale: ${samplePatientCode})`,
-                          `رقم الملف (مثال: ${samplePatientCode})`,
-                          `የመለያ ቁጥር (ለምሳሌ ${samplePatientCode})`
+                          `Track Referral ID (e.g. ${samplePatientCode})`,
+                          `Hubi Lambarka Kiiska (tusaale: ${samplePatientCode})`,
+                          `تتبع رقم الملف (مثال: ${samplePatientCode})`,
+                          `የሪፈራል መለያ ቁጥር (${samplePatientCode})`
                         )}
-                        className={`w-full h-11 ${isRTL ? 'pr-10 pl-4' : 'pl-10 pr-4'} rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-primary`}
+                        className={`w-full h-11 ${isRTL ? 'pr-10 pl-4' : 'pl-10 pr-4'} rounded-xl bg-white/10 border border-white/25 text-sm font-medium text-white placeholder:text-slate-200/70 backdrop-blur-xs focus:outline-none focus:bg-white/15 focus:border-white/50`}
                       />
                     </div>
                     <button
                       type="submit"
-                      className="h-11 px-5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      className="h-11 px-5 rounded-xl bg-slate-950/75 hover:bg-slate-950 border border-white/20 text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                     >
                       {tr('Track Referral', 'Hubi Kiiska', 'متابعة الملف', 'ሁኔታውን ይዩ')}
                     </button>
                   </form>
-                </div>
-              </motion.div>
-
-              {/* Right Dominant Institutional Clinical Visual + Animated Corridor Arc Infographic */}
-              <motion.div
-                initial={{ opacity: 0, scale: 0.985 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.55, delay: 0.08, ease: EASE_OUT }}
-                className="lg:col-span-6 flex"
-              >
-                <div className="relative w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 min-h-[320px] sm:min-h-[420px] lg:h-full">
-                  {!imgErrors.hero ? (
-                    <motion.img
-                      initial={{ scale: 1.04 }}
-                      animate={{ scale: 1 }}
-                      transition={{ duration: 0.9, ease: EASE_OUT }}
-                      src={heroCareImg}
-                      alt="Senior medical consultant and patient liaison coordinator reviewing patient diagnostic scans"
-                      referrerPolicy="no-referrer"
-                      onError={() => markImageFailed('hero')}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900 flex flex-col items-center justify-center p-8 text-center text-white">
-                      <HeartPulse size={48} className="text-emerald-400 mb-3" />
-                      <p className="font-display font-bold text-lg">{brandName}</p>
-                    </div>
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/35 to-slate-950/10 pointer-events-none" />
-
-                  <div className="absolute bottom-0 inset-x-0 p-5 sm:p-7 text-white space-y-4">
-                    {/* Integrated Animated Medical Corridor Arc SVG */}
-                    <div className="pb-3.5 border-b border-white/15">
-                      <div className="flex items-center justify-between text-[11px] font-medium text-slate-300 mb-1.5">
-                        <span>{tr('Referral Corridor Network', 'Shabakadda Gudbinta Caafimaadka', 'شبكة المسارات العلاجية', 'የሪፈራል አገልግሎት መስመር')}</span>
-                        <span className="font-mono tabular-nums text-emerald-300">24/7</span>
-                      </div>
-
-                      <svg
-                        aria-hidden="true"
-                        viewBox="0 0 360 44"
-                        className="w-full h-10 overflow-visible"
-                        fill="none"
-                      >
-                        <path
-                          d="M 16 32 Q 100 6 180 26 T 344 18"
-                          stroke="rgba(255,255,255,0.2)"
-                          strokeWidth="1.5"
-                          strokeDasharray="4 4"
-                        />
-                        <motion.path
-                          d="M 16 32 Q 100 6 180 26 T 344 18"
-                          stroke="#34d399"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          initial={{ pathLength: 0 }}
-                          animate={{ pathLength: 1 }}
-                          transition={{ duration: 1.3, delay: 0.3, ease: EASE_OUT }}
-                        />
-                        {[
-                          { cx: 16, cy: 32 },
-                          { cx: 180, cy: 26 },
-                          { cx: 344, cy: 18 }
-                        ].map((pt, i) => (
-                          <motion.circle
-                            key={pt.cx}
-                            cx={pt.cx}
-                            cy={pt.cy}
-                            r="4"
-                            fill="#34d399"
-                            stroke="#020617"
-                            strokeWidth="2"
-                            initial={{ scale: 0, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            transition={{ duration: 0.35, delay: 0.35 + i * 0.25, ease: EASE_OUT }}
-                          />
-                        ))}
-                      </svg>
-
-                      <div className="grid grid-cols-3 text-[11px] text-slate-300 font-medium gap-2 mt-0.5">
-                        <span className="truncate">{tr('Hargeisa · Mogadishu', 'Hargeysa · Muqdisho', 'هرجيسا · مقديشو', 'ሃርጌሳ · ሞቃዲሾ')}</span>
-                        <span className="text-center truncate">{tr('Addis Ababa · Nairobi', 'Addis Ababa · Nayroobi', 'أديس أبابا · نيروبي', 'አዲስ አበባ · ናይሮቢ')}</span>
-                        <span className="text-end truncate">{tr('Istanbul · Dubai', 'Istanbuul · Dubai', 'إسطنبول · دبي', 'ኢስታንቡል · ዱባይ')}</span>
-                      </div>
-                    </div>
-
-                    <div>
-                      <p className="text-xs font-medium text-slate-300 mb-1">
-                        {tr('Patient Care & Medical Liaison Desk', 'Xafiiska Daryeelka & Xiriirka Bukaanka', 'مكتب رعاية المرضى والتنسيق الطبي', 'የታካሚ እንክብካቤ ክፍል')}
-                      </p>
-                      <p className="font-display font-bold text-sm sm:text-base text-white max-w-lg leading-snug">
-                        {tr(
-                          'Connecting patients across East Africa with accredited tertiary hospitals.',
-                          'Isku-xirka bukaannada Bariga Afrika iyo isbitaallada caalamiga ah.',
-                          'ربط المرضى بالمستشفيات التخصصية المعتمدة حول العالم.',
-                          'ታካሚዎችን ከታወቁ ዓለም አቀፍ ሆስፒታሎች ጋር እናገናኛለን።'
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
+                </motion.div>
+              </div>
             </div>
+          </div>
 
-            {/* Full-Width 4-Column Institutional Infographic Proof Strip */}
+          {/* Floating 3-Column Institutional Metrics Card (Overlapping Banner Horizon) */}
+          <div className="relative z-20 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12 sm:-mt-14">
             <motion.div
               initial="hidden"
               whileInView="visible"
               viewport={{ once: true, amount: 0.2 }}
               variants={cardStaggerContainer}
-              className="mt-12 sm:mt-14 pt-8 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0 lg:divide-x divide-slate-200 dark:divide-slate-800"
+              className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.14)] dark:shadow-[0_20px_50px_-15px_rgba(0,0,0,0.55)] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800"
             >
-              {/* KPI 1: Patients Assisted + Animated Trend Sparkline */}
-              <motion.div variants={cardItem} className="lg:pe-8 flex flex-col justify-between gap-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      {tr('Patients Assisted', 'Bukaannada La Caawiyay', 'المرضى المستفيدون', 'የታገዙ ታካሚዎች')}
-                    </p>
-                    <p className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1">
-                      {patients.length > 0 ? patients.length.toLocaleString() : '140'}+
-                    </p>
-                  </div>
-                  <svg aria-hidden="true" viewBox="0 0 76 28" className="w-[76px] h-7 shrink-0 mt-1" fill="none">
-                    <motion.path
-                      d="M 2 24 L 18 19 L 34 21 L 50 11 L 64 13 L 74 4"
-                      stroke={accentColor}
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      initial={{ pathLength: 0 }}
-                      whileInView={{ pathLength: 1 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.9, ease: EASE_OUT }}
-                    />
-                  </svg>
-                </div>
+              {/* Metric 1: Patients Assisted */}
+              <motion.div variants={cardItem} className="px-6 py-7 sm:py-8 text-center space-y-1.5">
+                <p
+                  className="font-display tabular-nums text-3xl sm:text-4xl font-extrabold tracking-tight"
+                  style={{ color: accentColor }}
+                >
+                  {patients.length > 0 ? patients.length.toLocaleString() : '140'}+
+                </p>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {tr('Patients Assisted Worldwide', 'Bukaannada La Caawiyay', 'مريضاً تم تنسيق علاجهم', 'በዓለም ዙሪያ የታገዙ ታካሚዎች')}
+                </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {tr('Local & international care', 'Gudaha iyo dibadda', 'رعاية محلية ودولية', 'በሀገር ውስጥ እና በውጭ')}
+                  {tr('Local triage & international referrals', 'Daryeel gudaha iyo dibadda ah', 'فرز طبي محلي وإحالات دولية', 'የሀገር ውስጥ እና ዓለም አቀፍ ሪፈራል')}
                 </p>
               </motion.div>
 
-              {/* KPI 2: Medical Specialists + Animated Segmented Specialty Ratio */}
-              <motion.div variants={cardItem} className="lg:px-8 flex flex-col justify-between gap-3">
-                <div>
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {tr('Medical Specialists', 'Dhakhaatiirta Takhasuska', 'الأطباء الاستشاريون', 'ስፔሻሊስት ሐኪሞች')}
-                  </p>
-                  <p className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1">
-                    {doctors.length > 0 ? doctors.length : '18'}
-                  </p>
-                </div>
-                <div className="space-y-1.5">
-                  <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden flex gap-0.5">
-                    <motion.div
-                      initial={{ scaleX: 0 }}
-                      whileInView={{ scaleX: 1 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.65, ease: EASE_OUT }}
-                      className="h-full w-[42%] origin-left rtl:origin-right"
-                      style={{ backgroundColor: accentColor }}
-                    />
-                    <motion.div
-                      initial={{ scaleX: 0 }}
-                      whileInView={{ scaleX: 1 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.65, delay: 0.1, ease: EASE_OUT }}
-                      className="h-full w-[33%] bg-sky-500 origin-left rtl:origin-right"
-                    />
-                    <motion.div
-                      initial={{ scaleX: 0 }}
-                      whileInView={{ scaleX: 1 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.65, delay: 0.2, ease: EASE_OUT }}
-                      className="h-full w-[25%] bg-slate-400 dark:bg-slate-600 origin-left rtl:origin-right"
-                    />
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {tr('Accredited board consultants', 'Khubaro caafimaad', 'استشاريون معتمدون', 'የተረጋገጡ ስፔሻሊስቶች')}
-                  </p>
-                </div>
-              </motion.div>
-
-              {/* KPI 3: Partner Hospitals + Animated SVG Network Coverage Ring */}
-              <motion.div variants={cardItem} className="lg:px-8 flex flex-col justify-between gap-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      {tr('Partner Hospitals', 'Isbitaallada Bahwadaagta', 'المستشفيات الشريكة', 'አጋር ሆስፒታሎች')}
-                    </p>
-                    <p className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1">
-                      {partnerHospitalCount}
-                    </p>
-                  </div>
-                  <svg aria-hidden="true" viewBox="0 0 36 36" className="w-9 h-9 shrink-0 -rotate-90 mt-0.5">
-                    <circle cx="18" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="3" className="text-slate-200 dark:text-slate-800" />
-                    <motion.circle
-                      cx="18"
-                      cy="18"
-                      r="14"
-                      fill="none"
-                      stroke={accentColor}
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                      initial={{ pathLength: 0 }}
-                      whileInView={{ pathLength: 0.88 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.9, ease: EASE_OUT }}
-                    />
-                  </svg>
-                </div>
+              {/* Metric 2: Specialists & Partner Hospitals */}
+              <motion.div variants={cardItem} className="px-6 py-7 sm:py-8 text-center space-y-1.5">
+                <p
+                  className="font-display tabular-nums text-3xl sm:text-4xl font-extrabold tracking-tight"
+                  style={{ color: accentColor }}
+                >
+                  {doctors.length > 0 ? doctors.length : '18'}+ / {partnerHospitalCount}
+                </p>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {tr('Specialists & Partner Hospitals', 'Dhakhaatiir & Isbitaallo Bahwadaag ah', 'استشارياً ومستشفى شريكاً', 'ስፔሻሊስቶች እና አጋር ሆስፒታሎች')}
+                </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {tr('Addis Ababa · Nairobi · Istanbul · Dubai', 'Addis Ababa · Nayroobi · Istanbuul · Dubai', 'أديس أبابا · نيروبي · إسطنبول · دبي', 'አዲስ አበባ · ናይሮቢ · ኢስታንቡል · ዱባይ')}
                 </p>
               </motion.div>
 
-              {/* KPI 4: Medical Interpreters + Animated 5-Language Clinical Bar */}
-              <motion.div variants={cardItem} className="lg:ps-8 flex flex-col justify-between gap-3">
-                <div>
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {tr('Medical Interpreters', 'Turjubaannada Caafimaadka', 'المترجمون الطبيون', 'የህክምና ተርጓሚዎች')}
-                  </p>
-                  <p className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1">
-                    {translators.length > 0 ? translators.length : '12'}
-                  </p>
-                </div>
-                <div className="space-y-1.5">
-                  <div className="grid grid-cols-5 gap-1">
-                    {['SO', 'AR', 'EN', 'TR', 'AM'].map((code, i) => (
-                      <motion.div
-                        key={code}
-                        initial={{ scaleX: 0 }}
-                        whileInView={{ scaleX: 1 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.45, delay: i * 0.06, ease: EASE_OUT }}
-                        className="h-1.5 rounded-full origin-left rtl:origin-right"
-                        style={{ backgroundColor: accentColor, opacity: 1 - i * 0.12 }}
-                      />
-                    ))}
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {tr('5 Clinical Languages (SO · AR · EN · TR · AM)', '5 Luqadood (SO · AR · EN · TR · AM)', '5 لغات طبية (SO · AR · EN · TR · AM)', '5 የህክምና ቋንቋዎች (SO · AR · EN · TR · AM)')}
-                  </p>
-                </div>
+              {/* Metric 3: Certified Medical Interpreters */}
+              <motion.div variants={cardItem} className="px-6 py-7 sm:py-8 text-center space-y-1.5">
+                <p
+                  className="font-display tabular-nums text-3xl sm:text-4xl font-extrabold tracking-tight"
+                  style={{ color: accentColor }}
+                >
+                  {translators.length > 0 ? translators.length : '12'}+
+                </p>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {tr('Certified Medical Interpreters', 'Turjubaanno Caafimaad oo Xirfad Leh', 'مترجماً طبياً معتمداً', 'የተረጋገጡ የህክምና ተርጓሚዎች')}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {tr('5 Clinical Languages (SO · AR · EN · TR · AM)', '5 Luqadood (SO · AR · EN · TR · AM)', '5 لغات طبية (SO · AR · EN · TR · AM)', '5 የህክምና ቋንቋዎች (SO · AR · EN · TR · AM)')}
+                </p>
               </motion.div>
             </motion.div>
           </div>
@@ -2266,29 +2162,28 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
         </section>
 
         {/* Quiet Institutional Footer */}
-        <footer className="bg-slate-950 text-slate-400 pt-14 pb-10 border-t border-slate-900">
+        <footer className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 pt-14 pb-10 border-t border-slate-200 dark:border-slate-900 transition-colors">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-slate-900">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-slate-200 dark:border-slate-900">
               <div className="md:col-span-5 space-y-4">
-                <div className="flex items-center gap-2.5 text-white">
-                  {universityInfo?.logoUrl ? (
+                <div className="flex items-center">
+                  <span
+                    dir="ltr"
+                    className="flex items-center h-[60px] w-[152px] sm:h-[68px] sm:w-[172px] overflow-hidden shrink-0"
+                  >
                     <img
-                      src={universityInfo.logoUrl}
+                      src="/assets/aistudio/WHITE_4b06a5df.png"
                       alt={brandName}
-                      referrerPolicy="no-referrer"
-                      className="w-8 h-8 rounded-lg object-cover shrink-0"
+                      className="block dark:hidden w-[108%] max-w-none h-auto -ml-[1.7%] shrink-0 select-none"
                     />
-                  ) : (
-                    <span
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0"
-                      style={{ backgroundColor: accentColor }}
-                    >
-                      <HeartPulse size={18} />
-                    </span>
-                  )}
-                  <span className="font-display font-extrabold text-lg tracking-tight">{brandName}</span>
+                    <img
+                      src="/assets/aistudio/BLACK_6964f5e9.png"
+                      alt={brandName}
+                      className="hidden dark:block w-[108%] max-w-none h-auto -ml-[1.7%] shrink-0 select-none"
+                    />
+                  </span>
                 </div>
-                <p className="text-sm text-slate-400 leading-relaxed max-w-sm">
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-sm">
                   {tr(
                     'International medical consultancy connecting patients with accredited specialists, interpreters, and partner hospitals.',
                     'Hay’ad la-talin caafimaad oo bukaannada ku xidha dhakhaatiir takhasus leh, turjubaanno, iyo isbitaallo la aqoonsan yahay.',
@@ -2296,39 +2191,58 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                     'ታካሚዎችን ከስፔሻሊስት ሐኪሞች፣ ተርጓሚዎች እና አጋር ሆስፒታሎች ጋር የሚያገናኝ ተቋም።'
                   )}
                 </p>
-                <div className="flex flex-wrap items-center gap-2 pt-2">
-                  <LanguageSelector />
-                  <ThemeDropdown />
-                </div>
               </div>
 
               <div className="md:col-span-3 space-y-3">
-                <h4 className="text-xs font-semibold text-white">
+                <h4 className="text-xs font-semibold text-slate-900 dark:text-white">
                   {tr('Institution', 'Hay’adda', 'المؤسسة', 'ተቋሙ')}
                 </h4>
                 <ul className="space-y-2.5 text-sm">
-                  <li><a href="#about" className="hover:text-white transition-colors">{tr('About Us', 'Nagu Saabsan', 'من نحن', 'ስለ እኛ')}</a></li>
-                  <li><a href="#services" className="hover:text-white transition-colors">{tr('Medical Services', 'Adeegyada Caafimaadka', 'الخدمات الطبية', 'የህክምና አገልግሎቶች')}</a></li>
-                  <li><a href="#specialties" className="hover:text-white transition-colors">{tr('Medical Board', 'Golaha Dhakhaatiirta', 'الأطباء الاستشاريون', 'የህክምና ቦርድ')}</a></li>
-                  <li><a href="#workflow" className="hover:text-white transition-colors">{tr('Care Journey', 'Socodka Daryeelka', 'رحلة العلاج', 'የህክምና ሂደት')}</a></li>
-                  <li><a href="#referral-request" className="hover:text-white transition-colors">{tr('Request Consultation', 'Codso La-talin', 'طلب استشارة', 'ምክክር ይጠይቁ')}</a></li>
+                  <li><a href="#about" className="hover:text-slate-900 dark:hover:text-white transition-colors">{tr('About Us', 'Nagu Saabsan', 'من نحن', 'ስለ እኛ')}</a></li>
+                  <li><a href="#services" className="hover:text-slate-900 dark:hover:text-white transition-colors">{tr('Medical Services', 'Adeegyada Caafimaadka', 'الخدمات الطبية', 'የህክምና አገልግሎቶች')}</a></li>
+                  <li><a href="#specialties" className="hover:text-slate-900 dark:hover:text-white transition-colors">{tr('Medical Board', 'Golaha Dhakhaatiirta', 'الأطباء الاستشاريون', 'የህክምና ቦርድ')}</a></li>
+                  <li><a href="#workflow" className="hover:text-slate-900 dark:hover:text-white transition-colors">{tr('Care Journey', 'Socodka Daryeelka', 'رحلة العلاج', 'የህክምና ሂደት')}</a></li>
+                  <li><a href="#referral-request" className="hover:text-slate-900 dark:hover:text-white transition-colors">{tr('Request Consultation', 'Codso La-talin', 'طلب استشارة', 'ምክክር ይጠይቁ')}</a></li>
                 </ul>
               </div>
 
               <div className="md:col-span-4 space-y-3">
-                <h4 className="text-xs font-semibold text-white">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-white">
                   {tr('Regional Corridors & Office', 'Xarumaha & Xiriirka', 'المقر ومسارات الرعاية', 'የአገልግሎት መስመሮች እና አድራሻ')}
                 </h4>
-                <ul className="space-y-2.5 text-sm text-slate-400">
-                  <li>{institutionAddress}</li>
-                  <li>{tr('Partner Hubs: Hargeisa · Mogadishu · Addis Ababa · Nairobi · Istanbul · Dubai', 'Xarumaha: Hargeysa · Muqdisho · Addis Ababa · Nayroobi · Istanbuul · Dubai', 'الشركاء: هرجيسا · مقديشو · أديس أبابا · نيروبي · إسطنبول · دبي', 'አጋሮች: ሃርጌሳ · ሞቃዲሾ · አዲስ አበባ · ናይሮቢ · ኢስታንቡል · ዱባይ')}</li>
-                  <li className="font-mono text-xs">{institutionPhone}</li>
-                  <li className="font-mono text-xs">{institutionEmail}</li>
+
+                <ul className="space-y-2.5 text-sm text-slate-600 dark:text-slate-400">
+                  <li className="flex items-start gap-2.5">
+                    <MapPin size={15} className="shrink-0 mt-0.5" style={{ color: accentColor }} />
+                    <span>{institutionAddress}</span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <Globe2 size={15} className="shrink-0 mt-0.5" style={{ color: accentColor }} />
+                    <span>{tr('Hargeisa · Mogadishu · Addis Ababa · Nairobi · Istanbul · Dubai', 'Hargeysa · Muqdisho · Addis Ababa · Nayroobi · Istanbuul · Dubai', 'هرجيسا · مقديشو · أديس أبابا · نيروبي · إسطنبول · دبي', 'ሃርጌሳ · ሞቃዲሾ · አዲስ አበባ · ናይሮቢ · ኢስታንቡል · ዱባይ')}</span>
+                  </li>
+                  <li>
+                    <a
+                      href={`tel:${institutionPhone.replace(/[^+\d]/g, '')}`}
+                      className="inline-flex items-center gap-2.5 hover:text-slate-900 dark:hover:text-white transition-colors"
+                    >
+                      <Phone size={15} className="shrink-0" style={{ color: accentColor }} />
+                      <span dir="ltr" className="font-mono text-xs font-medium">{institutionPhone}</span>
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href={`mailto:${institutionEmail}`}
+                      className="inline-flex items-center gap-2.5 hover:text-slate-900 dark:hover:text-white transition-colors"
+                    >
+                      <Mail size={15} className="shrink-0" style={{ color: accentColor }} />
+                      <span dir="ltr" className="font-mono text-xs font-medium">{institutionEmail}</span>
+                    </a>
+                  </li>
                 </ul>
               </div>
             </div>
 
-            <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+            <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-500">
               <p>
                 © {new Date().getFullYear()} {brandName}. {tr('All rights reserved.', 'Dhammaan xuquuqdu way dhowran tahay.', 'جميع الحقوق محفوظة.', 'መብቱ በህግ የተጠበቀ ነው።')}
               </p>
@@ -2336,7 +2250,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                 <button
                   type="button"
                   onClick={() => setIsLookupModalOpen(true)}
-                  className="hover:text-slate-300 transition-colors cursor-pointer"
+                  className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors cursor-pointer"
                 >
                   {tr('Track Patient Referral', 'Hubi Kiiska Bukaanka', 'متابعة ملف الإحالة', 'የታካሚ ሪፈራል ይከታተሉ')}
                 </button>
@@ -2344,7 +2258,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                 <button
                   type="button"
                   onClick={onLogin}
-                  className="hover:text-slate-300 transition-colors cursor-pointer"
+                  className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors cursor-pointer"
                 >
                   {tr('Staff & Clinician Portal', 'Xafiiska Shaqaalaha', 'بوابة الأطباء والكادر', 'የሰራተኞች መግቢያ')}
                 </button>
