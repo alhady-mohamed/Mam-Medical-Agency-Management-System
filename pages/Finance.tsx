@@ -38,7 +38,10 @@ import {
   Briefcase,
   BarChart4,
   LineChart,
-  Target
+  Target,
+  Clock,
+  Activity,
+  Layers
 } from 'lucide-react';
 import { 
   AreaChart, Area, CartesianGrid as RechartsGrid, XAxis as RechartsXAxis, YAxis as RechartsYAxis,
@@ -89,6 +92,13 @@ export const Finance = () => {
   } = useData();
 
   const isRTL = theme?.language === 'ar';
+  const lang = theme?.language || 'en';
+  const tr = (en: string, so: string, ar: string, am: string) => {
+    if (lang === 'so') return so;
+    if (lang === 'ar') return ar;
+    if (lang === 'am') return am;
+    return en;
+  };
 
   // Navigation Logic
   const financeTabs: FinanceTab[] = ['Overview', 'Payment List', 'Search by Person', 'Download Reports', 'Finish Month', 'Settings'];
@@ -313,13 +323,81 @@ export const Finance = () => {
     { value: 'Payroll', label: t('sectorPayroll') },
   ];
 
-  // Global Stats
+  // Global Stats & Executive Overview Telemetry
   const activeTransactions = useMemo(() => transactions.filter(t => !t.isArchived), [transactions]);
   const globalStats = useMemo(() => {
     const income = activeTransactions.filter(t => t.type === 'Income').reduce((sum, t) => sum + t.amount, 0);
     const expense = activeTransactions.filter(t => t.type !== 'Income').reduce((sum, t) => sum + t.amount, 0);
     return { income, expense, net: income - expense };
   }, [activeTransactions]);
+
+  const overviewTelemetry = useMemo(() => {
+    let operatingExpense = 0;
+    let payrollExpense = 0;
+    let incomeTxCount = 0;
+    let outflowTxCount = 0;
+    let pendingReceivables = 0;
+    let pendingCount = 0;
+    let settledCount = 0;
+    const gatewayTotals: Record<string, { amount: number; count: number }> = {};
+
+    activeTransactions.forEach(t => {
+      const amt = Number(t.amount) || 0;
+      if (t.type === 'Income') {
+        incomeTxCount += 1;
+      } else {
+        outflowTxCount += 1;
+        if (t.type === 'Payroll') payrollExpense += amt;
+        else operatingExpense += amt;
+      }
+
+      const bal = Number(t.balance) || 0;
+      if (bal > 0) pendingReceivables += bal;
+      if (t.status === 'Pending' || bal > 0) pendingCount += 1;
+      if (t.status === 'Settled' || (!t.status && bal <= 0)) settledCount += 1;
+
+      const method = t.paymentMethod || 'Cash';
+      if (!gatewayTotals[method]) gatewayTotals[method] = { amount: 0, count: 0 };
+      gatewayTotals[method].amount += amt;
+      gatewayTotals[method].count += 1;
+    });
+
+    const totalVolume = Object.values(gatewayTotals).reduce((s, g) => s + g.amount, 0) || 1;
+    const gatewayBreakdown = Object.entries(gatewayTotals)
+      .map(([method, info]) => ({
+        method,
+        amount: info.amount,
+        count: info.count,
+        sharePct: Math.round((info.amount / totalVolume) * 1000) / 10
+      }))
+      .sort((a, b) => b.amount - a.amount);
+
+    const marginPct = globalStats.income > 0
+      ? Math.round(((globalStats.income - globalStats.expense) / globalStats.income) * 1000) / 10
+      : 0;
+    const expenseRatioPct = globalStats.income > 0
+      ? Math.min(100, Math.round((globalStats.expense / globalStats.income) * 1000) / 10)
+      : 0;
+
+    const recentTransactions = [...activeTransactions]
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 5);
+
+    return {
+      operatingExpense,
+      payrollExpense,
+      incomeTxCount,
+      outflowTxCount,
+      pendingReceivables,
+      pendingCount,
+      settledCount,
+      totalCount: activeTransactions.length,
+      marginPct,
+      expenseRatioPct,
+      gatewayBreakdown,
+      recentTransactions
+    };
+  }, [activeTransactions, globalStats]);
 
   // Unified Person Search Data (Patients, Specialist Doctors, Medical Interpreters)
   const allPeople = useMemo(() => {
@@ -443,13 +521,19 @@ export const Finance = () => {
   // Pie Chart Data
   const incomeCategoryData = useMemo(() => {
     const totals: Record<string, number> = {};
+    let grandTotal = 0;
     activeTransactions.filter(t => t.type === 'Income').forEach(t => { 
-      totals[t.category] = (totals[t.category] || 0) + t.amount; 
+      totals[t.category] = (totals[t.category] || 0) + t.amount;
+      grandTotal += t.amount;
     });
-    return Object.entries(totals).map(([name, value]) => ({ 
-      name: getCategoryLabel(name), 
-      value 
-    }));
+    return Object.entries(totals)
+      .map(([rawKey, value]) => ({ 
+        rawKey,
+        name: getCategoryLabel(rawKey), 
+        value,
+        sharePct: grandTotal > 0 ? Math.round((value / grandTotal) * 1000) / 10 : 0
+      }))
+      .sort((a, b) => b.value - a.value);
   }, [activeTransactions, isRTL, theme?.language]);
 
   const modalEntityOptions = useMemo(() => {
@@ -758,91 +842,512 @@ export const Finance = () => {
 
       {/* Overview Tab */}
       {activeView === 'Overview' && (
-        <div className="space-y-8 animate-in fade-in duration-700">
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col justify-between group hover:shadow-xl transition-all">
-              <div className="flex items-center gap-4 mb-4">
-                <div className="p-3 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 rounded-2xl group-hover:scale-110 transition-transform">
-                  <ArrowUpRight size={24}/>
+        <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-500">
+          {/* Executive Financial KPI Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+            {/* Gross Inflow */}
+            <div className="bg-white dark:bg-slate-800/95 p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4 group relative overflow-hidden">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5 truncate">
+                    {t('moneyIn')}
+                  </span>
+                  <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
+                    {formatCurrency(globalStats.income)}
+                  </h3>
                 </div>
-                <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">{t('moneyIn')}</p>
+                <div className="p-2.5 sm:p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 shrink-0 group-hover:scale-105 transition-transform">
+                  <ArrowUpRight size={20} />
+                </div>
               </div>
-              <h3 className="text-3xl font-black text-gray-900 dark:text-white tabular-nums">
-                {formatCurrency(globalStats.income)}
-              </h3>
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-700/70">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <TrendingUp size={11} />
+                  {overviewTelemetry.incomeTxCount} {tr('Receipts', 'Rasiid', 'إيصالات', 'ደረሰኞች')}
+                </span>
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate">
+                  {tr('Patient & Referral Billing', 'Dakhliga Bukaannada', 'فواتير المرضى والإحالات', 'የታካሚ ክፍያዎች')}
+                </span>
+              </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col justify-between group hover:shadow-xl transition-all">
-              <div className="flex items-center gap-4 mb-4">
-                <div className="p-3 bg-rose-50 dark:bg-rose-900/30 text-rose-600 rounded-2xl group-hover:scale-110 transition-transform">
-                  <ArrowDownRight size={24}/>
+            {/* Total Outflow (Ops + Payroll) */}
+            <div className="bg-white dark:bg-slate-800/95 p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4 group relative overflow-hidden">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5 truncate">
+                    {t('moneyOut')}
+                  </span>
+                  <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
+                    {formatCurrency(globalStats.expense)}
+                  </h3>
                 </div>
-                <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">{t('moneyOut')}</p>
+                <div className="p-2.5 sm:p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/50 shrink-0 group-hover:scale-105 transition-transform">
+                  <ArrowDownRight size={20} />
+                </div>
               </div>
-              <h3 className="text-3xl font-black text-gray-900 dark:text-white tabular-nums">
-                {formatCurrency(globalStats.expense)}
-              </h3>
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-700/70">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                  {overviewTelemetry.expenseRatioPct}% {tr('of Inflow', 'Dakhliga', 'من الدخل', 'ከገቢው')}
+                </span>
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate">
+                  {tr('Payroll', 'Mushahar', 'الرواتب', 'ደመወዝ')}: {formatCurrency(overviewTelemetry.payrollExpense)}
+                </span>
+              </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col justify-between group hover:shadow-xl transition-all border-b-8 border-b-indigo-600">
-              <div className="flex items-center gap-4 mb-4">
-                <div className="p-3 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-2xl group-hover:scale-110 transition-transform">
-                  <Scale size={24}/>
+            {/* Net Reserve / Position */}
+            <div className="bg-white dark:bg-slate-800/95 p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4 group relative overflow-hidden">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5 truncate">
+                    {t('moneyRemaining')}
+                  </span>
+                  <h3 className={`text-2xl sm:text-3xl font-black tracking-tight tabular-nums ${globalStats.net >= 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                    {formatCurrency(globalStats.net)}
+                  </h3>
                 </div>
-                <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">{t('moneyRemaining')}</p>
+                <div className="p-2.5 sm:p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/50 shrink-0 group-hover:scale-105 transition-transform">
+                  <Scale size={20} />
+                </div>
               </div>
-              <h3 className={`text-3xl font-black tabular-nums ${globalStats.net >= 0 ? 'text-indigo-600' : 'text-rose-600'}`}>
-                {formatCurrency(globalStats.net)}
-              </h3>
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-700/70">
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold ${overviewTelemetry.marginPct >= 0 ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'}`}>
+                  {overviewTelemetry.marginPct >= 0 ? '+' : ''}{overviewTelemetry.marginPct}% {tr('Margin', 'Faa’iido', 'الهامش', 'ትርፍ')}
+                </span>
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate">
+                  {accountingPeriods.length} {tr('Closed Cycles', 'Bilood Xiran', 'فترات مغلقة', 'የተዘጉ ወራት')}
+                </span>
+              </div>
+            </div>
+
+            {/* Receivables & Settlement Status */}
+            <div className="bg-white dark:bg-slate-800/95 p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4 group relative overflow-hidden">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5 truncate">
+                    {tr('Pending Receivables', 'Haraaga Sugaya', 'المستحقات المعلقة', 'ቀሪ ክፍያዎች')}
+                  </span>
+                  <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight tabular-nums">
+                    {formatCurrency(overviewTelemetry.pendingReceivables)}
+                  </h3>
+                </div>
+                <div className="p-2.5 sm:p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 shrink-0 group-hover:scale-105 transition-transform">
+                  <Clock size={20} />
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-700/70">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 size={11} />
+                  {overviewTelemetry.settledCount}/{overviewTelemetry.totalCount} {tr('Settled', 'La Bixiyay', 'مسددة', 'ተከፍሏል')}
+                </span>
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate">
+                  {overviewTelemetry.pendingCount} {tr('Pending', 'Sugaya', 'معلق', 'በመጠባበቅ')}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Charts */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-2 bg-white dark:bg-slate-800 p-8 rounded-[3rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col h-[480px]">
-              <div className="flex justify-between items-center mb-6">
-                <h4 className="text-xs font-black uppercase tracking-widest text-gray-400 flex items-center gap-2">
-                  <LineChart size={18} className="text-indigo-500" />
-                  <span>{t('financialTrend')}</span>
-                </h4>
+          {/* Primary Financial Charts Row */}
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 sm:gap-8">
+            {/* Cashflow & Revenue Trajectory */}
+            <div className="xl:col-span-2 bg-white dark:bg-slate-800/95 p-5 sm:p-7 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-all flex flex-col h-[440px] sm:h-[490px] relative overflow-hidden">
+              <div className="flex justify-between items-start gap-3 mb-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                      <Activity size={11} />
+                      {tr('6-Month Cashflow', 'Socodka 6-da Bilood', 'التدفق النقدي (6 أشهر)', 'የ6 ወር የገንዘብ ፍሰት')}
+                    </span>
+                  </div>
+                  <h4 className="text-base sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                    {t('financialTrend')}
+                  </h4>
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    {tr('Monthly Revenue Inflow vs. Clinician Payouts & Operating Costs', 'Isbarbardhigga Dakhliga Soo Gala iyo Kharashyada & Mushaharka', 'مقارنة الإيرادات الشهرية مع المصروفات ومستحقات الكادر الطبي', 'ወርሃዊ ገቢ ከወጪዎች እና ከሐኪሞች ክፍያ ጋር ሲነጻጸር')}
+                  </p>
+                </div>
+                <div className="p-2.5 sm:p-3 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/50 rounded-2xl shrink-0">
+                  <LineChart size={20} />
+                </div>
               </div>
+
+              {/* Inline Executive Summary Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 mb-4 rounded-2xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-700/60">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      {tr('Gross Inflow', 'Wadarta Dakhliga', 'إجمالي الدخل', 'ጠቅላላ ገቢ')}
+                    </span>
+                    <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums">
+                      {formatCurrency(globalStats.income)}
+                    </span>
+                  </div>
+                  <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      {tr('Net Surplus', 'Saafiga Haraaga', 'صافي الرصيد', 'የተጣራ ቀሪ')}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`text-sm sm:text-base font-black tabular-nums ${globalStats.net >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                        {formatCurrency(globalStats.net)}
+                      </span>
+                      <span className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${overviewTelemetry.marginPct >= 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'}`}>
+                        {overviewTelemetry.marginPct}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
+                    {t('filterIncome')}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+                    {t('filterExpense')}
+                  </span>
+                </div>
+              </div>
+
               <div className="flex-1 min-h-0" dir="ltr">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData}>
+                  <AreaChart data={chartData} margin={{ top: 8, right: 10, left: -12, bottom: 0 }}>
                     <defs>
-                      <linearGradient id="colorNet" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#6366f1" stopOpacity={0.25}/>
-                        <stop offset="95%" stopColor="#6366f1" stopOpacity={0}/>
+                      <linearGradient id="colorFinanceIncome" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#6366f1" stopOpacity={0.32} />
+                        <stop offset="95%" stopColor="#6366f1" stopOpacity={0.01} />
+                      </linearGradient>
+                      <linearGradient id="colorFinanceExpense" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.22} />
+                        <stop offset="95%" stopColor="#f43f5e" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
-                    <RechartsGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                    <RechartsXAxis dataKey="name" stroke="#94a3b8" axisLine={false} tickLine={false} tick={{fontSize: 11, fontWeight: 800}} />
-                    <RechartsYAxis hide />
-                    <RechartsTooltip cursor={{stroke: '#6366f1', strokeWidth: 2}} contentStyle={{borderRadius: '1.25rem', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)'}} />
-                    <Area type="monotone" dataKey="net" stroke="#6366f1" strokeWidth={5} fillOpacity={1} fill="url(#colorNet)" />
+                    <RechartsGrid strokeDasharray="3 3" vertical={false} stroke="#94a3b8" strokeOpacity={0.18} />
+                    <RechartsXAxis 
+                      dataKey="name" 
+                      stroke="#94a3b8" 
+                      axisLine={false} 
+                      tickLine={false} 
+                      tick={{ fontSize: 11, fontWeight: 700, fill: '#94a3b8' }} 
+                      dy={8}
+                    />
+                    <RechartsYAxis 
+                      stroke="#94a3b8" 
+                      axisLine={false} 
+                      tickLine={false} 
+                      tickFormatter={(v) => {
+                        const sym = financeSettings.currencySymbol || '$';
+                        return v >= 1000 ? `${sym}${(v / 1000).toFixed(1).replace(/\.0$/, '')}k` : `${sym}${v}`;
+                      }}
+                      tick={{ fontSize: 11, fontWeight: 700, fill: '#94a3b8' }} 
+                    />
+                    <RechartsTooltip 
+                      cursor={{ stroke: '#6366f1', strokeWidth: 1.5, strokeDasharray: '4 4' }}
+                      content={({ active, payload, label }) => {
+                        if (!active || !payload || !payload.length) return null;
+                        const row = payload[0]?.payload;
+                        const netVal = Number(row?.net || 0);
+                        return (
+                          <div className="bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl px-4 py-3 shadow-2xl text-white min-w-[190px]">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2 border-b border-slate-700/70 pb-1.5">
+                              {label}
+                            </p>
+                            <div className="space-y-1.5">
+                              {payload.map((entry: any) => (
+                                <div key={entry.dataKey} className="flex items-center justify-between gap-4 text-xs font-bold">
+                                  <span className="flex items-center gap-2 text-slate-300">
+                                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
+                                    {entry.dataKey === 'income' ? t('filterIncome') : t('filterExpense')}
+                                  </span>
+                                  <span className="font-black text-white tabular-nums">
+                                    {financeSettings.currencySymbol || '$'}{Number(entry.value).toLocaleString()}
+                                  </span>
+                                </div>
+                              ))}
+                              <div className="pt-1.5 mt-1.5 border-t border-slate-700/70 flex items-center justify-between gap-4 text-xs font-black">
+                                <span className="text-slate-400">{tr('Net', 'Saafi', 'الصافي', 'የተጣራ')}</span>
+                                <span className={`tabular-nums ${netVal >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                  {netVal >= 0 ? '+' : '-'}{financeSettings.currencySymbol || '$'}{Math.abs(netVal).toLocaleString()}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      }}
+                    />
+                    <Area 
+                      type="monotone" 
+                      dataKey="income" 
+                      stroke="#6366f1" 
+                      strokeWidth={3} 
+                      fillOpacity={1} 
+                      fill="url(#colorFinanceIncome)"
+                      activeDot={{ r: 6, strokeWidth: 3, stroke: '#ffffff', fill: '#6366f1' }}
+                    />
+                    <Area 
+                      type="monotone" 
+                      dataKey="expense" 
+                      stroke="#f43f5e" 
+                      strokeWidth={2.5} 
+                      strokeDasharray="5 5"
+                      fillOpacity={1} 
+                      fill="url(#colorFinanceExpense)"
+                      activeDot={{ r: 5, strokeWidth: 2.5, stroke: '#ffffff', fill: '#f43f5e' }}
+                    />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-800 p-8 rounded-[3rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col h-[480px]">
-              <div className="flex justify-between items-center mb-6">
-                <h4 className="text-xs font-black uppercase tracking-widest text-gray-400 flex items-center gap-2">
-                  <PieChartIcon size={18} className="text-indigo-500" />
-                  <span>{t('incomeByCategory')}</span>
-                </h4>
+            {/* Income by Category Donut + Breakdown List */}
+            <div className="bg-white dark:bg-slate-800/95 p-5 sm:p-7 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-all flex flex-col h-[440px] sm:h-[490px] relative overflow-hidden">
+              <div className="flex justify-between items-start gap-3 mb-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                      <Layers size={11} />
+                      {tr('Revenue Mix', 'Ilaha Dakhliga', 'توزيع الإيرادات', 'የገቢ ምንጮች')}
+                    </span>
+                  </div>
+                  <h4 className="text-base sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                    {t('incomeByCategory')}
+                  </h4>
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    {incomeCategoryData.length} {tr('Active Revenue Streams', 'Qaybood oo Dakhli ah', 'مصادر دخل نشطة', 'ንቁ የገቢ ዘርፎች')}
+                  </p>
+                </div>
+                <div className="p-2.5 sm:p-3 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 rounded-2xl shrink-0">
+                  <PieChartIcon size={20} />
+                </div>
               </div>
-              <div className="flex-1 min-h-0 relative" dir="ltr">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={incomeCategoryData} cx="50%" cy="50%" innerRadius={70} outerRadius={105} paddingAngle={6} dataKey="value" stroke="none">
-                      {incomeCategoryData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <RechartsTooltip contentStyle={{borderRadius: '1rem', border: 'none'}} />
-                  </PieChart>
-                </ResponsiveContainer>
+
+              {incomeCategoryData.length > 0 ? (
+                <>
+                  <div className="h-[195px] shrink-0 relative" dir="ltr">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={incomeCategoryData}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={56}
+                          outerRadius={82}
+                          paddingAngle={4}
+                          dataKey="value"
+                          stroke="none"
+                        >
+                          {incomeCategoryData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <RechartsTooltip
+                          content={({ active, payload }) => {
+                            if (!active || !payload || !payload.length) return null;
+                            const item = payload[0]?.payload;
+                            return (
+                              <div className="bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-xl px-3.5 py-2.5 shadow-2xl text-white max-w-[220px]">
+                                <p className="text-[11px] font-bold text-slate-300 truncate mb-1">{item?.name}</p>
+                                <div className="flex items-center justify-between gap-4 text-xs font-black">
+                                  <span className="tabular-nums text-white">
+                                    {financeSettings.currencySymbol || '$'}{Number(item?.value || 0).toLocaleString()}
+                                  </span>
+                                  <span className="text-emerald-400 tabular-nums">{item?.sharePct}%</span>
+                                </div>
+                              </div>
+                            );
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
+                        {tr('Total', 'Wadar', 'الإجمالي', 'ጠቅላላ')}
+                      </span>
+                      <span className="text-sm font-black text-slate-900 dark:text-white tabular-nums">
+                        {financeSettings.currencySymbol || '$'}{globalStats.income >= 1000 ? `${(globalStats.income / 1000).toFixed(1).replace(/\.0$/, '')}k` : globalStats.income.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Scrollable Category Share Breakdown */}
+                  <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5 mt-2">
+                    {incomeCategoryData.map((cat, idx) => {
+                      const color = PIE_COLORS[idx % PIE_COLORS.length];
+                      return (
+                        <div key={cat.rawKey || cat.name} className="space-y-1">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="flex items-center gap-2 min-w-0 font-bold text-slate-700 dark:text-slate-200">
+                              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                              <span className="truncate">{cat.name}</span>
+                            </span>
+                            <span className="flex items-center gap-2 shrink-0 font-black tabular-nums text-slate-900 dark:text-white">
+                              <span>{financeSettings.currencySymbol || '$'}{cat.value.toLocaleString()}</span>
+                              <span className="text-[10px] font-bold text-slate-400 w-9 text-right">{cat.sharePct}%</span>
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-900/70 overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-500"
+                              style={{ width: `${Math.max(4, cat.sharePct)}%`, backgroundColor: color }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+                <div className="flex-1 flex flex-col items-center justify-center text-center text-slate-400 gap-2">
+                  <PieChartIcon size={32} className="opacity-40" />
+                  <p className="text-xs font-bold">{t('noTransactionsFound')}</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Operational Snapshot Row: Payment Gateways & Recent Ledger */}
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 sm:gap-8">
+            {/* Payment Gateway Distribution */}
+            <div className="lg:col-span-2 bg-white dark:bg-slate-800/95 p-5 sm:p-7 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex flex-col justify-between gap-5">
+              <div>
+                <div className="flex items-center justify-between gap-3 mb-4">
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 block mb-0.5">
+                      {tr('Payment Channels', 'Hababka Lacag-bixinta', 'بوابات الدفع', 'የክፍያ መንገዶች')}
+                    </span>
+                    <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight truncate">
+                      {tr('Gateway Volume & Mix', 'Qaybinta Lacagaha & Gateways', 'توزيع المدفوعات حسب الوسيلة', 'የክፍያ መንገዶች ስርጭት')}
+                    </h4>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300 shrink-0">
+                    <CreditCard size={18} />
+                  </div>
+                </div>
+
+                <div className="space-y-3.5">
+                  {overviewTelemetry.gatewayBreakdown.length > 0 ? overviewTelemetry.gatewayBreakdown.map((gw, i) => {
+                    const isMobileMoney = ['Zaad', 'e-Dahab', 'M-Pesa', 'Mobile Money'].includes(gw.method);
+                    const isBank = ['Bank Transfer', 'Credit Card', 'Cheque', 'Check'].includes(gw.method);
+                    const barColor = i === 0 ? 'bg-indigo-600' : i === 1 ? 'bg-emerald-500' : i === 2 ? 'bg-blue-500' : 'bg-amber-500';
+                    return (
+                      <div key={gw.method} className="p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-900/50 border border-slate-200/60 dark:border-slate-700/60">
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-indigo-600 dark:text-indigo-400 shrink-0">
+                              {isMobileMoney ? <Smartphone size={14} /> : isBank ? <Landmark size={14} /> : <Banknote size={14} />}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-black text-slate-800 dark:text-slate-100 truncate">
+                                {getPaymentMethodLabel(gw.method)}
+                              </p>
+                              <p className="text-[10px] font-bold text-slate-400">
+                                {gw.count} {tr('txns', 'dhaqdhaqaaq', 'معاملات', 'ግብይቶች')}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="text-xs font-black text-slate-900 dark:text-white tabular-nums">
+                              {formatCurrency(gw.amount)}
+                            </p>
+                            <p className="text-[10px] font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                              {gw.sharePct}%
+                            </p>
+                          </div>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-slate-200/70 dark:bg-slate-800 overflow-hidden">
+                          <div className={`h-full rounded-full ${barColor}`} style={{ width: `${Math.max(5, gw.sharePct)}%` }} />
+                        </div>
+                      </div>
+                    );
+                  }) : (
+                    <p className="text-xs font-bold text-slate-400 py-8 text-center">{t('noTransactionsFound')}</p>
+                  )}
+                </div>
+              </div>
+
+              {allowedTabs.includes('Download Reports') && (
+                <button
+                  onClick={() => setActiveView('Download Reports')}
+                  className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-slate-900/70 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 text-xs font-black uppercase tracking-wider transition-colors flex items-center justify-center gap-2 border border-slate-200/70 dark:border-slate-700/70"
+                >
+                  <FilePieChart size={15} />
+                  <span>{tr('Open Audit Reports', 'Fur Warbixinta Maaliyadda', 'فتح تقارير التدقيق', 'የኦዲት ሪፖርቶችን ክፈት')}</span>
+                  <ArrowRight size={14} className={isRTL ? 'rotate-180' : ''} />
+                </button>
+              )}
+            </div>
+
+            {/* Recent Financial Transactions Preview */}
+            <div className="lg:col-span-3 bg-white dark:bg-slate-800/95 p-5 sm:p-7 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm flex flex-col justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-0.5">
+                    {tr('Latest Activity', 'Dhaqdhaqaaqyadii Ugu Dambeeyay', 'أحدث العمليات المالية', 'የቅርብ ጊዜ እንቅስቃሴ')}
+                  </span>
+                  <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
+                    {tr('Recent Financial Entries', 'Xisaabaadka Ugu Dambeeyay', 'أحدث القيود المالية', 'የቅርብ ጊዜ የፋይናንስ መዝገቦች')}
+                  </h4>
+                </div>
+                {allowedTabs.includes('Payment List') && (
+                  <button
+                    onClick={() => setActiveView('Payment List')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 text-xs font-black transition-colors border border-indigo-200/60 dark:border-indigo-800/60"
+                  >
+                    <span>{tr('View Full Ledger', 'Eeg Liiska Oo Dhan', 'عرض السجل الكامل', 'ሁሉንም መዝገብ ይመልከቱ')}</span>
+                    <ChevronRight size={14} className={isRTL ? 'rotate-180' : ''} />
+                  </button>
+                )}
+              </div>
+
+              <div className="divide-y divide-slate-100 dark:divide-slate-700/70">
+                {overviewTelemetry.recentTransactions.length > 0 ? overviewTelemetry.recentTransactions.map((tx) => {
+                  const isIncome = tx.type === 'Income';
+                  return (
+                    <div key={tx.id} className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-900/30 -mx-2 px-2 rounded-xl transition-colors">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`p-2 rounded-xl shrink-0 ${isIncome ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400'}`}>
+                          {isIncome ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
+                            {tx.relatedName || tx.description}
+                          </p>
+                          <div className="flex items-center gap-2 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                            <span className="font-mono text-[10px] font-bold text-slate-400">{tx.date}</span>
+                            <span>•</span>
+                            <span className="truncate">{getCategoryLabel(tx.category)}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="hidden sm:flex flex-col items-end">
+                          <span className="text-[10px] font-bold text-slate-400">
+                            {getPaymentMethodLabel(tx.paymentMethod || 'Cash')}
+                          </span>
+                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider ${
+                            tx.status === 'Pending'
+                              ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                              : tx.status === 'Flagged'
+                              ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                              : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                          }`}>
+                            {tx.status || 'Settled'}
+                          </span>
+                        </div>
+                        <div className={`text-xs sm:text-sm font-black tabular-nums ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                          {formatCurrency(tx.amount, isIncome ? '+' : '-')}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }) : (
+                  <div className="py-10 text-center text-xs font-bold text-slate-400">
+                    {t('noTransactionsFound')}
+                  </div>
+                )}
               </div>
             </div>
           </div>

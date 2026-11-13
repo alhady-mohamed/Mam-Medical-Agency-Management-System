@@ -698,7 +698,13 @@ export const Management = () => {
                   </span>
                 </div>
                 <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
-                  {t('accessControlCenter')}
+                  {theme?.language === 'so'
+                    ? 'Amniga & Maamulka Ogolaanshaha'
+                    : isRTL
+                    ? 'الأمان وإدارة الصلاحيات'
+                    : theme?.language === 'am'
+                    ? 'የደህንነት እና የመዳረሻ ቁጥጥር'
+                    : 'Security & Access Control'}
                 </h2>
                 <p className="text-[11px] sm:text-sm text-gray-500 dark:text-gray-400 font-medium mt-0.5 max-w-3xl line-clamp-2 sm:line-clamp-none">
                   {t('accessControlSubtitle')}

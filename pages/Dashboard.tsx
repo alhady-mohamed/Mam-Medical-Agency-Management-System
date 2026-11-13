@@ -27,7 +27,8 @@ import {
   Tooltip, 
   ResponsiveContainer,
   AreaChart,
-  Area
+  Area,
+  Cell
 } from 'recharts';
 
 interface StatCardProps {
@@ -141,31 +142,55 @@ export const Dashboard = () => {
   // Case Distribution by Specialty
   const specialtyData = useMemo(() => {
     const specialties = [
-      { key: 'Cardiology', label: tr('Cardiology', 'Wadnaha', 'القلب', 'የልብ ህክምና') },
-      { key: 'Oncology', label: tr('Oncology', 'Kansarka', 'الأورام', 'የካንሰር ህክምና') },
-      { key: 'Neurosurgery', label: tr('Neurosurgery', 'Neerfaha', 'الأعصاب', 'የነርቭ ቀዶ ህክምና') },
-      { key: 'Orthopedics', label: tr('Orthopedics', 'Lafaha', 'العظام', 'የአጥንት ህክምና') },
-      { key: 'Nephrology', label: tr('Nephrology', 'Kelyaha', 'الكلى', 'የኩላሊት ህክምና') },
+      { key: 'Cardiology', label: tr('Cardiology', 'Wadnaha', 'القلب', 'የልብ'), color: '#2563eb' },
+      { key: 'Oncology', label: tr('Oncology', 'Kansarka', 'الأورام', 'ካንሰር'), color: '#7c3aed' },
+      { key: 'Neurosurgery', label: tr('Neurosurgery', 'Neerfaha', 'الأعصاب', 'ነርቭ'), color: '#0ea5e9' },
+      { key: 'Orthopedics', label: tr('Orthopedics', 'Lafaha', 'العظام', 'አጥንት'), color: '#10b981' },
+      { key: 'Nephrology', label: tr('Nephrology', 'Kelyaha', 'الكلى', 'ኩላሊት'), color: '#f43f5e' },
     ];
-    return specialties.map(sp => ({
-      name: sp.label,
+    const counts = specialties.map(sp => ({
+      ...sp,
       count: patients.filter(p => (p.requiredSpecialty || p.specialtyRequired || '').toLowerCase().includes(sp.key.toLowerCase())).length
     }));
+    const total = counts.reduce((sum, item) => sum + item.count, 0);
+    return counts.map(item => ({
+      name: item.label,
+      count: item.count,
+      color: item.color,
+      share: total > 0 ? Math.round((item.count / total) * 100) : 0
+    }));
   }, [patients, lang]);
+
+  const topSpecialty = useMemo(() => {
+    if (specialtyData.length === 0) return null;
+    return [...specialtyData].sort((a, b) => b.count - a.count)[0];
+  }, [specialtyData]);
 
   // Clinical Revenue telemetry data
   const revenueData = useMemo(() => {
     const totalTxIncome = transactions
       .filter(tx => tx.type === 'Income')
       .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
+    const totalTxPayout = transactions
+      .filter(tx => tx.type === 'Expense' || tx.type === 'Payroll')
+      .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
+
     return [
-      { name: tr('Month 1', 'Bisha 1', 'الشهر 1', 'ወር 1'), income: 4800 },
-      { name: tr('Month 2', 'Bisha 2', 'الشهر 2', 'ወር 2'), income: 5600 },
-      { name: tr('Month 3', 'Bisha 3', 'الشهر 3', 'ወር 3'), income: 6250 },
-      { name: tr('Month 4', 'Bisha 4', 'الشهر 4', 'ወር 4'), income: 7100 },
-      { name: tr('Current', 'Bishan', 'الحالي', 'የአሁኑ'), income: Math.max(7850, totalTxIncome) }
+      { name: tr('Month 1', 'Bisha 1', 'الشهر 1', 'ወር 1'), income: 4800, payouts: 2100 },
+      { name: tr('Month 2', 'Bisha 2', 'الشهر 2', 'ወር 2'), income: 5600, payouts: 2450 },
+      { name: tr('Month 3', 'Bisha 3', 'الشهر 3', 'ወር 3'), income: 6250, payouts: 2700 },
+      { name: tr('Month 4', 'Bisha 4', 'الشهر 4', 'ወር 4'), income: 7100, payouts: 3050 },
+      { name: tr('Current', 'Bishan', 'الحالي', 'የአሁኑ'), income: Math.max(7850, totalTxIncome), payouts: Math.max(3200, totalTxPayout) }
     ];
   }, [transactions, lang]);
+
+  const revenueSummary = useMemo(() => {
+    const totalIncome = revenueData.reduce((sum, d) => sum + d.income, 0);
+    const latest = revenueData[revenueData.length - 1]?.income || 0;
+    const prev = revenueData[revenueData.length - 2]?.income || 1;
+    const growthPct = (((latest - prev) / prev) * 100).toFixed(1);
+    return { totalIncome, latest, growthPct };
+  }, [revenueData]);
 
   const recentActivities = useMemo(() => {
     return [...auditLogs]
@@ -284,60 +309,141 @@ export const Dashboard = () => {
       {/* Analytics Visualizers Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
         {/* Clinical Revenue Velocity Card */}
-        <div className="bg-white dark:bg-slate-800 p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700 shadow-sm flex flex-col h-[380px] sm:h-[440px]">
-          <div className="flex justify-between items-start gap-3 mb-6">
+        <div className="bg-white dark:bg-slate-800/95 p-5 sm:p-7 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-all flex flex-col h-[420px] sm:h-[470px] relative overflow-hidden">
+          <div className="flex justify-between items-start gap-3 mb-4">
             <div className="min-w-0">
-              <h3 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                  <TrendingUp size={11} />
+                  {tr('Revenue Velocity', 'Koboca Dakhliga', 'مؤشر الإيرادات', 'የገቢ ፍጥነት')}
+                </span>
+              </div>
+              <h3 className="text-base sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
                 {tr('Clinical & Referral Revenue', 'Dakhliga Adeegyada Caafimaadka', 'إيرادات الخدمات الطبية والإحالات', 'የህክምና እና ሪፈራል ገቢ')}
               </h3>
-              <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-0.5">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                 {tr('Consultations, Diagnostics, & Medical Facilitation', 'La-talinta, Shaybaarka, iyo Turjumaadda Caafimaadka', 'الاستشارات، الفحوصات المخبرية، والترجمة الطبية', 'ምክክር፣ የላብራቶሪ ምርመራ እና የህክምና ትርጉም')}
               </p>
             </div>
-            <div className="p-3 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-2xl shadow-inner shrink-0">
+            <div className="p-2.5 sm:p-3 bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-900/50 rounded-2xl shrink-0">
               <DollarSign size={20} />
             </div>
           </div>
+
+          {/* Inline Executive Summary Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 mb-4 rounded-2xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-700/60">
+            <div className="flex items-center gap-4 min-w-0">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  {tr('5-Month Total', 'Wadarta 5-ta Bilood', 'إجمالي 5 أشهر', 'የ5 ወር ጠቅላላ')}
+                </span>
+                <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums">
+                  ${revenueSummary.totalIncome.toLocaleString()}
+                </span>
+              </div>
+              <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  {tr('Current Period', 'Bishan Hadda', 'الشهر الحالي', 'የአሁኑ ወር')}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums">
+                    ${revenueSummary.latest.toLocaleString()}
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                    +{revenueSummary.growthPct}%
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: theme.primaryColor || '#2563eb' }} />
+                {tr('Revenue', 'Dakhliga', 'الإيرادات', 'ገቢ')}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                {tr('Payouts', 'Bixinta', 'المدفوعات', 'ክፍያዎች')}
+              </span>
+            </div>
+          </div>
+
           <div className="flex-1 min-h-0">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={revenueData}>
+              <AreaChart data={revenueData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorIncome" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={theme.primaryColor || '#2563eb'} stopOpacity={0.4}/>
-                    <stop offset="95%" stopColor={theme.primaryColor || '#2563eb'} stopOpacity={0}/>
+                    <stop offset="5%" stopColor={theme.primaryColor || '#2563eb'} stopOpacity={0.32} />
+                    <stop offset="95%" stopColor={theme.primaryColor || '#2563eb'} stopOpacity={0.01} />
+                  </linearGradient>
+                  <linearGradient id="colorPayouts" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.2} />
+                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#94a3b8" strokeOpacity={0.18} />
                 <XAxis 
                   dataKey="name" 
                   stroke="#94a3b8" 
                   axisLine={false} 
                   tickLine={false} 
-                  tick={{ fontSize: 10, fontWeight: 700 }} 
+                  tick={{ fontSize: 11, fontWeight: 700, fill: '#94a3b8' }} 
+                  dy={8}
                 />
                 <YAxis 
                   stroke="#94a3b8" 
                   axisLine={false} 
                   tickLine={false} 
-                  tick={{ fontSize: 10, fontWeight: 700 }} 
+                  tickFormatter={(v) => v >= 1000 ? `$${(v / 1000).toFixed(1).replace(/\.0$/, '')}k` : `$${v}`}
+                  tick={{ fontSize: 11, fontWeight: 700, fill: '#94a3b8' }} 
                 />
                 <Tooltip 
-                  formatter={(val: any) => [`$${Number(val).toLocaleString()}`, t('revenue')]}
-                  contentStyle={{
-                    backgroundColor: '#1e293b',
-                    borderRadius: '1rem',
-                    border: 'none',
-                    color: '#fff',
-                    fontWeight: 700
+                  cursor={{ stroke: theme.primaryColor || '#2563eb', strokeWidth: 1.5, strokeDasharray: '4 4' }}
+                  content={({ active, payload, label }) => {
+                    if (!active || !payload || !payload.length) return null;
+                    return (
+                      <div className="bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl px-4 py-3 shadow-2xl text-white min-w-[175px]">
+                        <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2 border-b border-slate-700/70 pb-1.5">
+                          {label}
+                        </p>
+                        <div className="space-y-1.5">
+                          {payload.map((entry: any) => (
+                            <div key={entry.dataKey} className="flex items-center justify-between gap-4 text-xs font-bold">
+                              <span className="flex items-center gap-2 text-slate-300">
+                                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
+                                {entry.dataKey === 'income' 
+                                  ? tr('Gross Revenue', 'Dakhliga Guud', 'إجمالي الإيرادات', 'ጠቅላላ ገቢ')
+                                  : tr('Clinician Payouts', 'Mushaharka & Bixinta', 'مدفوعات الأطباء', 'የሐኪሞች ክፍያ')}
+                              </span>
+                              <span className="font-black text-white tabular-nums">
+                                ${Number(entry.value).toLocaleString()}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
                   }}
                 />
                 <Area 
                   type="monotone" 
                   dataKey="income" 
                   stroke={theme.primaryColor || '#2563eb'} 
-                  strokeWidth={4} 
+                  strokeWidth={3} 
                   fillOpacity={1} 
-                  fill="url(#colorIncome)" 
+                  fill="url(#colorIncome)"
+                  activeDot={{ r: 6, strokeWidth: 3, stroke: '#ffffff', fill: theme.primaryColor || '#2563eb' }}
+                />
+                <Area 
+                  type="monotone" 
+                  dataKey="payouts" 
+                  stroke="#10b981" 
+                  strokeWidth={2.5} 
+                  strokeDasharray="5 5"
+                  fillOpacity={1} 
+                  fill="url(#colorPayouts)"
+                  activeDot={{ r: 5, strokeWidth: 2.5, stroke: '#ffffff', fill: '#10b981' }}
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -345,52 +451,111 @@ export const Dashboard = () => {
         </div>
 
         {/* Patient Cases by Medical Specialty */}
-        <div className="bg-white dark:bg-slate-800 p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700 shadow-sm flex flex-col h-[380px] sm:h-[440px]">
-          <div className="flex justify-between items-start gap-3 mb-6">
+        <div className="bg-white dark:bg-slate-800/95 p-5 sm:p-7 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-all flex flex-col h-[420px] sm:h-[470px] relative overflow-hidden">
+          <div className="flex justify-between items-start gap-3 mb-4">
             <div className="min-w-0">
-              <h3 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                  <Activity size={11} />
+                  {tr('Triage Distribution', 'Qaybinta Kiisaska', 'توزيع الحالات', 'የታካሚ ስርጭት')}
+                </span>
+              </div>
+              <h3 className="text-base sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
                 {tr('Patient Cases by Specialty', 'Bukaannada Marka Loo Eego Takhasuska', 'توزيع حالات المرضى حسب التخصص الطبي', 'ታካሚዎች በህክምና ስፔሻሊቲ')}
               </h3>
-              <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-0.5">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                 {tr('Active Referrals & Triage Volume by Department', 'Qaybaha Caafimaadka ee Ugu Badan', 'حجم الإحالات الطبية النشطة حسب القسم', 'በየክፍሉ ያሉ ንቁ የህክምና ሪፈራሎች')}
               </p>
             </div>
-            <div className="p-3 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-2xl shadow-inner shrink-0">
+            <div className="p-2.5 sm:p-3 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/50 rounded-2xl shrink-0">
               <Stethoscope size={20} />
             </div>
           </div>
+
+          {/* Inline Executive Summary Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 mb-4 rounded-2xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-700/60">
+            <div className="flex items-center gap-4 min-w-0">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  {tr('Indexed Referrals', 'Kiisaska Diiwaangashan', 'الإحالات المصنفة', 'የተመዘገቡ ጉዳዮች')}
+                </span>
+                <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums">
+                  {specialtyData.reduce((sum, item) => sum + item.count, 0)} {tr('Cases', 'Kiis', 'حالة', 'ጉዳዮች')}
+                </span>
+              </div>
+              {topSpecialty && (
+                <>
+                  <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      {tr('Highest Volume', 'Takhasuska Ugu Badan', 'الأكثر طلباً', 'ከፍተኛ ክፍል')}
+                    </span>
+                    <span className="text-sm sm:text-base font-black text-indigo-600 dark:text-indigo-400 truncate block">
+                      {topSpecialty.name} ({topSpecialty.share}%)
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <CheckCircle2 size={12} />
+              {tr('Live Sync', 'Toos U Xidhan', 'مزامنة حية', 'ቀጥታ')}
+            </span>
+          </div>
+
           <div className="flex-1 min-h-0">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={specialtyData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+              <BarChart data={specialtyData} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#94a3b8" strokeOpacity={0.18} />
                 <XAxis 
                   dataKey="name" 
                   stroke="#94a3b8" 
                   axisLine={false} 
                   tickLine={false} 
-                  tick={{ fontSize: 10, fontWeight: 700 }} 
+                  interval={0}
+                  tick={{ fontSize: 11, fontWeight: 700, fill: '#94a3b8' }} 
+                  dy={8}
                 />
                 <YAxis 
                   stroke="#94a3b8" 
                   axisLine={false} 
                   tickLine={false} 
-                  tick={{ fontSize: 10, fontWeight: 700 }} 
+                  allowDecimals={false}
+                  tick={{ fontSize: 11, fontWeight: 700, fill: '#94a3b8' }} 
                 />
                 <Tooltip 
-                  contentStyle={{
-                    backgroundColor: '#1e293b',
-                    borderRadius: '1rem',
-                    border: 'none',
-                    color: '#fff',
-                    fontWeight: 700
+                  cursor={{ fill: '#94a3b8', fillOpacity: 0.08, radius: 10 }}
+                  content={({ active, payload }) => {
+                    if (!active || !payload || !payload.length) return null;
+                    const item = payload[0].payload;
+                    return (
+                      <div className="bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl px-4 py-3 shadow-2xl text-white min-w-[165px]">
+                        <div className="flex items-center gap-2 mb-1.5 pb-1.5 border-b border-slate-700/70">
+                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                          <span className="text-xs font-black tracking-tight">{item.name}</span>
+                        </div>
+                        <div className="flex items-center justify-between gap-4 text-xs">
+                          <span className="text-slate-300 font-semibold">{tr('Patients', 'Bukaannada', 'المرضى', 'ታካሚዎች')}</span>
+                          <span className="font-black text-white tabular-nums">{item.count}</span>
+                        </div>
+                        <div className="flex items-center justify-between gap-4 text-xs mt-1">
+                          <span className="text-slate-300 font-semibold">{tr('Share', 'Saamiga', 'النسبة', 'ድርሻ')}</span>
+                          <span className="font-black text-emerald-400 tabular-nums">{item.share}%</span>
+                        </div>
+                      </div>
+                    );
                   }}
                 />
                 <Bar 
                   dataKey="count" 
-                  fill={theme.primaryColor || '#2563eb'} 
-                  radius={[12, 12, 0, 0]} 
-                  barSize={44} 
-                />
+                  radius={[10, 10, 4, 4]} 
+                  maxBarSize={46}
+                >
+                  {specialtyData.map((entry, idx) => (
+                    <Cell key={`cell-${idx}`} fill={entry.color} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>

@@ -9,7 +9,8 @@ import {
   Pencil, Filter, Download, ChevronDown, UserCheck, ShieldCheck, 
   Receipt, CreditCard, Printer, ArrowUpRight, ArrowRight, LayoutGrid, List, Wallet, X, TableProperties, FileSpreadsheet, Database, FileDown, 
   Zap, FileBadge, Upload, Camera, Calendar, CalendarDays, Eye, 
-  Activity, Check, AlertCircle, Hourglass, MapPin, Building2
+  Activity, Check, AlertCircle, Hourglass, MapPin, Building2,
+  TrendingUp, Layers, PieChart as PieChartIcon
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell 
@@ -20,6 +21,7 @@ import autoTable from 'jspdf-autotable';
 type HRTab = 'Dashboard' | 'Employees' | 'Leave Management' | 'Recruitment' | 'Payroll';
 
 const PIE_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+const DEPT_COLORS = ['#6366f1', '#3b82f6', '#10b981', '#8b5cf6', '#f59e0b', '#06b6d4', '#ec4899'];
 
 export const HR = () => {
   const { 
@@ -32,6 +34,12 @@ export const HR = () => {
 
   const isRTL = theme?.language === 'ar';
   const currentLang = theme?.language || 'en';
+  const tr = (en: string, so: string, ar: string, am: string) => {
+    if (currentLang === 'so') return so;
+    if (currentLang === 'ar') return ar;
+    if (currentLang === 'am') return am;
+    return en;
+  };
 
   const allHRTabs = useMemo<HRTab[]>(() => ['Dashboard', 'Employees', 'Leave Management', 'Recruitment', 'Payroll'], []);
   const allowedHRTabs = useMemo(() => allHRTabs.filter(tab => canAccessTab('hr', tab)), [allHRTabs, canAccessTab]);
@@ -351,21 +359,41 @@ export const HR = () => {
   }, [stats.totalSalary, payrollHistory, activeEmployees]);
 
   const leaveDistribution = useMemo(() => {
-    const counts: Record<string, number> = {};
+    const map: Record<string, { name: string; value: number; days: number; approved: number }> = {};
+    const total = leaveRequests.length || 1;
     leaveRequests.forEach(l => { 
       const translated = getLeaveTypeLabel(l.type);
-      counts[translated] = (counts[translated] || 0) + 1; 
+      if (!map[translated]) map[translated] = { name: translated, value: 0, days: 0, approved: 0 };
+      map[translated].value += 1;
+      map[translated].days += Number(l.days || 0);
+      if (l.status === 'Approved') map[translated].approved += 1;
     });
-    return Object.entries(counts).map(([name, value]) => ({ name, value }));
+    return Object.values(map)
+      .map(item => ({
+        ...item,
+        sharePct: leaveRequests.length > 0 ? Math.round((item.value / total) * 1000) / 10 : 0
+      }))
+      .sort((a, b) => b.value - a.value);
   }, [leaveRequests, currentLang]);
 
   const deptDistribution = useMemo(() => {
-    const counts: Record<string, number> = {};
+    const map: Record<string, { name: string; count: number; activeCount: number; payroll: number }> = {};
+    const total = instructors.length || 1;
     instructors.forEach(i => { 
       const translated = getLocalizedDepartment(i.faculty);
-      counts[translated] = (counts[translated] || 0) + 1; 
+      if (!map[translated]) map[translated] = { name: translated, count: 0, activeCount: 0, payroll: 0 };
+      map[translated].count += 1;
+      if (i.status === 'Active') {
+        map[translated].activeCount += 1;
+        map[translated].payroll += Number(i.salary || 0);
+      }
     });
-    return Object.entries(counts).map(([name, count]) => ({ name, count }));
+    return Object.values(map)
+      .map(item => ({
+        ...item,
+        sharePct: instructors.length > 0 ? Math.round((item.count / total) * 1000) / 10 : 0
+      }))
+      .sort((a, b) => b.count - a.count);
   }, [instructors, currentLang]);
 
   const filteredLeaveRequests = useMemo(() => {
@@ -1068,123 +1096,269 @@ export const HR = () => {
                {/* 4. Analytics & Department Breakdown Section */}
                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
                   {/* Dept Distribution */}
-                  <div className="bg-white dark:bg-slate-800 p-4 sm:p-6 lg:p-7 rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-slate-700/80 shadow-xs flex flex-col justify-between">
-                     <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center gap-2.5">
-                           <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
-                              <Building2 size={16} />
+                  <div className="bg-white dark:bg-slate-800/95 p-5 sm:p-7 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4">
+                     <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                           <div className="flex items-center gap-2 mb-1">
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                                 <TrendingUp size={11} />
+                                 {tr('Workforce Allocation', 'Qaybinta Shaqaalaha', 'توزيع الكوادر', 'የሰራተኞች ስርጭት')}
+                              </span>
                            </div>
-                           <div>
-                              <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
-                                 {t('staffByDepartment')}
-                              </h3>
-                              <p className="text-[11px] text-slate-400">
-                                 {theme?.language === 'so' ? 'Kala qeybsanaanta shaqaalaha waaxyaha kala duwan' : isRTL ? 'توزيع الكادر الطبي والإداري حسب القسم' : 'Workforce distribution across medical faculties'}
-                              </p>
-                           </div>
+                           <h3 className="text-base sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                              {t('staffByDepartment')}
+                           </h3>
+                           <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                              {tr('Active specialists & staff distribution across clinical units', 'Kala qaybsanaanta dhakhaatiirta iyo shaqaalaha waaxyaha caafimaadka', 'توزيع الأطباء والكوادر حسب الأقسام الطبية', 'በየክፍሉ ያሉ ስፔሻሊስቶችና ሰራተኞች ስርጭት')}
+                           </p>
                         </div>
-                        <span className="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-700/80 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300">
-                           {deptDistribution.length} {theme?.language === 'so' ? 'Waaxood' : 'Depts'}
+                        <div className="p-2.5 sm:p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/50 shrink-0">
+                           <Building2 size={20} />
+                        </div>
+                     </div>
+
+                     {/* Inline Executive Summary Strip */}
+                     <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-700/60">
+                        <div className="flex items-center gap-4 min-w-0">
+                           <div>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                                 {tr('Total Headcount', 'Wadarta Shaqaalaha', 'إجمالي الكادر', 'ጠቅላላ ሰራተኞች')}
+                              </span>
+                              <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums">
+                                 {stats.totalStaff} <span className="text-xs font-bold text-slate-400">({stats.activeCount} {tr('Active', 'Firfircoon', 'نشط', 'ንቁ')})</span>
+                              </span>
+                           </div>
+                           {deptDistribution[0] && (
+                              <>
+                                 <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
+                                 <div className="min-w-0">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                                       {tr('Largest Unit', 'Waaxda Ugu Badan', 'أكبر قسم', 'ትልቁ ክፍል')}
+                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                       <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate max-w-[130px]">
+                                          {deptDistribution[0].name}
+                                       </span>
+                                       <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 tabular-nums">
+                                          {deptDistribution[0].sharePct}%
+                                       </span>
+                                    </div>
+                                 </div>
+                              </>
+                           )}
+                        </div>
+                        <span className="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300 shrink-0">
+                           {deptDistribution.length} {tr('Depts', 'Waaxood', 'أقسام', 'ክፍሎች')}
                         </span>
                      </div>
 
-                     <div className="h-[280px] sm:h-[320px] w-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                           <BarChart data={deptDistribution} layout="vertical" margin={{ top: 5, right: 15, left: 10, bottom: 5 }}>
-                              <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#f1f5f9" />
-                              <XAxis type="number" hide />
-                              <YAxis 
-                                dataKey="name" 
-                                type="category" 
-                                width={110} 
-                                tick={{ fontSize: 10, fontWeight: 700, fill: '#64748b' }} 
-                                axisLine={false} 
-                                tickLine={false}
-                                orientation={isRTL ? 'right' : 'left'}
-                              />
-                              <RechartsTooltip 
-                                 cursor={{ fill: 'rgba(99, 102, 241, 0.05)' }} 
-                                 contentStyle={{ 
-                                    backgroundColor: '#0f172a', 
-                                    borderRadius: '12px', 
-                                    border: 'none', 
-                                    color: '#ffffff',
-                                    fontSize: '11px',
-                                    fontWeight: 'bold',
-                                    boxShadow: '0 10px 15px -3px rgba(0,0,0,0.2)', 
-                                    textAlign: isRTL ? 'right' : 'left' 
-                                 }} 
-                              />
-                              <Bar dataKey="count" fill="#6366f1" radius={isRTL ? [8, 0, 0, 8] : [0, 8, 8, 0]} barSize={22} />
-                           </BarChart>
-                        </ResponsiveContainer>
-                     </div>
+                     {deptDistribution.length > 0 ? (
+                        <div className="h-[270px] sm:h-[310px] w-full" dir="ltr">
+                           <ResponsiveContainer width="100%" height="100%">
+                              <BarChart data={deptDistribution} layout="vertical" margin={{ top: 4, right: 20, left: 4, bottom: 0 }}>
+                                 <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={true} stroke="#94a3b8" strokeOpacity={0.18} />
+                                 <XAxis 
+                                    type="number" 
+                                    allowDecimals={false}
+                                    stroke="#94a3b8"
+                                    axisLine={false}
+                                    tickLine={false}
+                                    tick={{ fontSize: 11, fontWeight: 700, fill: '#94a3b8' }}
+                                 />
+                                 <YAxis 
+                                    dataKey="name" 
+                                    type="category" 
+                                    width={130} 
+                                    tick={{ fontSize: 11, fontWeight: 700, fill: '#64748b' }} 
+                                    axisLine={false} 
+                                    tickLine={false}
+                                    tickFormatter={(val: string) => val.length > 18 ? `${val.slice(0, 17)}…` : val}
+                                 />
+                                 <RechartsTooltip 
+                                    cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }} 
+                                    content={({ active, payload }) => {
+                                       if (!active || !payload || !payload.length) return null;
+                                       const item = payload[0]?.payload;
+                                       return (
+                                          <div className="bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl px-4 py-3 shadow-2xl text-white min-w-[205px]">
+                                             <p className="text-[11px] font-black text-slate-200 mb-2 border-b border-slate-700/70 pb-1.5">
+                                                {item?.name}
+                                             </p>
+                                             <div className="space-y-1.5 text-xs">
+                                                <div className="flex items-center justify-between gap-4">
+                                                   <span className="text-slate-400 font-bold">{tr('Total Staff', 'Shaqaalaha', 'إجمالي الكادر', 'ጠቅላላ ሰራተኞች')}</span>
+                                                   <span className="font-black text-white tabular-nums">{item?.count} ({item?.sharePct}%)</span>
+                                                </div>
+                                                <div className="flex items-center justify-between gap-4">
+                                                   <span className="text-slate-400 font-bold">{tr('Active Duty', 'Firfircoon', 'على رأس العمل', 'በስራ ላይ')}</span>
+                                                   <span className="font-black text-emerald-400 tabular-nums">{item?.activeCount}</span>
+                                                </div>
+                                                <div className="flex items-center justify-between gap-4">
+                                                   <span className="text-slate-400 font-bold">{tr('Payroll Share', 'Mushaharka', 'حصة الرواتب', 'የደመወዝ ድርሻ')}</span>
+                                                   <span className="font-black text-indigo-300 tabular-nums">${Number(item?.payroll || 0).toLocaleString()}</span>
+                                                </div>
+                                             </div>
+                                          </div>
+                                       );
+                                    }}
+                                 />
+                                 <Bar dataKey="count" radius={[0, 8, 8, 0]} barSize={20}>
+                                    {deptDistribution.map((_, index) => (
+                                       <Cell key={`dept-cell-${index}`} fill={DEPT_COLORS[index % DEPT_COLORS.length]} />
+                                    ))}
+                                 </Bar>
+                              </BarChart>
+                           </ResponsiveContainer>
+                        </div>
+                     ) : (
+                        <div className="h-[270px] flex flex-col items-center justify-center text-slate-400 gap-2">
+                           <Building2 size={30} className="opacity-40" />
+                           <p className="text-xs font-bold">{tr('No departments indexed', 'Ma jiraan waaxo diiwaangashan', 'لا توجد أقسام مسجلة', 'ምንም ክፍሎች አልተመዘገቡም')}</p>
+                        </div>
+                     )}
                   </div>
 
                   {/* Leave Distribution */}
-                  <div className="bg-white dark:bg-slate-800 p-4 sm:p-6 lg:p-7 rounded-2xl sm:rounded-[2rem] border border-slate-200/90 dark:border-slate-700/80 shadow-xs flex flex-col justify-between">
-                     <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center gap-2.5">
-                           <div className="p-2 rounded-xl bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400">
-                              <Calendar size={16} />
+                  <div className="bg-white dark:bg-slate-800/95 p-5 sm:p-7 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4">
+                     <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                           <div className="flex items-center gap-2 mb-1">
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                                 <Layers size={11} />
+                                 {tr('Leave Analytics', 'Falanqaynta Fasaxyada', 'تحليلات الإجازات', 'የፈቃድ ትንተና')}
+                              </span>
                            </div>
+                           <h3 className="text-base sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                              {t('leaveRequestsBreakdown')}
+                           </h3>
+                           <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                              {tr('Absence distribution, approved leave days & clearance ratio', 'Noocyada fasaxyada, maalmaha la qaatay, iyo heerka ansixinta', 'تصنيف الإجازات المعتمدة وإجمالي أيام الغياب', 'የፈቃድ አይነቶች፣ የተፈቀዱ ቀናት እና የማጽደቅ ምጣኔ')}
+                           </p>
+                        </div>
+                        <div className="p-2.5 sm:p-3 rounded-2xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 border border-purple-100 dark:border-purple-900/50 shrink-0">
+                           <PieChartIcon size={20} />
+                        </div>
+                     </div>
+
+                     {/* Inline Executive Summary Strip */}
+                     <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-700/60">
+                        <div className="flex items-center gap-4 min-w-0">
                            <div>
-                              <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
-                                 {t('leaveRequestsBreakdown')}
-                              </h3>
-                              <p className="text-[11px] text-slate-400">
-                                 {theme?.language === 'so' ? 'Kala saaridda noocyada fasaxyada la qaatay' : isRTL ? 'تصنيف أنواع الإجازات المصرح بها' : 'Distribution of leave categories taken'}
-                              </p>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                                 {tr('Approval Rate', 'Heerka Ansixinta', 'نسبة الاعتماد', 'የማጽደቅ ምጣኔ')}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                 <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums">
+                                    {leaveStats.total > 0 ? Math.round((leaveStats.approved / leaveStats.total) * 100) : 0}%
+                                 </span>
+                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                    {leaveStats.approved}/{leaveStats.total}
+                                 </span>
+                              </div>
+                           </div>
+                           <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
+                           <div>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                                 {tr('Approved Days', 'Maalmaha Fasaxa', 'الأيام المعتمدة', 'የተፈቀዱ ቀናት')}
+                              </span>
+                              <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums">
+                                 {leaveStats.totalDaysTaken} <span className="text-xs font-bold text-slate-400">{tr('days', 'maalmo', 'يوم', 'ቀናት')}</span>
+                              </span>
                            </div>
                         </div>
-                        <span className="px-2.5 py-1 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[10px] font-black uppercase">
-                           {leaveRequests.length} {theme?.language === 'so' ? 'Codsi' : 'Total'}
+                        <span className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/40 text-amber-700 dark:text-amber-300 text-[10px] font-black uppercase shrink-0 tabular-nums">
+                           {leaveStats.pending} {tr('Pending', 'Sugaya', 'معلق', 'በመጠባበቅ')}
                         </span>
                      </div>
 
-                     <div className="h-[220px] sm:h-[240px] w-full flex items-center justify-center">
-                        <ResponsiveContainer width="100%" height="100%">
-                           <PieChart>
-                              <Pie 
-                                 data={leaveDistribution} 
-                                 dataKey="value" 
-                                 nameKey="name" 
-                                 cx="50%" 
-                                 cy="50%" 
-                                 innerRadius={55} 
-                                 outerRadius={75} 
-                                 paddingAngle={4}
-                              >
-                                 {leaveDistribution.map((_, index) => (
-                                    <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                                 ))}
-                              </Pie>
-                              <RechartsTooltip 
-                                 contentStyle={{ 
-                                    backgroundColor: '#0f172a', 
-                                    borderRadius: '12px', 
-                                    border: 'none', 
-                                    color: '#ffffff',
-                                    fontSize: '11px',
-                                    fontWeight: 'bold',
-                                    boxShadow: '0 10px 15px -3px rgba(0,0,0,0.2)', 
-                                    textAlign: isRTL ? 'right' : 'left' 
-                                 }} 
-                              />
-                           </PieChart>
-                        </ResponsiveContainer>
-                     </div>
-
-                     <div className="flex justify-center gap-3 flex-wrap pt-2 border-t border-slate-100 dark:border-slate-800">
-                        {leaveDistribution.map((entry, index) => (
-                           <div key={index} className="flex items-center gap-1.5">
-                              <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }}></div>
-                              <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wide">
-                                 {entry.name} ({entry.value})
-                              </span>
+                     {leaveDistribution.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-4 flex-1 min-h-0">
+                           <div className="sm:col-span-5 h-[200px] sm:h-[220px] relative" dir="ltr">
+                              <ResponsiveContainer width="100%" height="100%">
+                                 <PieChart>
+                                    <Pie 
+                                       data={leaveDistribution} 
+                                       dataKey="value" 
+                                       nameKey="name" 
+                                       cx="50%" 
+                                       cy="50%" 
+                                       innerRadius={54} 
+                                       outerRadius={78} 
+                                       paddingAngle={4}
+                                       stroke="none"
+                                    >
+                                       {leaveDistribution.map((_, index) => (
+                                          <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                                       ))}
+                                    </Pie>
+                                    <RechartsTooltip 
+                                       content={({ active, payload }) => {
+                                          if (!active || !payload || !payload.length) return null;
+                                          const item = payload[0]?.payload;
+                                          return (
+                                             <div className="bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl px-3.5 py-2.5 shadow-2xl text-white min-w-[170px]">
+                                                <p className="text-[11px] font-black text-slate-200 mb-1.5 border-b border-slate-700/70 pb-1">
+                                                   {item?.name}
+                                                </p>
+                                                <div className="space-y-1 text-xs">
+                                                   <div className="flex items-center justify-between gap-4">
+                                                      <span className="text-slate-400 font-bold">{tr('Requests', 'Codsiyo', 'الطلبات', 'ጥያቄዎች')}</span>
+                                                      <span className="font-black text-white tabular-nums">{item?.value} ({item?.sharePct}%)</span>
+                                                   </div>
+                                                   <div className="flex items-center justify-between gap-4">
+                                                      <span className="text-slate-400 font-bold">{tr('Total Days', 'Maalmaha', 'إجمالي الأيام', 'ጠቅላላ ቀናት')}</span>
+                                                      <span className="font-black text-purple-300 tabular-nums">{item?.days}</span>
+                                                   </div>
+                                                </div>
+                                             </div>
+                                          );
+                                       }}
+                                    />
+                                 </PieChart>
+                              </ResponsiveContainer>
+                              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                                 <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
+                                    {tr('Requests', 'Codsiyo', 'الطلبات', 'ጥያቄዎች')}
+                                 </span>
+                                 <span className="text-xl font-black text-slate-900 dark:text-white tabular-nums">
+                                    {leaveRequests.length}
+                                 </span>
+                              </div>
                            </div>
-                        ))}
-                     </div>
+
+                           <div className="sm:col-span-7 space-y-2.5 max-h-[220px] overflow-y-auto pr-1">
+                              {leaveDistribution.map((entry, index) => {
+                                 const color = PIE_COLORS[index % PIE_COLORS.length];
+                                 return (
+                                    <div key={entry.name} className="space-y-1">
+                                       <div className="flex items-center justify-between gap-2 text-xs">
+                                          <span className="flex items-center gap-2 min-w-0 font-bold text-slate-700 dark:text-slate-200">
+                                             <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                                             <span className="truncate">{entry.name}</span>
+                                          </span>
+                                          <span className="flex items-center gap-2 shrink-0 font-black tabular-nums text-slate-900 dark:text-white">
+                                             <span>{entry.value}</span>
+                                             <span className="text-[10px] font-bold text-slate-400">({entry.days}d)</span>
+                                             <span className="text-[10px] font-extrabold text-indigo-600 dark:text-indigo-400 w-9 text-right">{entry.sharePct}%</span>
+                                          </span>
+                                       </div>
+                                       <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-900/70 overflow-hidden">
+                                          <div
+                                             className="h-full rounded-full transition-all duration-500"
+                                             style={{ width: `${Math.max(5, entry.sharePct)}%`, backgroundColor: color }}
+                                          />
+                                       </div>
+                                    </div>
+                                 );
+                              })}
+                           </div>
+                        </div>
+                     ) : (
+                        <div className="h-[220px] flex flex-col items-center justify-center text-slate-400 gap-2">
+                           <Calendar size={30} className="opacity-40" />
+                           <p className="text-xs font-bold">{tr('No leave requests logged', 'Ma jiraan codsiyo fasax ah', 'لا توجد طلبات إجازة مسجلة', 'ምንም የፈቃድ ጥያቄዎች የሉም')}</p>
+                        </div>
+                     )}
                   </div>
                </div>
 

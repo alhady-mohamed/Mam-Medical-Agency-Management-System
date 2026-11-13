@@ -1,1351 +1,2190 @@
-import React, { useState } from 'react';
-import heroCampusPlatformImg from '../src/assets/images/hero_campus_platform_1790250453248.jpg';
+import React, { useMemo, useState } from 'react';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
+import heroCareImg from '../src/assets/images/hero_medibridge_care_1794587794059.jpg';
+import aboutLeadershipImg from '../src/assets/images/about_clinical_leadership_1794588331049.jpg';
+import triageScanImg from '../src/assets/images/specialty_clinical_triage_1794587793665.jpg';
+import interpreterConsultImg from '../src/assets/images/bilingual_interpreter_care_1794587793831.jpg';
 import { useData } from '../services/dataService';
-import { getPublicTranslations } from '../services/publicPageTranslations';
 import { LanguageSelector, MobileLanguagePicker } from '../components/LanguageSelector';
 import { ThemeDropdown } from '../components/ThemeDropdown';
 import { PWAInstallButton } from '../components/PWAInstallButton';
-import { getUniversityDisplayName } from '../types';
-import { 
-    BookOpen, Users, GraduationCap, ArrowRight, ShieldCheck, 
-    Zap, LineChart, Globe, ChevronRight, Play, Star, ChevronDown, CheckCircle2, Moon, Sun, Monitor, Search, X, Download, AlertCircle, FileText, Menu,
-    Sparkles, Layers, Building2, Award, HelpCircle, Phone, Mail, Clock, Lock
+import { getUniversityDisplayName, Patient } from '../types';
+import {
+  Activity,
+  ArrowRight,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  FileCheck2,
+  FileText,
+  FlaskConical,
+  Globe2,
+  HeartPulse,
+  Languages,
+  Lock,
+  Mail,
+  MapPin,
+  Menu,
+  Monitor,
+  Moon,
+  Phone,
+  Plane,
+  Search,
+  ShieldCheck,
+  Stethoscope,
+  Sun,
+  UserCheck,
+  X
 } from 'lucide-react';
 
-export const Landing = ({ onLogin, onAcademics }: { onLogin: () => void, onAcademics?: () => void }) => {
-    const { theme, setThemeMode, students, examResults, behaviorRecords, faculties, exams, universityInfo } = useData();
-    const [isLookupModalOpen, setIsLookupModalOpen] = useState(false);
-    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [searchError, setSearchError] = useState('');
-    const [dossierStudent, setDossierStudent] = useState<any>(null);
-    const [openFaq, setOpenFaq] = useState<number | null>(0);
+interface LandingProps {
+  onLogin: () => void;
+  onAcademics?: () => void;
+}
 
-    const pt = getPublicTranslations(theme.language);
-    const isRTL = theme.language === 'ar';
+const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
-    const handleHeroSearch = (e: React.FormEvent) => {
-        e.preventDefault();
-        setSearchError('');
-        if (!searchQuery.trim()) {
-            setIsLookupModalOpen(true);
-            return;
-        }
-        const found = students.find(s => s.studentId.toLowerCase() === searchQuery.toLowerCase().trim());
-        if (found) {
-            setDossierStudent(found);
-            setIsLookupModalOpen(true);
-        } else {
-            setSearchError(pt.lookupModal.notFound);
-            setIsLookupModalOpen(true);
-        }
-    };
+const fadeUpVariants = {
+  hidden: { opacity: 0, y: 18 },
+  visible: (delay = 0) => ({
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.5, delay, ease: EASE_OUT }
+  })
+};
 
-    const handleLookupSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        setSearchError('');
-        const found = students.find(s => s.studentId.toLowerCase() === searchQuery.toLowerCase().trim());
-        if (found) {
-            setDossierStudent(found);
-        } else {
-            setSearchError(pt.lookupModal.notFound);
-        }
-    };
-    
-    const closeLookup = () => {
-        setIsLookupModalOpen(false);
-        setDossierStudent(null);
-        setSearchQuery('');
-        setSearchError('');
-    };
+const cardStaggerContainer = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.07 }
+  }
+};
 
-    const getStudentExams = (id: string) => examResults.filter(r => r.studentId === id).slice(0, 5);
-    const getStudentBehavior = (id: string) => behaviorRecords.filter(r => r.studentId === id).slice(0, 5);
+const cardItem = {
+  hidden: { opacity: 0, y: 16 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.45, ease: EASE_OUT }
+  }
+};
 
-    const getStudentGPA = (id: string) => {
-        const results = examResults.filter(e => e.studentId === id);
-        if (results.length === 0) return '0.00';
-        let totalGP = 0;
-        results.forEach(r => {
-            const examDef = exams.find(e => e.id === r.examId);
-            const total = examDef?.totalMarks || 100;
-            const percentage = (r.score / total) * 100;
-            if (percentage >= 90) totalGP += 4.0;
-            else if (percentage >= 80) totalGP += 3.5;
-            else if (percentage >= 70) totalGP += 3.0;
-            else if (percentage >= 60) totalGP += 2.5;
-            else if (percentage >= 50) totalGP += 2.0;
-        });
-        return (totalGP / results.length).toFixed(2);
-    };
+export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
+  const {
+    theme,
+    setThemeMode,
+    patients,
+    doctors,
+    translators,
+    appointments,
+    diagnosticReports,
+    universityInfo
+  } = useData();
 
-    const featureIcons = [Users, GraduationCap, BookOpen, ShieldCheck, LineChart, Globe];
+  const lang = theme?.language || 'en';
+  const isRTL = lang === 'ar';
+  const accentColor = theme?.primaryColor || '#047857';
 
-    return (
-        <div className={`min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 selection:bg-indigo-500/20 ${isRTL ? 'font-arabic' : 'font-sans'}`} dir={isRTL ? 'rtl' : 'ltr'}>
-            {/* Navigation */}
-            <nav className="fixed top-0 w-full z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 transition-all duration-300">
-                <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
-                    {/* Zone 1: Academic Institution Wordmark */}
-                    <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink">
-                        <div 
-                            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-white overflow-hidden shrink-0"
-                            style={{ backgroundColor: theme.primaryColor, boxShadow: `0 4px 14px 0 ${theme.primaryColor}55` }}
-                        >
-                            {universityInfo?.logoUrl ? (
-                                <img src={universityInfo.logoUrl} alt="Logo" className="w-full h-full object-cover" />
-                            ) : (
-                                <GraduationCap size={20} className="text-white" />
-                            )}
-                        </div>
-                        <div className="flex flex-col min-w-0">
-                            <span className="font-black text-sm sm:text-base md:text-lg tracking-tight text-slate-900 dark:text-white leading-tight truncate max-w-[115px] xs:max-w-[160px] sm:max-w-[260px] md:max-w-[320px] lg:max-w-[360px]" title={getUniversityDisplayName(universityInfo, theme.language)}>
-                                {getUniversityDisplayName(universityInfo, theme.language)}
-                            </span>
-                            <span 
-                                className="text-[9px] sm:text-[10.5px] font-bold tracking-wider uppercase truncate max-w-[115px] xs:max-w-[160px] sm:max-w-[260px] md:max-w-[320px] lg:max-w-[360px]"
-                                style={{ color: theme.primaryColor }}
-                                title={pt.nav.centerOfExcellence}
-                            >
-                                {pt.nav.centerOfExcellence}
-                            </span>
-                        </div>
-                    </div>
+  const tr = (en: string, so: string, ar: string, am: string) => {
+    if (lang === 'so') return so;
+    if (lang === 'ar') return ar;
+    if (lang === 'am') return am;
+    return en;
+  };
 
-                    {/* Zone 2: Primary Navigation Links (Desktop) */}
-                    <div className="hidden lg:flex items-center gap-6 xl:gap-8 text-sm font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                        <a href="#features" className="hover:text-primary transition-colors whitespace-nowrap shrink-0">
-                            {pt.nav.features}
-                        </a>
-                        {onAcademics && (
-                            <button onClick={onAcademics} className="hover:text-primary transition-colors whitespace-nowrap shrink-0 cursor-pointer">
-                                {pt.nav.academics}
-                            </button>
-                        )}
-                        <a href="#governance" className="hover:text-primary transition-colors whitespace-nowrap shrink-0">
-                            {pt.nav.governance}
-                        </a>
-                        <a href="#testimonials" className="hover:text-primary transition-colors whitespace-nowrap shrink-0">
-                            {pt.nav.accreditation}
-                        </a>
-                    </div>
+  const brandName = getUniversityDisplayName(universityInfo, lang) || 'Medi-Bridge Medical Center';
+  const institutionAddress = universityInfo?.address || 'Km4 Medical District, Hodan, Mogadishu';
+  const institutionEmail = universityInfo?.email || 'clinical@medibridge.health';
+  const institutionPhone = universityInfo?.phone || '+252 61 500 8899';
 
-                    {/* Zone 3: Actions & Quick Utilities (Responsive) */}
-                    <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-                        {/* Mobile Quick Search Button (Hidden on mobile per user request) */}
-                        <button 
-                            onClick={() => setIsLookupModalOpen(true)}
-                            className="hidden p-2 text-slate-500 hover:text-primary dark:text-slate-400 dark:hover:text-primary hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-                            title={pt.nav.idLookup}
-                            aria-label="Verify Student"
-                        >
-                            <Search size={17} />
-                        </button>
+  // Mobile Menu & Modal State
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isLookupModalOpen, setIsLookupModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchError, setSearchError] = useState('');
+  const [dossierPatient, setDossierPatient] = useState<Patient | null>(null);
 
-                        {/* PWA Install Button (Desktop & Mobile) */}
-                        <div className="flex items-center">
-                            <PWAInstallButton lang={theme.language} />
-                        </div>
+  // Interactive Specialty Filter
+  const [selectedSpecialty, setSelectedSpecialty] = useState<string>('All');
 
-                        {/* Language Selector Dropdown (Desktop) */}
-                        <div className="hidden sm:flex items-center">
-                            <LanguageSelector />
-                        </div>
+  // FAQ State
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-                        {/* Theme Switcher Dropdown (Desktop: Light, Dark, System Auto) */}
-                        <div className="hidden lg:flex items-center">
-                            <ThemeDropdown />
-                        </div>
+  // Image Error Fallbacks
+  const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
+  const markImageFailed = (key: string) => {
+    setImgErrors(prev => ({ ...prev, [key]: true }));
+  };
 
-                        {/* Sign In Primary CTA */}
-                        <button 
-                            onClick={onLogin} 
-                            className="h-9 sm:h-10 px-3 sm:px-6 min-w-0 sm:min-w-[140px] justify-center rounded-lg sm:rounded-xl active:scale-98 text-white text-xs sm:text-sm font-bold tracking-wide transition-all shadow-xs hover:shadow flex items-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer hover:opacity-95 shrink-0"
-                            style={{ backgroundColor: theme.primaryColor, boxShadow: `0 8px 20px -4px ${theme.primaryColor}66` }}
-                        >
-                            <ShieldCheck size={15} className="shrink-0" />
-                            <span className="hidden xs:inline">{pt.nav.portalLogin}</span>
-                            <span className="xs:hidden">{pt.nav.login}</span>
-                        </button>
+  // Referral Inquiry Form State
+  const [inquiryForm, setInquiryForm] = useState({
+    fullName: '',
+    contact: '',
+    specialty: 'Cardiology',
+    languagePair: 'Somali <-> English',
+    notes: ''
+  });
+  const [inquiryError, setInquiryError] = useState('');
+  const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
-                        {/* Mobile Menu Hamburger Button */}
-                        <button 
-                            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} 
-                            className="lg:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none shrink-0"
-                            aria-label="Toggle navigation menu"
-                        >
-                            {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
-                        </button>
-                    </div>
-                </div>
+  const specialties = useMemo(() => {
+    const set = new Set<string>();
+    doctors.forEach(d => {
+      if (d.specialty) set.add(d.specialty);
+    });
+    return ['All', ...Array.from(set)];
+  }, [doctors]);
 
-                {/* Mobile Navigation Dropdown */}
-                {isMobileMenuOpen && (
-                    <div className="lg:hidden border-t border-slate-200/80 dark:border-slate-800/80 bg-white/98 dark:bg-slate-900/98 backdrop-blur-xl px-4 py-4 pb-8 space-y-3.5 shadow-xl animate-in slide-in-from-top-2 duration-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain menu-scrollbar">
-                        {/* Quick Action in Mobile: Student ID search bar */}
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between">
-                            <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300 font-medium">
-                                <GraduationCap size={16} style={{ color: theme.primaryColor }} />
-                                <span>{pt.nav.studentRegistry}</span>
-                            </div>
-                            <button 
-                                onClick={() => { setIsMobileMenuOpen(false); setIsLookupModalOpen(true); }}
-                                className="px-3 py-1.5 text-white rounded-lg text-xs font-semibold flex items-center gap-1 shadow-xs hover:opacity-95"
-                                style={{ backgroundColor: theme.primaryColor }}
-                            >
-                                <Search size={12} />
-                                <span>{pt.nav.lookup}</span>
-                            </button>
-                        </div>
+  const filteredDoctors = useMemo(() => {
+    if (selectedSpecialty === 'All') return doctors.slice(0, 8);
+    return doctors.filter(d => d.specialty === selectedSpecialty).slice(0, 8);
+  }, [doctors, selectedSpecialty]);
 
-                        {/* Mobile Language Picker */}
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/60 dark:border-slate-700/60 space-y-2">
-                            <div className="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                                <Globe size={14} style={{ color: theme.primaryColor }} />
-                                <span>{pt.nav.language}</span>
-                            </div>
-                            <MobileLanguagePicker />
-                        </div>
+  const doctorGridColsClass = useMemo(() => {
+    if (filteredDoctors.length === 1) return 'grid-cols-1 max-w-md mx-auto';
+    if (filteredDoctors.length === 2) return 'grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto';
+    if (filteredDoctors.length === 4) return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4';
+    return 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3';
+  }, [filteredDoctors.length]);
 
-                        {/* Navigation Links with Icons */}
-                        <div className="flex flex-col space-y-1 text-sm font-medium text-slate-700 dark:text-slate-200">
-                            <a 
-                                href="#features" 
-                                onClick={() => setIsMobileMenuOpen(false)} 
-                                className="flex items-center gap-3 py-2.5 px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                            >
-                                <Zap size={16} className="text-slate-400" />
-                                <span>{pt.nav.featuresAndInfra}</span>
-                            </a>
-                            {onAcademics && (
-                                <button 
-                                    onClick={() => { setIsMobileMenuOpen(false); onAcademics(); }} 
-                                    className="flex items-center gap-3 py-2.5 px-3 text-start rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors w-full"
-                                >
-                                    <BookOpen size={16} className="text-slate-400" />
-                                    <span>{pt.nav.academicCatalog}</span>
-                                </button>
-                            )}
-                            <a 
-                                href="#governance" 
-                                onClick={() => setIsMobileMenuOpen(false)} 
-                                className="flex items-center gap-3 py-2.5 px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                            >
-                                <ShieldCheck size={16} className="text-slate-400" />
-                                <span>{pt.nav.govAndAdmin}</span>
-                            </a>
-                            <a 
-                                href="#testimonials" 
-                                onClick={() => setIsMobileMenuOpen(false)} 
-                                className="flex items-center gap-3 py-2.5 px-3 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                            >
-                                <FileText size={16} className="text-slate-400" />
-                                <span>{pt.nav.accredAndStandards}</span>
-                            </a>
-                        </div>
+  const partnerHospitalCount = useMemo(() => {
+    const hospitals = new Set(doctors.map(d => d.hospitalAffiliation).filter(Boolean));
+    return hospitals.size > 0 ? hospitals.size : 8;
+  }, [doctors]);
 
-                        {/* Mobile Footer Area inside Drawer: Appearance */}
-                        <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between px-2">
-                            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{pt.nav.appearance}</span>
-                            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
-                                <button 
-                                    onClick={() => setThemeMode('light')} 
-                                    className={`p-1.5 rounded-md text-xs transition-colors ${theme.mode === 'light' ? 'bg-white shadow-xs font-bold' : 'text-slate-400'}`}
-                                    style={theme.mode === 'light' ? { color: theme.primaryColor } : {}}
-                                    title="Light Mode"
-                                >
-                                    <Sun size={13} />
-                                </button>
-                                <button 
-                                    onClick={() => setThemeMode('dark')} 
-                                    className={`p-1.5 rounded-md text-xs transition-colors ${theme.mode === 'dark' ? 'bg-slate-700 shadow-xs font-bold' : 'text-slate-400'}`}
-                                    style={theme.mode === 'dark' ? { color: theme.primaryColor } : {}}
-                                    title="Dark Mode"
-                                >
-                                    <Moon size={13} />
-                                </button>
-                                <button 
-                                    onClick={() => setThemeMode('system')} 
-                                    className={`p-1.5 rounded-md text-xs transition-colors ${theme.mode === 'system' ? 'bg-white dark:bg-slate-700 shadow-xs font-bold' : 'text-slate-400'}`}
-                                    style={theme.mode === 'system' ? { color: theme.primaryColor } : {}}
-                                    title="System Mode"
-                                >
-                                    <Monitor size={13} />
-                                </button>
-                            </div>
-                        </div>
+  const partnerCountriesCount = useMemo(() => {
+    const countries = new Set(doctors.map(d => d.country).filter(Boolean));
+    return countries.size > 0 ? countries.size : 4;
+  }, [doctors]);
 
-                        <div className="pt-2">
-                            <PWAInstallButton variant="full" lang={theme.language} className="w-full" />
-                        </div>
+  const samplePatientCode = useMemo(() => {
+    const first = patients[0] as any;
+    return first?.patientCode || first?.patientId || 'MB-PAT-2026-001';
+  }, [patients]);
 
-                        {/* Direct Portal Login in Mobile Drawer */}
-                        <button 
-                            onClick={() => { setIsMobileMenuOpen(false); onLogin(); }}
-                            className="w-full h-11 mt-1 rounded-xl text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm transition-all hover:opacity-95 cursor-pointer"
-                            style={{ backgroundColor: theme.primaryColor, boxShadow: `0 6px 18px -3px ${theme.primaryColor}55` }}
-                        >
-                            <ShieldCheck size={16} />
-                            <span>{pt.nav.signInPortal}</span>
-                        </button>
-                    </div>
-                )}
+  const findPatientByQuery = (raw: string): Patient | undefined => {
+    const q = raw.trim().toLowerCase();
+    if (!q) return undefined;
+    return patients.find((p: any) => {
+      const code = (p.patientCode || p.patientId || '').toLowerCase();
+      return code === q;
+    });
+  };
+
+  const handleHeroLookup = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSearchError('');
+    if (!searchQuery.trim()) {
+      setIsLookupModalOpen(true);
+      return;
+    }
+    const found = findPatientByQuery(searchQuery);
+    if (found) {
+      setDossierPatient(found);
+      setIsLookupModalOpen(true);
+    } else {
+      setSearchError(
+        tr(
+          'No active referral matched that ID. Try ' + samplePatientCode + '.',
+          'Lama helin kiis ku diiwaangashan lambarkaas. Tijaabi ' + samplePatientCode + '.',
+          'لم يتم العثور على ملف بهذا الرقم. جرّب ' + samplePatientCode + '.',
+          'በዚህ መለያ የተመዘገበ መዝገብ አልተገኘም።'
+        )
+      );
+      setIsLookupModalOpen(true);
+    }
+  };
+
+  const handleModalLookup = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSearchError('');
+    const found = findPatientByQuery(searchQuery);
+    if (found) {
+      setDossierPatient(found);
+    } else {
+      setSearchError(
+        tr(
+          'Reference ID not found in registry.',
+          'Lambarkan lagama helin diiwaanka.',
+          'الرقم غير موجود في السجل.',
+          'የማጣቀሻ ቁጥሩ አልተገኘም።'
+        )
+      );
+    }
+  };
+
+  const closeLookupModal = () => {
+    setIsLookupModalOpen(false);
+    setDossierPatient(null);
+    setSearchError('');
+  };
+
+  const handleInquirySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setInquiryError('');
+
+    const name = inquiryForm.fullName.trim();
+    const contact = inquiryForm.contact.trim();
+
+    if (name.length < 3) {
+      setInquiryError(
+        tr(
+          'Please enter the patient or representative full name.',
+          'Fadlan geli magaca buuxa ee bukaanka ama wakiilka.',
+          'يرجى إدخال الاسم الكامل للمريض أو ممثل الأسرة.',
+          'እባክዎ የታካሚውን ወይም የተወካዩን ሙሉ ስም ያስገቡ።'
+        )
+      );
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const phoneRegex = /^\+?[\d\s\-()]{7,18}$/;
+    if (!emailRegex.test(contact) && !phoneRegex.test(contact)) {
+      setInquiryError(
+        tr(
+          'Please enter a valid phone number or email address.',
+          'Fadlan geli lambar telefoon ama iimayl sax ah.',
+          'يرجى إدخال رقم هاتف أو بريد إلكتروني صحيح.',
+          'እባክዎ ትክክለኛ ስልክ ወይም ኢሜይል ያስገቡ።'
+        )
+      );
+      return;
+    }
+
+    const refCode = 'MB-REQ-' + Math.floor(100000 + Math.random() * 900000);
+    setSubmittedRef(refCode);
+  };
+
+  const assignedDoctorForDossier = useMemo(() => {
+    if (!dossierPatient?.assignedDoctorId) return null;
+    return doctors.find(d => d.id === dossierPatient.assignedDoctorId) || null;
+  }, [dossierPatient, doctors]);
+
+  const assignedTranslatorForDossier = useMemo(() => {
+    if (!dossierPatient?.assignedTranslatorId) return null;
+    return translators.find(t => t.id === dossierPatient.assignedTranslatorId) || null;
+  }, [dossierPatient, translators]);
+
+  const dossierAppointments = useMemo(() => {
+    if (!dossierPatient) return [];
+    return appointments.filter(a => a.patientId === dossierPatient.id).slice(0, 4);
+  }, [dossierPatient, appointments]);
+
+  const dossierDiagnostics = useMemo(() => {
+    if (!dossierPatient) return [];
+    return diagnosticReports.filter(r => r.patientId === dossierPatient.id).slice(0, 4);
+  }, [dossierPatient, diagnosticReports]);
+
+  const corridorHubs = [
+    {
+      city: tr('Local Intake', 'Xarunta Dhexe', 'مركز الاستقبال', 'ዋና ማዕከል'),
+      label: tr('Triage & Files', 'Qiimeyn & Fayl', 'الفرز والملفات', 'ምርመራ እና ፋይል'),
+      metric: '< 2h'
+    },
+    {
+      city: tr('Nairobi Hub', 'Nayroobi', 'نيروبي', 'ናይሮቢ'),
+      label: tr('Regional Care', 'Daryeelka Gobolka', 'رعاية إقليمية', 'ክልላዊ ህክምና'),
+      metric: '24h'
+    },
+    {
+      city: tr('Istanbul Hub', 'Istanbuul', 'إسطنبول', 'ኢስታንቡል'),
+      label: tr('Tertiary Surgery', 'Qalliinka Sare', 'جراحات متقدمة', 'ከፍተኛ ቀዶ ጥገና'),
+      metric: '48h'
+    },
+    {
+      city: tr('Dubai Hub', 'Dubai', 'دبي', 'ዱባይ'),
+      label: tr('Specialty Centers', 'Xarumaha Takhasuska', 'مراكز تخصصية', 'ስፔሻሊስት ማዕከላት'),
+      metric: '48h'
+    }
+  ];
+
+  const turnaroundBars = [
+    {
+      label: tr('Initial Triage', 'Qiimeynta Koowaad', 'الفرز الأولي', 'የመጀመሪያ ልየታ'),
+      time: '< 2h',
+      pct: 95
+    },
+    {
+      label: tr('Report Translation', 'Turjumaadda', 'الترجمة الطبية', 'የሰነድ ትርጉም'),
+      time: '6–12h',
+      pct: 82
+    },
+    {
+      label: tr('Specialist Review', 'La-talinta Dhakhtarka', 'مراجعة الاستشاري', 'የስፔሻሊስት ግምገማ'),
+      time: '< 18h',
+      pct: 88
+    },
+    {
+      label: tr('Hospital Placement', 'Gudbinta Isbitaalka', 'قبول المستشفى', 'የሆስፒታል ምደባ'),
+      time: '24–48h',
+      pct: 76
+    }
+  ];
+
+  const careJourneySteps = [
+    {
+      num: '01',
+      icon: FileCheck2,
+      title: tr('Submit Reports', 'Diiwaangelinta Faylka', 'تقديم التقارير', 'ሰነድ ማቅረብ'),
+      desc: tr(
+        'Share symptoms, scans, and lab results at our desk or online.',
+        'La wadaag xanuunka iyo baaritaannada hore xafiiskeenna.',
+        'شارك الأعراض والتقارير مع مكتب الاستقبال الطبي.',
+        'ምልክቶችን እና የምርመራ ውጤቶችን ለቢሯችን ያጋሩ።'
+      ),
+      time: tr('< 2 hours', '< 2 saac', '< ساعتين', '< 2 ሰዓት')
+    },
+    {
+      num: '02',
+      icon: Languages,
+      title: tr('Review & Translate', 'Qiimeyn & Turjumaad', 'المراجعة والترجمة', 'ግምገማ እና ትርጉም'),
+      desc: tr(
+        'Physicians evaluate urgency while interpreters translate records.',
+        'Dhakhaatiir ayaa qiimeeya kiiska iyadoo la turjumayo warqadaha.',
+        'يقيّم الأطباء الحالة وتُترجم الملفات للمستشفى.',
+        'ሐኪሞች ሁኔታውን ገምግመው ተርጓሚዎች ሰነዱን ያዘጋጃሉ።'
+      ),
+      time: tr('6–12 hours', '6–12 saac', '6–12 ساعة', '6–12 ሰዓት')
+    },
+    {
+      num: '03',
+      icon: Stethoscope,
+      title: tr('Specialist Consult', 'Kulanka Dhakhtarka', 'استشارة الأخصائي', 'የስፔሻሊስት ምክክር'),
+      desc: tr(
+        'Meet your matched specialist with a dedicated medical interpreter.',
+        'La kulan dhakhtarka takhasuska leh adigoo wata turjubaan.',
+        'استشر الطبيب المختص بحضور مترجم طبي معتمد.',
+        'ከተረጋገጠ ተርጓሚ ጋር ከስፔሻሊስት ሐኪም ይመካከሩ።'
+      ),
+      time: tr('Priority slot', 'Ballan degdeg ah', 'موعد سريع', 'ቅድሚያ ቀጠሮ')
+    },
+    {
+      num: '04',
+      icon: Plane,
+      title: tr('Hospital & Recovery', 'Isbitaalka & Dabagalka', 'العلاج والمتابعة', 'ህክምና እና ክትትል'),
+      desc: tr(
+        'Clear cost estimates, coordinated admission, and post-care check-ins.',
+        'Kharash cad, qaabilaad diyaarsan, iyo dabagal bogsoosho.',
+        'تكاليف واضحة، قبول منسق، ومتابعة بعد العلاج.',
+        'ግልጽ ወጪ፣ የተቀናጀ ሆስፒታል እና የድህረ-ህክምና ክትትል።'
+      ),
+      time: tr('Full follow-up', 'Dabagal joogto ah', 'متابعة مستمرة', 'ቀጣይ ክትትል')
+    }
+  ];
+
+  const outcomeGauges = [
+    {
+      value: '99.4%',
+      pct: 99,
+      label: tr('Translation Accuracy', 'Saxnaanta Turjumaadda', 'دقة الترجمة', 'የትርጉም ጥራት')
+    },
+    {
+      value: '< 18h',
+      pct: 90,
+      label: tr('Medical Review', 'Qiimeynta Koowaad', 'زمن المراجعة', 'የግምገማ ጊዜ')
+    },
+    {
+      value: '100%',
+      pct: 100,
+      label: tr('PHI Privacy', 'Sirta Bukaanka', 'خصوصية الملف', 'ሚስጥራዊነት')
+    }
+  ];
+
+  const faqs = [
+    {
+      q: tr(
+        'How do I start a consultation or international referral?',
+        'Sideen u billaabaa la-talin caafimaad ama gudbin isbitaal?',
+        'كيف أبدأ طلب استشارة طبية أو إحالة علاجية؟',
+        'የህክምና ምክክር ወይም ሪፈራል እንዴት መጀመር እችላለሁ?'
+      ),
+      a: tr(
+        'Submit the short form below or visit our coordination desk with your reports. Our physicians match you with the right specialist within hours.',
+        'Buuxi foomka hoose ama booqo xafiiskeenna adigoo wata warqadahaaga. Dhakhaatiirteennu waxay kugu xiri doonaan takhasuska ku habboon.',
+        'قدّم الطلب أدناه أو زر مكتبنا مع تقاريرك الطبية؛ وسيطابق فريقنا حالتك مع الاستشاري المناسب.',
+        'ከታች ባለው ቅጽ ይጠይቁ ወይም ሪፖርቶችዎን ይዘው ወደ ቢሯችን ይምጡ።'
+      )
+    },
+    {
+      q: tr(
+        'Which partner hospital hubs do you coordinate with?',
+        'Waddamadee iyo isbitaalladee ayay hay’addu la shaqeysaa?',
+        'ما هي الدول والمستشفيات الشريكة التي تنسقون معها؟',
+        'ተቋሙ ከየትኞቹ አጋር ሆስፒታሎች ጋር ይሰራል?'
+      ),
+      a: tr(
+        'We partner with accredited centers locally and in Nairobi (Kenya), Istanbul (Turkey), and Dubai (UAE) across major specialties.',
+        'Waxaan la shaqeynaa isbitaallo la aqoonsan yahay oo ku yaalla gudaha, Nayroobi, Istanbuul, iyo Dubai.',
+        'ننسق العلاج محلياً ومع مستشفيات معتمدة في نيروبي وإسطنبول ودبي في أبرز التخصصات الدقيقة.',
+        'በሀገር ውስጥ እንዲሁም በናይሮቢ፣ ኢስታንቡል እና ዱባይ ካሉ እውቅ ሆስፒታሎች ጋር እንሰራለን።'
+      )
+    },
+    {
+      q: tr(
+        'Do you provide certified medical interpreters?',
+        'Turjubaan caafimaad miyuu i caawin doonaa?',
+        'هل توفرون مترجماً طبياً معتمداً للمريض؟',
+        'የተረጋገጠ የህክምና ተርጓሚ ይሰጣል?'
+      ),
+      a: tr(
+        'Yes. Interpreters fluent in Somali, Arabic, Turkish, English, and Amharic translate records and join consultations live.',
+        'Haa. Turjubaanno ku hadla Soomaali, Carabi, Turki, Ingiriisi, iyo Amxaari ayaa kaa caawinaya warqadaha iyo kulanka.',
+        'نعم، يتولى مترجمون معتمدون ترجمة التقارير ومرافقتكم في الاستشارات بالصومالية والعربية والتركية والإنجليزية.',
+        'አዎ፣ በሶማሊኛ፣ አረብኛ፣ ቱርክኛ፣ እንግሊዝኛ እና አማርኛ የሰነድ እና የቀጥታ ትርጉም እንሰጣለን።'
+      )
+    },
+    {
+      q: tr(
+        'How are consultation and hospital fees settled?',
+        'Sidee loo caddeeyaa loona bixiyaa kharashaadka?',
+        'كيف يتم توضيح وسداد الرسوم العلاجية؟',
+        'የምክክር እና የሆስፒታል ክፍያ እንዴት ይፈጸማል?'
+      ),
+      a: tr(
+        'Patients receive an itemized cost estimate upfront. Payments support Bank Wire, Cards, Zaad, e-Dahab, and M-Pesa.',
+        'Bukaanka waxaa horay loo siiyaa xisaab cad; waxaana lagu bixin karaa Bangi, Kaarar, Zaad, e-Dahab, iyo M-Pesa.',
+        'تُقدَّم تقديرات تكلفة واضحة مسبقاً، مع دعم التحويل البنكي والبطاقات وZaad وe-Dahab وM-Pesa.',
+        'ዝርዝር የወጪ ግምት አስቀድሞ ይሰጣል፤ ክፍያም በባንክ፣ ካርድ፣ Zaad፣ e-Dahab እና M-Pesa ይቻላል።'
+      )
+    }
+  ];
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div
+        className={`min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 selection:bg-primary/15 ${isRTL ? 'font-arabic' : 'font-sans'}`}
+        dir={isRTL ? 'rtl' : 'ltr'}
+      >
+        {/* Top Navigation Bar — Strict 3-Zone Contract */}
+        <header className="sticky top-0 z-50 w-full bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800/90">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-8">
+            {/* Zone 1: Clean Brand Wordmark Only */}
+            <a
+              href="#top"
+              className="flex items-center gap-2.5 text-slate-900 dark:text-white whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+            >
+              {universityInfo?.logoUrl ? (
+                <img
+                  src={universityInfo.logoUrl}
+                  alt={brandName}
+                  referrerPolicy="no-referrer"
+                  className="w-8 h-8 rounded-lg object-cover shrink-0"
+                />
+              ) : (
+                <span
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  <HeartPulse size={18} />
+                </span>
+              )}
+              <span className="font-display font-extrabold text-base sm:text-lg tracking-tight truncate max-w-[210px] sm:max-w-none">
+                {brandName}
+              </span>
+            </a>
+
+            {/* Zone 2: Concise Single-Line Navigation Links (5 links) */}
+            <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-600 dark:text-slate-300">
+              <a
+                href="#about"
+                className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-8 decoration-2 transition-colors whitespace-nowrap shrink-0"
+              >
+                {tr('About', 'Nagu Saabsan', 'عن المؤسسة', 'ስለ ተቋሙ')}
+              </a>
+              <a
+                href="#services"
+                className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-8 decoration-2 transition-colors whitespace-nowrap shrink-0"
+              >
+                {tr('Services', 'Adeegyada', 'الخدمات', 'አገልግሎቶች')}
+              </a>
+              <a
+                href="#specialties"
+                className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-8 decoration-2 transition-colors whitespace-nowrap shrink-0"
+              >
+                {tr('Specialties', 'Takhasusyada', 'التخصصات', 'ስፔሻሊቲዎች')}
+              </a>
+              <a
+                href="#workflow"
+                className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-8 decoration-2 transition-colors whitespace-nowrap shrink-0"
+              >
+                {tr('Care Journey', 'Socodka Daryeelka', 'رحلة العلاج', 'የህክምና ሂደት')}
+              </a>
+              <a
+                href="#standards"
+                className="hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-8 decoration-2 transition-colors whitespace-nowrap shrink-0"
+              >
+                {tr('Standards', 'Heerarka', 'المعايير', 'መመዘኛዎች')}
+              </a>
             </nav>
 
-            {/* Hero Section */}
-            <section className="pt-28 pb-20 md:pt-40 md:pb-28 px-4 sm:px-6 lg:px-8 overflow-hidden relative border-b border-slate-200/60 dark:border-slate-800/60 bg-gradient-to-b from-slate-50 via-white to-slate-50/50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
-                {/* Dynamic animated atmospheric backdrop */}
-                <div 
-                    className="absolute top-10 left-1/4 w-96 h-96 rounded-full blur-3xl pointer-events-none animate-float-slow opacity-20"
-                    style={{ backgroundColor: theme.primaryColor }}
-                />
-                <div className="absolute top-20 right-1/4 w-[28rem] h-[28rem] bg-sky-500/10 dark:bg-violet-600/10 rounded-full blur-3xl pointer-events-none animate-float-delayed" />
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[600px] bg-[radial-gradient(#6366f1_1px,transparent_1px)] [background-size:28px_28px] opacity-[0.18] dark:opacity-[0.12] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none" />
+            {/* Zone 3: Preferences + Primary Action + Mobile Drawer Trigger */}
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              <div className="hidden sm:flex items-center gap-2">
+                <LanguageSelector />
+                <ThemeDropdown />
+              </div>
 
-                <div className="max-w-7xl mx-auto flex flex-col items-center text-center relative z-10">
-                    {/* Animated Live Status Kicker */}
-                    <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-xs mb-7 backdrop-blur-md animate-in fade-in slide-in-from-bottom-3 duration-500 hover:border-primary transition-colors">
-                        <span className="relative flex h-2.5 w-2.5">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ backgroundColor: theme.primaryColor }}></span>
-                            <span className="relative inline-flex rounded-full h-2.5 w-2.5" style={{ backgroundColor: theme.primaryColor }}></span>
-                        </span>
-                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 tracking-wide">
-                            {pt.hero.kickerYear}
-                        </span>
-                        <span className="text-slate-300 dark:text-slate-700">|</span>
-                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider" style={{ color: theme.primaryColor }}>
-                            {pt.hero.multiCampusReady}
-                        </span>
-                    </div>
-                    
-                    {/* Dominant Animated Headline */}
-                    <h1 className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black tracking-tight leading-[1.08] mb-6 max-w-5xl text-slate-900 dark:text-white animate-in fade-in slide-in-from-bottom-5 duration-700" style={{ textWrap: 'balance' }}>
-                        {pt.hero.titleMain}{' '}
-                        <span className="relative inline-block text-transparent bg-clip-text underline decoration-wavy decoration-2 underline-offset-8" style={{ backgroundImage: `linear-gradient(135deg, ${theme.primaryColor}, #9333ea, #06b6d4)` }}>
-                            {pt.hero.titleHighlight}
-                        </span>
-                    </h1>
-                    
-                    {/* Value Proposition Description */}
-                    <p className="text-base sm:text-lg md:text-xl text-slate-600 dark:text-slate-400 mb-9 max-w-3xl leading-relaxed animate-in fade-in slide-in-from-bottom-7 duration-700">
-                        {pt.hero.description}
-                    </p>
-                    
-                    {/* Unified Interactive Credential & Registry Console */}
-                    <div className="w-full max-w-2xl mx-auto mb-14 animate-in fade-in slide-in-from-bottom-8 duration-700">
-                        <form onSubmit={handleHeroSearch} className="relative group">
-                            <div className="relative flex items-center bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-2 border-slate-200/90 dark:border-slate-700/90 rounded-2xl p-1.5 sm:p-2 shadow-2xl shadow-slate-900/10 dark:shadow-black/50 hover:border-slate-300 dark:hover:border-slate-600 transition-all focus-within:ring-4 focus-within:ring-primary/20">
-                                <div className="flex items-center ps-2 sm:ps-3 text-slate-400">
-                                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-sm" style={{ backgroundColor: theme.primaryColor }}>
-                                        <Search size={18} />
-                                    </div>
-                                </div>
-                                <input
-                                    type="text"
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder={theme.language === 'ar' ? 'أدخل الرقم الجامعي للطالب (مثال: RVU-2026-0842)...' : theme.language === 'so' ? 'Geli ID-ga ardayga (tusaale: RVU-2026-0842)...' : 'Enter Student ID (e.g. RVU-2026-0842)...'}
-                                    className="w-full bg-transparent px-3 py-2 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
-                                    dir={isRTL ? 'rtl' : 'ltr'}
-                                />
-                                <button
-                                    type="submit"
-                                    className="h-10 sm:h-11 px-4 sm:px-6 rounded-xl text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 shadow-md hover:opacity-95 active:scale-98 cursor-pointer"
-                                    style={{ backgroundColor: theme.primaryColor }}
-                                >
-                                    <ShieldCheck size={15} />
-                                    <span className="hidden xs:inline">{theme.language === 'ar' ? 'فحص السجل' : theme.language === 'so' ? 'Xaqiiji Diiwaanka' : 'Verify Record'}</span>
-                                    <span className="xs:hidden">{theme.language === 'ar' ? 'فحص' : theme.language === 'so' ? 'Hubi' : 'Verify'}</span>
-                                </button>
-                            </div>
-                        </form>
+              <button
+                type="button"
+                onClick={onLogin}
+                className="h-10 px-4 sm:px-5 rounded-lg text-white text-xs sm:text-sm font-semibold tracking-tight transition-all hover:opacity-90 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary"
+                style={{ backgroundColor: accentColor }}
+              >
+                <Lock size={14} className="shrink-0" />
+                <span>{tr('Portal Sign In', 'Gal Xafiiska', 'بوابة الدخول', 'ወደ ፖርታል ይግቡ')}</span>
+              </button>
 
-                        {/* Interactive Quick Badges Strip */}
-                        <div className="flex flex-wrap items-center justify-center gap-y-2 gap-x-5 mt-4 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                            <span className="flex items-center gap-1.5">
-                                <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
-                                <span>{theme.language === 'ar' ? 'فحص فوري لسجلات التخرج والدرجات' : theme.language === 'so' ? 'Xaqiijinta tooska ah ee shahaadada & GPA-ga' : 'Real-time Degree & GPA Verification'}</span>
-                            </span>
-                            <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
-                            <span className="flex items-center gap-1.5">
-                                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: theme.primaryColor }}></span>
-                                <span>{theme.language === 'ar' ? 'تشفير معتمد SHA-256' : theme.language === 'so' ? 'Amni Sare SHA-256' : 'SHA-256 Encrypted'}</span>
-                            </span>
-                            <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
-                            <button 
-                                onClick={onLogin} 
-                                className="hover:underline font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                                style={{ color: theme.primaryColor }}
-                            >
-                                <Lock size={12} />
-                                <span>{theme.language === 'ar' ? 'بوابة دخول النظام' : theme.language === 'so' ? 'Gelitaanka Nidaamka' : 'Portal Sign In'}</span>
-                            </button>
-                        </div>
-                    </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                className="lg:hidden h-10 w-10 rounded-lg border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors cursor-pointer shrink-0"
+                aria-label="Toggle navigation menu"
+              >
+                {isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+              </button>
+            </div>
+          </div>
 
-                    {/* Live Institutional Proof Metrics Strip */}
-                    <div className="w-full max-w-4xl grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 p-4 sm:p-5 rounded-2xl bg-white/80 dark:bg-slate-800/60 backdrop-blur-md border border-slate-200/80 dark:border-slate-700/70 shadow-sm mb-16 text-start">
-                        <div className="p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-all duration-300 group">
-                            <div className="flex items-center justify-between">
-                                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{pt.hero.activeStudents}</p>
-                                <span className="w-2 h-2 rounded-full bg-emerald-500 group-hover:animate-ping"></span>
-                            </div>
-                            <p className="text-2xl font-black text-slate-900 dark:text-white font-mono tabular-nums mt-1">
-                                {students.length > 0 ? students.length.toLocaleString() : '1,420'}+
-                            </p>
-                            <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5 flex items-center gap-1">
-                                <span>●</span> {pt.hero.verifiedEnrolled}
-                            </p>
-                        </div>
-
-                        <div className="p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-all duration-300">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{pt.hero.academicFaculties}</p>
-                            <p className="text-2xl font-black text-slate-900 dark:text-white font-mono tabular-nums mt-1">
-                                {faculties.length > 0 ? faculties.length : '8'}
-                            </p>
-                            <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium mt-0.5">{pt.hero.degreeDepartments}</p>
-                        </div>
-
-                        <div className="p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-all duration-300">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{pt.hero.examSchedules}</p>
-                            <p className="text-2xl font-black text-slate-900 dark:text-white font-mono tabular-nums mt-1">
-                                {exams.length > 0 ? exams.length : '24'}
-                            </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">{pt.hero.proctoredBoards}</p>
-                        </div>
-
-                        <div className="p-3 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-all duration-300">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{pt.hero.securityLedger}</p>
-                            <p className="text-2xl font-black text-slate-900 dark:text-white font-mono tabular-nums mt-1">
-                                99.98%
-                            </p>
-                            <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">{pt.hero.cloudUptime}</p>
-                        </div>
-                    </div>
-
-                    {/* Dominant Visual Anchor: Institutional Platform Preview */}
-                    <div className="w-full max-w-5xl relative group">
-                        <div className="absolute -inset-1.5 bg-gradient-to-r from-indigo-500/20 via-sky-500/20 to-purple-500/20 rounded-3xl blur-2xl opacity-50 group-hover:opacity-80 transition duration-700" />
-                        
-                        {/* Interactive Floating Card 1 (Top) */}
-                        <div className="hidden md:flex absolute -top-6 -left-6 rtl:-left-auto rtl:-right-6 z-20 items-center gap-3 p-3.5 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xl shadow-slate-900/10 animate-float-slow">
-                            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-                                <CheckCircle2 size={18} />
-                            </div>
-                            <div className="text-start">
-                                <p className="text-xs font-bold text-slate-900 dark:text-white">{pt.hero.automatedGpa}</p>
-                                <p className="text-[10px] text-slate-500 dark:text-slate-400">{pt.hero.semesterClearance}</p>
-                            </div>
-                        </div>
-
-                        {/* Interactive Floating Card 2 (Bottom) */}
-                        <div className="hidden md:flex absolute -bottom-6 -right-6 rtl:-right-auto rtl:-left-6 z-20 items-center gap-3 p-3.5 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-xl shadow-slate-900/10 animate-float-delayed">
-                            <div className="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
-                                <ShieldCheck size={18} />
-                            </div>
-                            <div className="text-start">
-                                <p className="text-xs font-bold text-slate-900 dark:text-white">{pt.hero.proctoredExamSec}</p>
-                                <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                                    {pt.hero.tamperProofDossier}
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Main Mockup Window */}
-                        <div className="relative rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-900 p-2 sm:p-3 shadow-2xl shadow-indigo-950/20 dark:shadow-black/70 overflow-hidden">
-                            <div className="flex items-center justify-between px-3 py-2 border-b border-slate-800 text-xs text-slate-400 mb-2">
-                                <div className="flex items-center gap-2">
-                                    <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
-                                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
-                                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
-                                    <span className="ml-2 font-mono text-[11px] text-slate-400 hidden sm:inline">
-                                        edubahsane.edu / institutional-control-matrix
-                                    </span>
-                                </div>
-                                <div className="flex items-center gap-2 text-[11px] font-mono text-emerald-400">
-                                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                                    <span>{pt.hero.liveSystem}</span>
-                                </div>
-                            </div>
-                            
-                            <div className="relative overflow-hidden rounded-xl bg-slate-950 aspect-[16/9] group-hover:scale-[1.01] transition-transform duration-700">
-                                <img 
-                                    src={heroCampusPlatformImg} 
-                                    alt="EduBahsane Institutional Management Interface" 
-                                    className="w-full h-full object-cover"
-                                    referrerPolicy="no-referrer"
-                                    onError={(e) => {
-                                        // Fallback to static public asset path in deployment
-                                        e.currentTarget.src = '/assets/images/hero_campus_platform_1790250453248.jpg';
-                                    }}
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-transparent pointer-events-none" />
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* Features Section */}
-            <section id="features" className="py-24 sm:py-32 bg-white dark:bg-slate-900 relative scroll-mt-20">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="max-w-3xl mx-auto text-center mb-16 sm:mb-20">
-                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-semibold mb-3.5 shadow-2xs mx-auto" style={{ backgroundColor: `${theme.primaryColor}14`, color: theme.primaryColor, borderColor: `${theme.primaryColor}33` }}>
-                            <Zap size={15} style={{ color: theme.primaryColor }} />
-                            <span>
-                                {theme.language === 'ar' ? 'البنية التحتية والتقنيات الأساسية' : theme.language === 'so' ? 'Kaabayaasha & Astaamaha Nidaamka' : 'Core Institutional Infrastructure'}
-                            </span>
-                            <span className="w-1 h-1 rounded-full opacity-60" style={{ backgroundColor: theme.primaryColor }}></span>
-                            <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider">
-                                {theme.language === 'ar' ? 'معايير مؤسسية' : theme.language === 'so' ? 'HEER SARE' : 'ENTERPRISE READY'}
-                            </span>
-                        </div>
-
-                        <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-[1.15]">
-                            {theme.language === 'ar' ? 'بنية تقنية بمعايير ' : theme.language === 'so' ? 'Qaab-dhismeedka Heer Sare & ' : 'Enterprise-Grade Architecture & '}
-                            <span className="text-transparent bg-clip-text" style={{ backgroundImage: `linear-gradient(135deg, ${theme.primaryColor}, #9333ea, #0284c7)` }}>
-                                {theme.language === 'ar' ? 'مؤسسية رائدة' : theme.language === 'so' ? 'Awoodda Nidaamka' : 'Operational Intelligence'}
-                            </span>
-                        </h2>
-
-                        <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base mt-4 leading-relaxed max-w-2xl mx-auto">
-                            {pt.features.subtitle}
-                        </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                        {pt.features.items.map((feat, i) => {
-                            const IconComponent = featureIcons[i % featureIcons.length];
-                            return (
-                                <div key={i} className="p-8 rounded-[2rem] bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 hover:shadow-xl hover:-translate-y-1 transition-all group text-start">
-                                    <div className="w-14 h-14 rounded-2xl bg-white dark:bg-slate-900 shadow-sm border border-slate-100 dark:border-slate-700 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                                        <IconComponent size={24} style={{ color: theme.primaryColor }} />
-                                    </div>
-                                    <h3 className="text-xl font-bold mb-3">{feat.title}</h3>
-                                    <p className="text-slate-500 dark:text-slate-400 leading-relaxed text-sm sm:text-base">{feat.desc}</p>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-            </section>
-
-            {/* Academics Preview Section */}
-            <section className="py-24 sm:py-32 relative overflow-hidden bg-gradient-to-b from-white via-indigo-50/25 to-slate-50 dark:from-slate-900 dark:via-slate-900/90 dark:to-slate-950 border-t border-slate-200/70 dark:border-slate-800/80">
-                <div className="absolute top-1/4 -left-20 w-96 h-96 bg-indigo-500/10 dark:bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
-                <div className="absolute bottom-10 right-0 w-[30rem] h-[30rem] bg-sky-500/10 dark:bg-sky-500/5 rounded-full blur-3xl pointer-events-none" />
-                <div className="absolute inset-0 bg-[radial-gradient(#6366f1_1px,transparent_1px)] [background-size:32px_32px] opacity-[0.07] dark:opacity-[0.05] pointer-events-none" />
-
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-                    <div className="mb-14 sm:mb-16">
-                        <div className="flex flex-col items-center text-center max-w-3xl mx-auto pb-8 border-b border-slate-200/80 dark:border-slate-800/80">
-                            <div className="flex flex-col items-center text-center">
-                                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold mb-3.5 shadow-2xs mx-auto border" style={{ backgroundColor: `${theme.primaryColor}14`, color: theme.primaryColor, borderColor: `${theme.primaryColor}33` }}>
-                                    <GraduationCap size={15} style={{ color: theme.primaryColor }} />
-                                    <span>{pt.academicsPreview.accreditedPrograms}</span>
-                                    <span className="w-1 h-1 rounded-full opacity-60" style={{ backgroundColor: theme.primaryColor }}></span>
-                                    <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider">{pt.academicsPreview.certified}</span>
-                                </div>
-
-                                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-[1.15] text-center">
-                                    {pt.academicsPreview.titleDisciplines}{' '}
-                                    <span className="text-transparent bg-clip-text" style={{ backgroundImage: `linear-gradient(135deg, ${theme.primaryColor}, #9333ea, #0284c7)` }}>
-                                        {pt.academicsPreview.titlePathways}
-                                    </span>
-                                </h2>
-
-                                <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base mt-3 leading-relaxed text-center max-w-2xl mx-auto">
-                                    {pt.academicsPreview.subtitle}
-                                </p>
-                            </div>
-
-                            <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
-                                <div className="flex items-center gap-2 px-4 py-2.5 bg-white/90 dark:bg-slate-800/90 backdrop-blur-sm rounded-xl border border-slate-200/80 dark:border-slate-700/80 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs font-mono">
-                                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                                    <span>{faculties.length > 0 ? faculties.length : 8} {pt.academicsPreview.facultiesCount}</span>
-                                    <span className="text-slate-300 dark:text-slate-700">|</span>
-                                    <span style={{ color: theme.primaryColor }} className="font-bold">
-                                        {(faculties.reduce((sum, f) => sum + (f.programs ? f.programs.length : 0), 0) || 12)}+ {pt.academicsPreview.degreesCount}
-                                    </span>
-                                </div>
-
-                                {onAcademics && (
-                                    <button 
-                                        onClick={onAcademics} 
-                                        className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-bold text-xs uppercase tracking-wider shadow-md hover:-translate-y-0.5 active:scale-98 transition-all whitespace-nowrap cursor-pointer hover:opacity-95"
-                                        style={{ backgroundColor: theme.primaryColor, boxShadow: `0 8px 20px -4px ${theme.primaryColor}55` }}
-                                    >
-                                        <BookOpen size={14} />
-                                        <span>{pt.academicsPreview.degreeCatalog}</span>
-                                        <ArrowRight size={14} className={`transition-transform ${isRTL ? 'rotate-180 group-hover:-translate-x-0.5' : 'group-hover:translate-x-0.5'}`} />
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                    
-                    {/* Faculty & Degree Program Cards Grid */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-                        {faculties.slice(0, 3).map((fac, i) => {
-                            const facPrograms = fac.programs || [];
-                            const cardAccents = [
-                                {
-                                    gradient: 'from-indigo-600 to-violet-600',
-                                    glow: 'shadow-indigo-500/20',
-                                    badge: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-800/60',
-                                    icon: Layers
-                                },
-                                {
-                                    gradient: 'from-sky-600 to-indigo-600',
-                                    glow: 'shadow-sky-500/20',
-                                    badge: 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200/80 dark:border-sky-800/60',
-                                    icon: Sparkles
-                                },
-                                {
-                                    gradient: 'from-violet-600 to-purple-600',
-                                    glow: 'shadow-violet-500/20',
-                                    badge: 'bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200/80 dark:border-purple-800/60',
-                                    icon: Building2
-                                }
-                            ];
-                            const accent = cardAccents[i % cardAccents.length];
-                            const IconComponent = accent.icon;
-
-                            return (
-                                <div 
-                                    key={fac.id} 
-                                    className="group relative p-7 sm:p-8 rounded-[2rem] bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-xl hover:shadow-indigo-500/10 hover:border-indigo-300 dark:hover:border-indigo-600/70 hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between text-start"
-                                >
-                                    <div>
-                                        <div className="flex items-start justify-between gap-4 mb-6">
-                                            <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${accent.gradient} text-white flex items-center justify-center shadow-lg ${accent.glow} group-hover:scale-105 transition-transform duration-300 shrink-0`}>
-                                                <IconComponent size={24} />
-                                            </div>
-                                            
-                                            <div className="flex flex-col items-end rtl:items-start">
-                                                <span className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold tracking-wider uppercase border ${accent.badge}`}>
-                                                    {fac.code || 'FAC'}
-                                                </span>
-                                                <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium mt-1">
-                                                    {pt.academicsPreview.accreditedUnit}
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight mb-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                                            {fac.name}
-                                        </h3>
-                                        
-                                        <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-6">
-                                            <ShieldCheck size={13} className="text-emerald-500 shrink-0" />
-                                            <span>{pt.academicsPreview.dean}: <strong className="text-slate-700 dark:text-slate-200 font-semibold">{fac.dean || 'Dean of Faculty'}</strong></span>
-                                        </p>
-
-                                        {/* Curricular Programs List */}
-                                        <div className="space-y-2.5 mb-6">
-                                            <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2">
-                                                <span>{pt.academicsPreview.degreeProgramsHeader}</span>
-                                                <span className="font-mono font-bold" style={{ color: theme.primaryColor }}>{facPrograms.length} {pt.academicsPreview.offerings}</span>
-                                            </div>
-
-                                            {facPrograms.slice(0, 3).map((prog: any, idx: number) => (
-                                                <div 
-                                                    key={idx} 
-                                                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/70 flex items-center justify-between gap-3 group-hover:bg-slate-100/80 dark:group-hover:bg-slate-800 transition-colors"
-                                                >
-                                                    <div className="flex items-center gap-2.5 min-w-0">
-                                                        <GraduationCap size={16} style={{ color: theme.primaryColor }} className="shrink-0" />
-                                                        <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                                                            {prog.name}
-                                                        </p>
-                                                    </div>
-                                                    <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-600 shrink-0">
-                                                        {prog.durationYears || 4} {pt.academicsPreview.yrs}
-                                                    </span>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    {/* Bottom CTA */}
-                                    <div className="pt-5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-                                        <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                                            {pt.academicsPreview.admissionsOpen}
-                                        </span>
-                                        
-                                        {onAcademics && (
-                                            <button 
-                                                onClick={onAcademics}
-                                                className="text-xs font-bold flex items-center gap-1 group/btn transition-colors hover:opacity-85 cursor-pointer"
-                                                style={{ color: theme.primaryColor }}
-                                            >
-                                                <span>{pt.academicsPreview.viewCatalog}</span>
-                                                <ChevronRight size={14} className={`transition-transform ${isRTL ? 'rotate-180 group-hover/btn:-translate-x-1' : 'group-hover/btn:translate-x-1'}`} />
-                                            </button>
-                                        )}
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-
-                    {/* Integrated Institutional Academic Banner */}
-                    <div className="mt-12 p-6 sm:p-8 rounded-3xl text-white shadow-xl relative overflow-hidden border flex flex-col md:flex-row items-center justify-between gap-6" style={{ background: `linear-gradient(135deg, ${theme.primaryColor}ee 0%, #0f172a 100%)`, borderColor: `${theme.primaryColor}55` }}>
-                        <div className="absolute top-0 right-1/4 w-80 h-80 rounded-full blur-3xl pointer-events-none opacity-20" style={{ backgroundColor: theme.primaryColor }} />
-                        
-                        <div className="relative z-10 flex items-center gap-4 text-start">
-                            <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 flex items-center justify-center text-white shrink-0">
-                                <Award size={24} />
-                            </div>
-                            <div>
-                                <h4 className="text-lg font-bold text-white tracking-tight">
-                                    {pt.academicsPreview.nationalCurriculum}
-                                </h4>
-                                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl mt-0.5">
-                                    {pt.academicsPreview.nationalCurriculumDesc}
-                                </p>
-                            </div>
-                        </div>
-
-                        {onAcademics && (
-                            <button 
-                                onClick={onAcademics}
-                                className="relative z-10 h-11 px-6 rounded-xl bg-white hover:bg-slate-50 font-bold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all flex items-center gap-2 whitespace-nowrap shrink-0 active:scale-98 cursor-pointer"
-                                style={{ color: theme.primaryColor }}
-                            >
-                                <BookOpen size={14} style={{ color: theme.primaryColor }} />
-                                <span>{pt.academicsPreview.accessCatalog}</span>
-                            </button>
-                        )}
-                    </div>
-                </div>
-            </section>
-
-            {/* Institutional Governance Section */}
-            <section id="governance" className="py-24 sm:py-32 relative bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800/80 scroll-mt-20">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="max-w-3xl mx-auto text-center mb-16">
-                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-semibold mb-3.5 shadow-2xs mx-auto" style={{ backgroundColor: `${theme.primaryColor}14`, color: theme.primaryColor, borderColor: `${theme.primaryColor}33` }}>
-                            <ShieldCheck size={15} style={{ color: theme.primaryColor }} />
-                            <span>{pt.governance.badge}</span>
-                            <span className="w-1 h-1 rounded-full opacity-60" style={{ backgroundColor: theme.primaryColor }}></span>
-                            <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider">{pt.governance.charterCompliant}</span>
-                        </div>
-                        <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-[1.15]">
-                            {pt.governance.heading}{' '}
-                            <span className="text-transparent bg-clip-text" style={{ backgroundImage: `linear-gradient(135deg, ${theme.primaryColor}, #9333ea, #0284c7)` }}>
-                                {pt.governance.headingHighlight}
-                            </span>
-                        </h2>
-                        <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base mt-4 leading-relaxed max-w-2xl mx-auto">
-                            {pt.governance.subtitle}
-                        </p>
-                    </div>
-
-                    {/* Governance 4 Pillars Grid */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-16">
-                        {pt.governance.pillars.map((pillar, idx) => {
-                            const pillarIcons = [Award, Building2, FileText, ShieldCheck];
-                            const PillarIcon = pillarIcons[idx % pillarIcons.length];
-                            return (
-                                <div 
-                                    key={idx}
-                                    className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 hover:shadow-lg transition-all duration-300 flex flex-col justify-between text-start"
-                                >
-                                    <div>
-                                        <div className="flex items-center justify-between gap-2 mb-4">
-                                            <div className="w-11 h-11 rounded-xl bg-white dark:bg-slate-700/80 border border-slate-200/60 dark:border-slate-600 shadow-2xs flex items-center justify-center" style={{ color: theme.primaryColor }}>
-                                                <PillarIcon size={22} />
-                                            </div>
-                                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white dark:bg-slate-700 border border-slate-200/60 dark:border-slate-600 text-slate-600 dark:text-slate-300">
-                                                {pillar.badge}
-                                            </span>
-                                        </div>
-                                        <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">
-                                            {pillar.title}
-                                        </h3>
-                                        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                                            {pillar.desc}
-                                        </p>
-                                    </div>
-                                    <div className="mt-6 pt-4 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center text-[11px] font-semibold" style={{ color: theme.primaryColor }}>
-                                        <span>{pt.governance.activeProtocol}</span>
-                                        <CheckCircle2 size={13} className="ms-auto text-emerald-500" />
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-
-                    {/* Interactive Governance Telemetry & Access Box */}
-                    <div className="rounded-3xl p-8 text-white border shadow-xl relative overflow-hidden" style={{ background: `linear-gradient(135deg, #090d16 0%, #0f172a 50%, #090d16 100%)`, borderColor: `${theme.primaryColor}44` }}>
-                        <div className="absolute -right-10 -bottom-10 w-80 h-80 rounded-full blur-3xl pointer-events-none opacity-20" style={{ backgroundColor: theme.primaryColor }} />
-                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
-                            <div className="lg:col-span-7 text-start">
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold uppercase tracking-wider mb-4 border" style={{ backgroundColor: `${theme.primaryColor}22`, color: theme.primaryColor, borderColor: `${theme.primaryColor}44` }}>
-                                    <ShieldCheck size={14} />
-                                    <span>{pt.governance.zeroTrust}</span>
-                                </span>
-                                <h3 className="text-2xl sm:text-3xl font-black tracking-tight mb-3">
-                                    {pt.governance.decentralizedIntegrity}
-                                </h3>
-                                <p className="text-slate-300 text-xs sm:text-sm leading-relaxed max-w-xl">
-                                    {pt.governance.ledgerDesc}
-                                </p>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-6">
-                                    <div>
-                                        <p className="text-2xl font-black font-mono text-emerald-400">100%</p>
-                                        <p className="text-[11px] text-slate-400">{pt.governance.auditTrace}</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-2xl font-black font-mono" style={{ color: theme.primaryColor }}>256-bit</p>
-                                        <p className="text-[11px] text-slate-400">{pt.governance.cryptoSeal}</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-2xl font-black font-mono text-amber-400">{pt.governance.multiRoleApproval}</p>
-                                        <p className="text-[11px] text-slate-400">{pt.governance.badge}</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="lg:col-span-5 rounded-2xl bg-white/[0.04] backdrop-blur-md border border-white/10 p-5 sm:p-6 text-start flex flex-col justify-between gap-5 relative overflow-hidden">
-                                <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
-                                
-                                {/* Status Header */}
-                                <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                                    <div className="flex items-center gap-2.5">
-                                        <div className="relative flex h-3 w-3">
-                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                            <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
-                                        </div>
-                                        <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400">
-                                            {theme.language === 'ar' ? 'النظام نشط وموثق' : theme.language === 'so' ? 'Nidaamku Wuu Firfircoon Yahay' : 'System Live & Verified'}
-                                        </span>
-                                    </div>
-                                    <span className="text-[10px] font-mono text-slate-400 bg-white/5 px-2 py-0.5 rounded border border-white/10">
-                                        TLS 1.3 / AES-256
-                                    </span>
-                                </div>
-
-                                {/* Security Badges List */}
-                                <div className="space-y-3">
-                                    <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.03] border border-white/5 hover:bg-white/[0.06] transition-colors">
-                                        <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                            <ShieldCheck size={16} />
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-xs font-bold text-white tracking-tight truncate">
-                                                {theme.language === 'ar' ? 'شهادة الأمان الدولية ISO 27001' : theme.language === 'so' ? 'Shahaadada Amniga ee ISO 27001' : 'ISO/IEC 27001 Certified Security'}
-                                            </p>
-                                            <p className="text-[10px] text-slate-400 truncate">
-                                                {theme.language === 'ar' ? 'حماية مشددة لسجلات الطلاب والدرجات' : theme.language === 'so' ? 'Ilaalin buuxda oo xogta ardayda & buundooyinka ah' : 'Strict student records & grading protection'}
-                                            </p>
-                                        </div>
-                                        <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
-                                    </div>
-
-                                    <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.03] border border-white/5 hover:bg-white/[0.06] transition-colors">
-                                        <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-indigo-500/10 text-indigo-400 border border-indigo-500/20" style={{ color: theme.primaryColor }}>
-                                            <Award size={16} />
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-xs font-bold text-white tracking-tight truncate">
-                                                {theme.language === 'ar' ? 'معايير وزارة التعليم العالي' : theme.language === 'so' ? 'Heerarka Wasaaradda Waxbarashada Sare' : 'HEC Institutional Accreditation'}
-                                            </p>
-                                            <p className="text-[10px] text-slate-400 truncate">
-                                                {theme.language === 'ar' ? 'مطابق للوائح الاعتماد الأكاديمي الوطني' : theme.language === 'so' ? 'Waafaqsan shuruucda aqoonsiga qaranka' : 'Compliant with national academic charters'}
-                                            </p>
-                                        </div>
-                                        <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
-                                    </div>
-
-                                    <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.03] border border-white/5 hover:bg-white/[0.06] transition-colors">
-                                        <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                                            <FileText size={16} />
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-xs font-bold text-white tracking-tight truncate">
-                                                {theme.language === 'ar' ? 'سجل تدقيق إداري غير قابل للتعديل' : theme.language === 'so' ? 'Diiwaanka Hubinta ee Aan La Tirtiri Karin' : 'Immutable Audit Log & Ledger'}
-                                            </p>
-                                            <p className="text-[10px] text-slate-400 truncate">
-                                                {theme.language === 'ar' ? 'توثيق وتتبع فوري لجميع القرارات الإدارية' : theme.language === 'so' ? 'Raadraac toos ah oo tallaabo kasta oo maamul leh' : 'Real-time trace for institutional actions'}
-                                            </p>
-                                        </div>
-                                        <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
-                                    </div>
-                                </div>
-
-                                {/* Security Hash Footer Note */}
-                                <div className="pt-3 border-t border-white/10 flex items-center justify-between text-[10.5px] font-mono text-slate-400">
-                                    <span className="flex items-center gap-1.5">
-                                        <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: theme.primaryColor }}></span>
-                                        <span>HASH: SHA-256 SECURED</span>
-                                    </span>
-                                    <span className="text-emerald-400 font-semibold">100% VERIFIED</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* Social Proof / Testimonials Section */}
-            <section id="testimonials" className="py-24 bg-slate-50 dark:bg-slate-800/20 border-y border-slate-200/50 dark:border-slate-800/50">
-                <div className="max-w-7xl mx-auto px-6">
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
-                        <div className="text-start">
-                            <h2 className="text-4xl md:text-5xl font-black tracking-tight mb-6">{pt.testimonials.trustedTitle}</h2>
-                            <p className="text-lg text-slate-500 dark:text-slate-400 mb-8">{pt.testimonials.trustedSubtitle}</p>
-                            <ul className="space-y-4">
-                                {pt.testimonials.bullets.map((item, i) => (
-                                    <li key={i} className="flex items-center gap-3 text-slate-700 dark:text-slate-300 font-medium">
-                                        <CheckCircle2 size={20} style={{ color: theme.primaryColor }} className="shrink-0" />
-                                        <span>{item}</span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-start items-stretch">
-                            <div className="p-8 rounded-[2rem] bg-white dark:bg-slate-900 shadow-xl border border-slate-100 dark:border-slate-800 flex flex-col justify-between h-full">
-                                <div>
-                                    <div className="flex text-amber-400 mb-4">
-                                        {[...Array(5)].map((_, i) => <Star key={i} size={16} className="fill-current" />)}
-                                    </div>
-                                    <p className="text-slate-600 dark:text-slate-300 mb-6 font-medium leading-relaxed">{pt.testimonials.q1}</p>
-                                </div>
-                                <div className="pt-2 border-t border-slate-100 dark:border-slate-800/60">
-                                    <p className="font-bold text-slate-900 dark:text-white whitespace-nowrap truncate">{pt.testimonials.q1Author}</p>
-                                    <p className="text-xs text-slate-400 uppercase tracking-widest font-bold mt-1">{pt.testimonials.q1Role}</p>
-                                </div>
-                            </div>
-                            <div className="p-8 rounded-[2rem] bg-white dark:bg-slate-900 shadow-xl border border-slate-100 dark:border-slate-800 flex flex-col justify-between h-full">
-                                <div>
-                                    <div className="flex text-amber-400 mb-4">
-                                        {[...Array(5)].map((_, i) => <Star key={i} size={16} className="fill-current" />)}
-                                    </div>
-                                    <p className="text-slate-600 dark:text-slate-300 mb-6 font-medium leading-relaxed">{pt.testimonials.q2}</p>
-                                </div>
-                                <div className="pt-2 border-t border-slate-100 dark:border-slate-800/60">
-                                    <p className="font-bold text-slate-900 dark:text-white whitespace-nowrap truncate">{pt.testimonials.q2Author}</p>
-                                    <p className="text-xs text-slate-400 uppercase tracking-widest font-bold mt-1">{pt.testimonials.q2Role}</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* Academic Inquiries & Student FAQ / Helpdesk Section */}
-            <section id="faq" className="py-24 relative overflow-hidden bg-slate-900 border-t border-slate-800 scroll-mt-20">
-                <div className="absolute inset-0 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950" />
-                <div className="absolute top-1/4 -right-20 w-96 h-96 rounded-full blur-3xl pointer-events-none opacity-10" style={{ backgroundColor: theme.primaryColor }} />
-                <div className="absolute bottom-0 -left-20 w-96 h-96 rounded-full blur-3xl pointer-events-none opacity-10" style={{ backgroundColor: theme.primaryColor }} />
-
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-white">
-                    {/* Header */}
-                    <div className="max-w-3xl mx-auto text-center mb-16">
-                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-semibold mb-4 shadow-2xs mx-auto" style={{ backgroundColor: `${theme.primaryColor}22`, color: theme.primaryColor, borderColor: `${theme.primaryColor}44` }}>
-                            <HelpCircle size={15} />
-                            <span>
-                                {theme.language === 'ar' ? 'مركز الاستفسارات والدعم الأكاديمي' : theme.language === 'so' ? 'Xarunta Weydiimaha & Caawinta Ardayda' : 'Academic Inquiries & Support Hub'}
-                            </span>
-                        </div>
-                        <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
-                            {theme.language === 'ar' ? 'الأسئلة الشائعة والمعلومات ' : theme.language === 'so' ? 'Su\'aalaha Badanaa La Isweydiiyo & ' : 'Frequently Asked Questions & '}
-                            <span className="text-transparent bg-clip-text" style={{ backgroundImage: `linear-gradient(135deg, ${theme.primaryColor}, #38bdf8, #818cf8)` }}>
-                                {theme.language === 'ar' ? 'الأكاديمية المعتمدة' : theme.language === 'so' ? 'Hagaha Rasmiga ah' : 'Institutional Guide'}
-                            </span>
-                        </h2>
-                        <p className="text-slate-400 text-sm sm:text-base mt-4 max-w-2xl mx-auto leading-relaxed">
-                            {theme.language === 'ar' 
-                                ? 'إجابات شاملة حول إجراءات القبول والتسجيل، والتحقق الرقمي من الشهادات، وضوابط الامتحانات، ووسائل التواصل المباشر مع مكاتب الجامعة.' 
-                                : theme.language === 'so'
-                                ? 'Jawaabo faahfaahsan oo ku saabsan diiwaangelinta, xaqiijinta rasmiga ah ee shahaadooyinka, imtixaannada, iyo xafiisyada adeegga ardayda ee jaamacadda.'
-                                : 'Comprehensive answers regarding admissions, digital credential verification, examinations, tuition schedules, and direct campus departmental helpdesks.'}
-                        </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                        {/* Column 1: FAQ Accordions (7 cols) */}
-                        <div className="lg:col-span-7 space-y-4 text-start">
-                            {[
-                                {
-                                    q: theme.language === 'ar' 
-                                        ? 'كيف يتم التحقق الرقمي من صحة شهادات وسجلات الطلاب؟' 
-                                        : theme.language === 'so' 
-                                        ? 'Sidee loo xaqiijiyaa saxnimada shahaadada ama diiwaanka ardayga?' 
-                                        : 'How are student degrees and academic transcripts verified?',
-                                    a: theme.language === 'ar'
-                                        ? 'يحتوي كل سجل أكاديمي على رقم قيد جامعي فريد وتشفير رقمي معتمد. يمكن لأرباب العمل والجهات الرسمية إدخال الرقم الجامعي في نافذة التحقق السريع أعلى الصفحة للحصول على إثبات القيد الفوري.'
-                                        : theme.language === 'so'
-                                        ? 'Arday kasta wuxuu leeyahay lambar aqoonsi (Student ID) oo ku diiwaangashan kaydka dhexe. Waxaad si degdeg ah ugu hubin kartaa bogga sare adigoo isticmaalaya qeybta baadhitaanka ID-ga si aad u hesho xogta rasmiga ah ee ardayga.'
-                                        : 'Every degree and transcript is issued with a unique institutional ID registered in our verified registry. Employers and institutions can verify records in real-time via the search lookup tool in the top navigation.'
-                                },
-                                {
-                                    q: theme.language === 'ar' 
-                                        ? 'ما هي متطلبات وشروط القبول للعام الجامعي الجديد؟' 
-                                        : theme.language === 'so' 
-                                        ? 'Waa maxay shuruudaha gelitaanka jaamacadda iyo diiwaangelinta cusub?' 
-                                        : 'What are the general admission criteria for new applicants?',
-                                    a: theme.language === 'ar'
-                                        ? 'يُشترط تقديم شهادة الثانوية العامة المعتمدة، وسيرة ذاتية أكاديمية، واجتياز اختبار القبول والمقابلة الشخصية للكلية المرغوبة قبل استكمال إجراءات القيد النهائي.'
-                                        : theme.language === 'so'
-                                        ? 'Ardaydu waa inay keenaan shahaadada dugsiga sare ee rasmiga ah, buuxiyaan foomka codsiga ee kulliyadda ay rabaan, ayna maraan imtixaanka qiimaynta heerka aqoonta ee jaamacadda.'
-                                        : 'Applicants must present official secondary graduation certificates, submit verified identification dossiers, and meet the specific prerequisite criteria established by the faculty council.'
-                                },
-                                {
-                                    q: theme.language === 'ar' 
-                                        ? 'متى وكيف تُنشر نتائج الامتحانات الفصلية والتقييمات؟' 
-                                        : theme.language === 'so' 
-                                        ? 'Sidee ardaydu u helaan natiijooyinka imtixaannada iyo buundooyinka?' 
-                                        : 'How and when are semester exam results and GPA reports released?',
-                                    a: theme.language === 'ar'
-                                        ? 'تُنشر النتائج مباشرة على البوابة الإلكترونية الموحدة فور مصادقة عمادة الكلية ولجنة الامتحانات العليا، ويتم إشعار الطالب برسالة فورية تتضمن كشف الدرجات التفصيلي.'
-                                        : theme.language === 'so'
-                                        ? 'Natiijooyinka waxaa si toos ah loogu daabacaa bogga ardayda (Student Portal) isla marka uu hormuudka kulliyaddu ansixiyo imtixaanka, arday walbana wuxuu arki karaa buundooyinka iyo GPA-giisa.'
-                                        : 'Semester results and cumulative grade point averages (GPA) are directly released onto the internal student portal once formally approved by faculty boards and the examination council.'
-                                },
-                                {
-                                    q: theme.language === 'ar' 
-                                        ? 'ما هي قنوات سداد الرسوم الدراسية وخيارات التقسيط المتاحة؟' 
-                                        : theme.language === 'so' 
-                                        ? 'Sidee loo bixiyaa lacagaha fiiga waxbarashada ee jaamacadda?' 
-                                        : 'What payment options and installment plans are available for tuition?',
-                                    a: theme.language === 'ar'
-                                        ? 'تُقبل المدفوعات عبر الحسابات المصرفية المعتمدة للجامعة أو بوابات الدفع الإلكتروني، وتصدر إيصالات السداد المالية آلياً مع تحديث فوري لذمة الطالب المالية.'
-                                        : theme.language === 'so'
-                                        ? 'Bixinta lacagaha waxbarashada waxaa lagu bixin karaa akoonnada bangiyada ee jaamacadda ama nidaamyada lacag-bixinta elektaroonigga ah, waxaana la siinayaa risiid rasmi ah oo nidaamka ku xafidan.'
-                                        : 'Tuition fees may be settled through designated institutional bank accounts or integrated digital payment channels, generating instant receipts automatically reflected in student accounts.'
-                                }
-                            ].map((faq, index) => {
-                                const isOpen = openFaq === index;
-                                return (
-                                    <div 
-                                        key={index} 
-                                        className="rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.05] transition-all overflow-hidden"
-                                    >
-                                        <button 
-                                            onClick={() => setOpenFaq(isOpen ? null : index)}
-                                            className="w-full p-5 text-start flex items-center justify-between gap-4 font-bold text-sm sm:text-base cursor-pointer"
-                                        >
-                                            <span className="flex items-center gap-3">
-                                                <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-mono shrink-0 bg-white/10 text-slate-300">
-                                                    {index + 1}
-                                                </span>
-                                                <span className={isOpen ? 'text-white' : 'text-slate-200'}>{faq.q}</span>
-                                            </span>
-                                            <ChevronDown 
-                                                size={18} 
-                                                className={`shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180 text-white' : ''}`} 
-                                                style={isOpen ? { color: theme.primaryColor } : {}}
-                                            />
-                                        </button>
-                                        {isOpen && (
-                                            <div className="px-5 pb-5 pt-1 text-xs sm:text-sm text-slate-400 leading-relaxed border-t border-white/5 ps-14">
-                                                {faq.a}
-                                            </div>
-                                        )}
-                                    </div>
-                                );
-                            })}
-                        </div>
-
-                        {/* Column 2: Direct Institutional Helpdesk & Contacts (5 cols) */}
-                        <div className="lg:col-span-5 space-y-4 text-start">
-                            <div className="p-6 rounded-2xl bg-gradient-to-br from-white/[0.07] to-white/[0.02] border border-white/15 backdrop-blur-md">
-                                <div className="flex items-center gap-3 mb-4">
-                                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0" style={{ backgroundColor: theme.primaryColor }}>
-                                        <Building2 size={20} />
-                                    </div>
-                                    <div>
-                                        <h3 className="font-bold text-white text-base">
-                                            {theme.language === 'ar' ? 'مكاتب شؤون الطلاب والقبول' : theme.language === 'so' ? 'Xafiisyada Diiwaangelinta & Ardayda' : 'Admissions & Student Affairs'}
-                                        </h3>
-                                        <p className="text-[11px] text-slate-400 font-mono">
-                                            {theme.language === 'ar' ? 'متاح للمراجعات والاستفسارات الرسمية' : theme.language === 'so' ? 'U furan dhammaan ardayda iyo waalidiinta' : 'Official Institutional Desk'}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-3 pt-3 border-t border-white/10 text-xs">
-                                    <div className="flex items-start gap-3 text-slate-300">
-                                        <Mail size={16} className="shrink-0 text-slate-400 mt-0.5" />
-                                        <div>
-                                            <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">
-                                                {theme.language === 'ar' ? 'البريد الإلكتروني للقبول' : theme.language === 'so' ? 'Iimaylka Rasmiga ah' : 'Admissions Email'}
-                                            </p>
-                                            <a href={`mailto:${universityInfo?.email || 'info@university.edu'}`} className="hover:text-white font-mono transition-colors">
-                                                {universityInfo?.email || 'admissions@university.edu'}
-                                            </a>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-start gap-3 text-slate-300">
-                                        <Phone size={16} className="shrink-0 text-slate-400 mt-0.5" />
-                                        <div>
-                                            <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">
-                                                {theme.language === 'ar' ? 'هاتف الاستعلامات المباشر' : theme.language === 'so' ? 'Khadka Tooska ah ee Telefoonka' : 'Direct Helpline'}
-                                            </p>
-                                            <a href={`tel:${universityInfo?.phone || '+123456789'}`} className="hover:text-white font-mono transition-colors">
-                                                {universityInfo?.phone || '+252 61 000 0000'}
-                                            </a>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-start gap-3 text-slate-300">
-                                        <Clock size={16} className="shrink-0 text-slate-400 mt-0.5" />
-                                        <div>
-                                            <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">
-                                                {theme.language === 'ar' ? 'أوقات الدوام الرسمي' : theme.language === 'so' ? 'Saacadaha Shaqada Rasmiga ah' : 'Working Hours'}
-                                            </p>
-                                            <p className="text-slate-300">
-                                                {theme.language === 'ar' ? 'السبت - الخميس: 8:00 ص - 4:00 م' : theme.language === 'so' ? 'Sabti - Arbaco: 8:00 Subaxnimo - 4:00 Galabnimo' : 'Saturday – Thursday: 8:00 AM – 4:00 PM'}
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Quick Action Box */}
-                            <div className="p-5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-4">
-                                <div>
-                                    <p className="text-xs font-bold text-white">
-                                        {theme.language === 'ar' ? 'هل تحتاج إلى استخراج وثيقة رسمية؟' : theme.language === 'so' ? 'Ma u baahan tahay xaqiijin shahaado?' : 'Need to verify an official credential?'}
-                                    </p>
-                                    <p className="text-[11px] text-slate-400 mt-0.5">
-                                        {theme.language === 'ar' ? 'استخدم أداة البحث عن الرقم الجامعي' : theme.language === 'so' ? 'Geli ID-ga ardayga si aad u hesho xogtiisa' : 'Query student registry via Student ID'}
-                                    </p>
-                                </div>
-                                <button 
-                                    onClick={() => setIsLookupModalOpen(true)}
-                                    className="px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white shrink-0 active:scale-95 transition-all shadow-md cursor-pointer hover:opacity-95"
-                                    style={{ backgroundColor: theme.primaryColor }}
-                                >
-                                    {theme.language === 'ar' ? 'استعلام' : theme.language === 'so' ? 'Baadh Hadda' : 'Verify'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* Footer */}
-            <footer className="bg-slate-950 text-slate-400 pt-16 pb-12 border-t border-slate-900">
-                <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12 text-start pb-12">
-                    <div className="col-span-1 md:col-span-2">
-                        <div className="flex items-center gap-3 mb-6">
-                            <div 
-                                className="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-sm overflow-hidden shrink-0"
-                                style={{ backgroundColor: theme.primaryColor }}
-                            >
-                                {universityInfo?.logoUrl ? (
-                                    <img src={universityInfo.logoUrl} alt="Logo" className="w-full h-full object-cover" />
-                                ) : (
-                                    <GraduationCap size={20} className="text-white" />
-                                )}
-                            </div>
-                            <span className="font-black text-xl text-white tracking-tight">{getUniversityDisplayName(universityInfo, theme.language)}</span>
-                        </div>
-                        <p className="max-w-sm leading-relaxed text-sm">{pt.footer.systemDesc}</p>
-                    </div>
-                    <div>
-                        <h4 className="text-white font-bold mb-4 uppercase tracking-widest text-xs">{pt.footer.academicGov}</h4>
-                        <ul className="space-y-3 text-sm">
-                            <li><a href="#features" className="hover:text-white transition-colors">{pt.nav.features}</a></li>
-                            {onAcademics && <li><button onClick={onAcademics} className="hover:text-white transition-colors">{pt.nav.academics}</button></li>}
-                            <li><a href="#governance" className="hover:text-white transition-colors">{pt.nav.governance}</a></li>
-                            <li><a href="#testimonials" className="hover:text-white transition-colors">{pt.nav.accreditation}</a></li>
-                        </ul>
-                    </div>
-                    <div>
-                        <h4 className="text-white font-bold mb-4 uppercase tracking-widest text-xs">{pt.footer.complianceStandards}</h4>
-                        <ul className="space-y-3 text-sm">
-                            <li className="text-slate-400">{pt.footer.hecAccred}</li>
-                            <li className="text-slate-400">{pt.footer.isoSec}</li>
-                            <li className="text-slate-400">{pt.footer.tamperProofDossierFooter}</li>
-                            <li className="text-slate-400">{pt.footer.dataProtection}</li>
-                        </ul>
-                    </div>
+          {/* Mobile Drawer */}
+          <AnimatePresence>
+            {isMobileMenuOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+                className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-4 space-y-4 max-h-[80dvh] overflow-y-auto"
+              >
+                <div className="flex flex-col space-y-1 text-sm font-medium">
+                  <a href="#about" onClick={() => setIsMobileMenuOpen(false)} className="px-3 py-2.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900">
+                    {tr('About Us', 'Nagu Saabsan', 'عن المؤسسة', 'ስለ ተቋሙ')}
+                  </a>
+                  <a href="#services" onClick={() => setIsMobileMenuOpen(false)} className="px-3 py-2.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900">
+                    {tr('Medical Services', 'Adeegyada Caafimaadka', 'الخدمات الطبية', 'የህክምና አገልግሎቶች')}
+                  </a>
+                  <a href="#specialties" onClick={() => setIsMobileMenuOpen(false)} className="px-3 py-2.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900">
+                    {tr('Specialties & Doctors', 'Takhasusyada & Dhakhaatiirta', 'التخصصات والأطباء', 'ስፔሻሊቲዎች እና ሐኪሞች')}
+                  </a>
+                  <a href="#workflow" onClick={() => setIsMobileMenuOpen(false)} className="px-3 py-2.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900">
+                    {tr('Care Journey', 'Socodka Daryeelka', 'رحلة العلاج', 'የህክምና ሂደት')}
+                  </a>
+                  <a href="#standards" onClick={() => setIsMobileMenuOpen(false)} className="px-3 py-2.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900">
+                    {tr('Clinical Standards', 'Heerarka Caafimaadka', 'المعايير السريرية', 'የህክምና መመዘኛዎች')}
+                  </a>
                 </div>
 
-                {/* Bottom Copyright Bar */}
-                <div className="max-w-7xl mx-auto px-6 pt-8 border-t border-slate-900/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-                    <p>© {new Date().getFullYear()} {getUniversityDisplayName(universityInfo, theme.language)}. {pt.footer.rights}</p>
-                    <div className="flex items-center gap-6 text-[11px]">
-                        <span>SSL 256-Bit Encrypted</span>
-                        <span>•</span>
-                        <span>ISO 27001 Certified</span>
+                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      {tr('Appearance', 'Muuqaalka', 'المظهر', 'ገጽታ')}
+                    </span>
+                    <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                      <button type="button" onClick={() => setThemeMode('light')} className={`p-1.5 rounded-md cursor-pointer ${theme.mode === 'light' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'}`} aria-label="Light mode">
+                        <Sun size={14} />
+                      </button>
+                      <button type="button" onClick={() => setThemeMode('dark')} className={`p-1.5 rounded-md cursor-pointer ${theme.mode === 'dark' ? 'bg-slate-800 text-white shadow-xs' : 'text-slate-500'}`} aria-label="Dark mode">
+                        <Moon size={14} />
+                      </button>
+                      <button type="button" onClick={() => setThemeMode('system')} className={`p-1.5 rounded-md cursor-pointer ${theme.mode === 'system' ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs' : 'text-slate-500'}`} aria-label="System mode">
+                        <Monitor size={14} />
+                      </button>
                     </div>
-                </div>
-            </footer>
+                  </div>
 
-            {/* Dossier Lookup Modal */}
-            {isLookupModalOpen && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                    <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={closeLookup}></div>
-                    
-                    {!dossierStudent ? (
-                        <div className="relative bg-white dark:bg-slate-900 rounded-[2rem] shadow-2xl border border-slate-200 dark:border-slate-700 p-8 w-full max-w-md animate-in zoom-in-95 duration-200">
-                            <button onClick={closeLookup} className="absolute top-4 right-4 rtl:right-auto rtl:left-4 p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                                <X size={20} />
-                            </button>
-                            <div className="flex justify-center mb-6">
-                                <div 
-                                    className="w-16 h-16 rounded-2xl flex items-center justify-center text-white shadow-lg"
-                                    style={{ backgroundColor: theme.primaryColor, boxShadow: `0 8px 20px -4px ${theme.primaryColor}55` }}
-                                >
-                                    <Search size={30} />
-                                </div>
-                            </div>
-                            <h3 className="text-2xl font-black text-center mb-2">{pt.lookupModal.title}</h3>
-                            <p className="text-slate-500 text-center mb-8 text-sm">{pt.lookupModal.subtitle}</p>
-                            
-                            <form onSubmit={handleLookupSubmit} className="space-y-4">
-                                <div>
-                                    <input 
-                                        type="text" 
-                                        placeholder={pt.lookupModal.placeholder}
-                                        value={searchQuery}
-                                        onChange={e => setSearchQuery(e.target.value)}
-                                        className="w-full px-5 py-4 rounded-xl bg-slate-50 dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/20 font-bold transition-all text-center uppercase"
-                                        autoFocus
-                                    />
-                                    {searchError && (
-                                        <p className="text-rose-500 text-xs font-bold mt-3 text-center flex items-center justify-center gap-1"><AlertCircle size={14}/> {searchError}</p>
-                                    )}
-                                </div>
-                                <button 
-                                    type="submit" 
-                                    className="w-full h-14 text-white rounded-xl font-bold transition-all shadow-lg hover:opacity-95 cursor-pointer"
-                                    style={{ backgroundColor: theme.primaryColor, boxShadow: `0 10px 25px -4px ${theme.primaryColor}55` }}
-                                >
-                                    {pt.lookupModal.retrieveBtn}
-                                </button>
-                            </form>
-                        </div>
-                    ) : (
-                        <div className="relative bg-white dark:bg-slate-900 rounded-[2rem] shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 text-start">
-                            {/* Header Banner */}
-                            <div className="text-white p-8 relative shrink-0" style={{ backgroundColor: theme.primaryColor }}>
-                                <div className="absolute top-0 right-0 p-32 bg-white/10 rounded-full blur-[100px] pointer-events-none"></div>
-                                <div className="flex justify-between items-start relative z-10">
-                                    <div className="flex gap-6 items-center">
-                                        <div className="w-20 h-20 bg-white rounded-2xl flex items-center justify-center text-3xl font-black shadow-xl" style={{ color: theme.primaryColor }}>
-                                            {dossierStudent.firstName[0]}{dossierStudent.lastName[0]}
-                                        </div>
-                                        <div>
-                                            <h2 className="text-3xl font-black">{dossierStudent.firstName} {dossierStudent.lastName}</h2>
-                                            <p className="text-indigo-100 font-medium mt-1 opacity-90">{dossierStudent.program} &bull; {dossierStudent.faculty}</p>
-                                            <div className="flex gap-3 mt-3">
-                                                <span className="px-3 py-1 bg-black/20 backdrop-blur-sm rounded-full text-xs font-bold uppercase tracking-wider">#{dossierStudent.studentId}</span>
-                                                <span className="px-3 py-1 bg-emerald-500/20 backdrop-blur-sm text-emerald-100 border border-emerald-500/30 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1">
-                                                    <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"></div> {pt.lookupModal.activeBadge}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="flex gap-3">
-                                        <button className="h-10 px-4 bg-white/10 hover:bg-white/20 backdrop-blur-sm rounded-xl text-sm font-bold transition-colors flex items-center gap-2">
-                                            <Download size={16} /> {pt.lookupModal.exportBtn}
-                                        </button>
-                                        <button onClick={closeLookup} className="h-10 w-10 bg-white/10 hover:bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center transition-colors">
-                                            <X size={20} />
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            {/* Dossier Content */}
-                            <div className="flex-1 overflow-y-auto p-8 bg-slate-50 dark:bg-slate-900/50">
-                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-                                    <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-                                        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">{pt.lookupModal.gpaIndex}</p>
-                                        <p className="text-3xl font-black font-mono" style={{ color: theme.primaryColor }}>{getStudentGPA(dossierStudent.id)}</p>
-                                    </div>
-                                    <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-                                        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">{pt.lookupModal.activeLevel}</p>
-                                        <p className="text-3xl font-black text-slate-800 dark:text-white font-mono">Y{dossierStudent.year} S{dossierStudent.semester}</p>
-                                    </div>
-                                    <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-                                        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">{pt.lookupModal.financialStatus}</p>
-                                        <p className="text-3xl font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
-                                            $0 <span className="text-xs bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded-md uppercase tracking-wider">{pt.lookupModal.cleared}</span>
-                                        </p>
-                                    </div>
-                                    <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-                                        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">{pt.lookupModal.admittedYear}</p>
-                                        <p className="text-3xl font-black text-slate-800 dark:text-white font-mono">202{6 - dossierStudent.year}</p>
-                                    </div>
-                                </div>
-                                
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                    {/* Exams Section */}
-                                    <div className="space-y-4">
-                                        <h3 className="text-lg font-black flex items-center gap-2">
-                                            <FileText size={18} style={{ color: theme.primaryColor }} /> 
-                                            {pt.lookupModal.assessmentHistory}
-                                        </h3>
-                                        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
-                                            {getStudentExams(dossierStudent.id).length > 0 ? (
-                                                <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
-                                                    {getStudentExams(dossierStudent.id).map((res: any, i: number) => (
-                                                        <div key={i} className="p-4 flex items-center justify-between">
-                                                            <div>
-                                                                <p className="font-bold text-slate-900 dark:text-white">{pt.lookupModal.examPrefix}{res.examId.substring(0, 4)}</p>
-                                                                <p className="text-xs text-slate-500">{res.date}</p>
-                                                            </div>
-                                                            <div className="text-end">
-                                                                <p className="font-black font-mono" style={{ color: theme.primaryColor }}>{res.score}/100</p>
-                                                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">GP: {(res.score/20).toFixed(1)}</p>
-                                                            </div>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            ) : (
-                                                <div className="p-8 text-center text-slate-500">
-                                                    <p className="text-sm font-medium">{pt.lookupModal.noAssessments}</p>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                    
-                                    {/* Behavior Section */}
-                                    <div className="space-y-4">
-                                        <h3 className="text-lg font-black flex items-center gap-2">
-                                            <ShieldCheck size={18} style={{ color: theme.primaryColor }} /> 
-                                            {pt.lookupModal.conductLedger}
-                                        </h3>
-                                        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
-                                            {getStudentBehavior(dossierStudent.id).length > 0 ? (
-                                                <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
-                                                    {getStudentBehavior(dossierStudent.id).map((beh: any, i: number) => (
-                                                        <div key={i} className="p-4">
-                                                            <div className="flex items-center justify-between mb-1">
-                                                                <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full ${beh.type === 'Positive' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400'}`}>
-                                                                    {beh.type}
-                                                                </span>
-                                                                <span className="text-xs text-slate-500 font-medium">{beh.date}</span>
-                                                            </div>
-                                                            <p className="text-sm text-slate-700 dark:text-slate-300 font-medium leading-snug">{beh.description}</p>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            ) : (
-                                                <div className="p-8 text-center text-slate-500">
-                                                    <p className="text-sm font-medium">{pt.lookupModal.noConduct}</p>
-                                                    <p className="text-xs mt-1">{pt.lookupModal.goodStanding}</p>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )}
+                  <MobileLanguagePicker />
+                  <PWAInstallButton variant="full" lang={lang} className="w-full" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsLookupModalOpen(true);
+                    }}
+                    className="w-full h-11 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Search size={14} />
+                    <span>{tr('Track Patient Referral', 'Hubi Kiiska Bukaanka', 'متابعة ملف الإحالة', 'የታካሚ ሪፈራል ይከታተሉ')}</span>
+                  </button>
                 </div>
+              </motion.div>
             )}
-        </div>
-    );
+          </AnimatePresence>
+        </header>
+
+        {/* Hero Section — Crisp Proposition + Referral Lookup + Proof Strip */}
+        <section id="top" className="pt-8 pb-16 sm:pt-10 sm:pb-20 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            {/* Quiet Institutional Location & Preference Bar */}
+            <div className="hidden sm:flex items-center justify-between gap-4 pb-6 mb-10 border-b border-slate-200/70 dark:border-slate-800/80">
+              <div className="flex items-center gap-2.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span>{tr('Medical Consultancy & International Referral Institution', 'Hay’adda La-talinta Caafimaadka & Gudbinta Dibadda', 'مؤسسة الاستشارات الطبية والتنسيق العلاجي الدولي', 'የህክምና አማካሪ እና ዓለም አቀፍ የሪፈራል ተቋም')}</span>
+                <span aria-hidden="true">·</span>
+                <span>{tr('Hargeisa · Mogadishu · Nairobi · Istanbul · Dubai', 'Hargeysa · Muqdisho · Nayroobi · Istanbuul · Dubai', 'هرجيسا · مقديشو · نيروبي · إسطنبول · دبي', 'ሃርጌሳ · ሞቃዲሾ · ናይሮቢ · ኢስታንቡል · ዱባይ')}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <PWAInstallButton lang={lang} />
+              </div>
+            </div>
+
+            {/* 2-Column Balanced Split */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+              {/* Left Institutional Proposition & Referral Status Check */}
+              <motion.div
+                initial="hidden"
+                animate="visible"
+                variants={fadeUpVariants}
+                custom={0}
+                className="lg:col-span-6 flex flex-col justify-between gap-8 py-1"
+              >
+                <div className="space-y-5">
+                  <p className="text-xs font-semibold tracking-wide flex flex-wrap items-center gap-2" style={{ color: accentColor }}>
+                    <span>{tr('International Referrals', 'Gudbinta Caalamiga ah', 'الإحالات الطبية الدولية', 'ዓለም አቀፍ ሪፈራሎች')}</span>
+                    <span aria-hidden="true">/</span>
+                    <span>{tr('Specialist Consults', 'La-talinta Takhasuska', 'الاستشارات التخصصية', 'የስፔሻሊስት ምክክር')}</span>
+                    <span aria-hidden="true">/</span>
+                    <span>{tr('Medical Accompaniment', 'Wehlinta Bukaanka', 'مرافقة المرضى', 'የታካሚ ድጋፍ')}</span>
+                  </p>
+
+                  <h1
+                    className="font-display font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.08] max-w-2xl"
+                    style={{ fontSize: 'clamp(2.25rem, 3.8vw, 3.55rem)', textWrap: 'balance' }}
+                  >
+                    {tr(
+                      'Compassionate specialist care and trusted medical referrals.',
+                      'Daryeel caafimaad oo caalami ah, gudbin takhasus leh, iyo garab-istaag bukaan.',
+                      'رعاية طبية متخصصة وتنسيق علاجي دولي موثوق للمرضى وأسرهم.',
+                      'አስተማማኝ የስፔሻሊስት ህክምና እና የተቀናጀ ዓለም አቀፍ የሪፈራል እንክብካቤ።'
+                    )}
+                  </h1>
+
+                  <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-lg">
+                    {tr(
+                      'Connecting patients with accredited partner hospitals, senior specialists, and certified interpreters—from triage to recovery.',
+                      'Waxay bukaannada ku xidhaa isbitaallada caalamiga ah, dhakhaatiirta takhasuska, iyo turjubaannada—laga bilaabo qiimeynta ilaa bogsooshada.',
+                      'نربط المرضى بالمستشفيات المعتمدة وكبار الاستشاريين والمترجمين الطبيين من التقييم الأول وحتى التعافي.',
+                      'ታካሚዎችን ከአጋር ሆስፒታሎች፣ ስፔሻሊስት ሐኪሞች እና የተረጋገጡ ተርጓሚዎች ጋር እናገናኛለን።'
+                    )}
+                  </p>
+
+                  {/* Primary Institution CTA + Secondary Portal Link */}
+                  <div className="flex flex-wrap items-center gap-3.5 pt-1">
+                    <a
+                      href="#referral-request"
+                      className="h-12 px-6 rounded-xl text-white text-sm font-semibold transition-all hover:opacity-90 active:scale-[0.98] inline-flex items-center gap-2 whitespace-nowrap"
+                      style={{ backgroundColor: accentColor }}
+                    >
+                      <span>{tr('Request Medical Referral', 'Codso Qiimeyn & Gudbin', 'طلب استشارة أو إحالة طبية', 'የህክምና ሪፈራል ይጠይቁ')}</span>
+                      <ArrowRight size={16} className={isRTL ? 'rotate-180' : ''} />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={onLogin}
+                      className="h-12 px-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors cursor-pointer"
+                    >
+                      <span>{tr('Staff & Clinician Portal', 'Xafiiska Dhakhaatiirta & Shaqaalaha', 'بوابة الأطباء والكادر', 'የሐኪሞች እና የሰራተኞች መግቢያ')}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Interactive Patient Referral Verification Form */}
+                <div className="pt-6 border-t border-slate-200 dark:border-slate-800">
+                  <label htmlFor="hero-case-lookup" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">
+                    {tr(
+                      'Track an active patient referral',
+                      'La soco xaaladda kiiskaaga gudbinta caafimaadka',
+                      'تابع حالة ملف الإحالة الطبية برقم المرجع',
+                      'የታካሚውን የሪፈራል ሂደት በመለያ ቁጥር ይከታተሉ'
+                    )}
+                  </label>
+                  <form onSubmit={handleHeroLookup} className="flex flex-col sm:flex-row gap-2.5">
+                    <div className="relative flex-1">
+                      <Search
+                        size={16}
+                        className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400`}
+                      />
+                      <input
+                        id="hero-case-lookup"
+                        type="text"
+                        value={searchQuery}
+                        onChange={e => setSearchQuery(e.target.value)}
+                        placeholder={tr(
+                          `Referral ID (e.g. ${samplePatientCode})`,
+                          `Lambarka kiiska (tusaale: ${samplePatientCode})`,
+                          `رقم الملف (مثال: ${samplePatientCode})`,
+                          `የመለያ ቁጥር (ለምሳሌ ${samplePatientCode})`
+                        )}
+                        className={`w-full h-11 ${isRTL ? 'pr-10 pl-4' : 'pl-10 pr-4'} rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-primary`}
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="h-11 px-5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    >
+                      {tr('Track Referral', 'Hubi Kiiska', 'متابعة الملف', 'ሁኔታውን ይዩ')}
+                    </button>
+                  </form>
+                </div>
+              </motion.div>
+
+              {/* Right Dominant Institutional Clinical Care Photograph */}
+              <motion.div
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.55, delay: 0.08, ease: EASE_OUT }}
+                className="lg:col-span-6 flex"
+              >
+                <div className="relative w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 min-h-[280px] sm:min-h-[380px] lg:h-full">
+                  {!imgErrors.hero ? (
+                    <img
+                      src={heroCareImg}
+                      alt="Senior medical consultant and patient liaison coordinator reviewing patient diagnostic scans"
+                      referrerPolicy="no-referrer"
+                      onError={() => markImageFailed('hero')}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900 flex flex-col items-center justify-center p-8 text-center text-white">
+                      <HeartPulse size={48} className="text-emerald-400 mb-3" />
+                      <p className="font-display font-bold text-lg">{brandName}</p>
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent pointer-events-none" />
+                  <div className="absolute bottom-0 inset-x-0 p-5 sm:p-7 text-white">
+                    <p className="text-xs font-medium text-slate-300 mb-1">
+                      {tr('Patient Care & Medical Liaison Desk', 'Xafiiska Daryeelka & Xiriirka Bukaanka', 'مكتب رعاية المرضى والتنسيق الطبي', 'የታካሚ እንክብካቤ ክፍል')}
+                    </p>
+                    <p className="font-display font-bold text-sm sm:text-base text-white max-w-lg">
+                      {tr(
+                        'Connecting patients across East Africa with accredited tertiary hospitals.',
+                        'Isku-xirka bukaannada Bariga Afrika iyo isbitaallada caalamiga ah.',
+                        'ربط المرضى بالمستشفيات التخصصية المعتمدة حول العالم.',
+                        'ታካሚዎችን ከታወቁ ዓለም አቀፍ ሆስፒታሎች ጋር እናገናኛለን።'
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+
+            {/* Full-Width 4-Column Institutional Proof Strip */}
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.2 }}
+              variants={cardStaggerContainer}
+              className="mt-12 sm:mt-14 pt-8 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-0 lg:divide-x divide-slate-200 dark:divide-slate-800"
+            >
+              <motion.div variants={cardItem} className="lg:pe-8">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {tr('Patients Assisted', 'Bukaannada La Caawiyay', 'المرضى المستفيدون', 'የታገዙ ታካሚዎች')}
+                </p>
+                <p className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1.5">
+                  {patients.length > 0 ? patients.length.toLocaleString() : '140'}+
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {tr('Local & international care', 'Gudaha iyo dibadda', 'رعاية محلية ودولية', 'በሀገር ውስጥ እና በውጭ')}
+                </p>
+              </motion.div>
+
+              <motion.div variants={cardItem} className="lg:px-8">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {tr('Medical Specialists', 'Dhakhaatiirta Takhasuska', 'الأطباء الاستشاريون', 'ስፔሻሊስት ሐኪሞች')}
+                </p>
+                <p className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1.5">
+                  {doctors.length > 0 ? doctors.length : '18'}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {tr('Accredited board consultants', 'Khubaro caafimaad', 'استشاريون معتمدون', 'የተረጋገጡ ስፔሻሊስቶች')}
+                </p>
+              </motion.div>
+
+              <motion.div variants={cardItem} className="lg:px-8">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {tr('Partner Hospitals', 'Isbitaallada Bahwadaagta', 'المستشفيات الشريكة', 'አጋር ሆስፒታሎች')}
+                </p>
+                <p className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1.5">
+                  {partnerHospitalCount}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {tr('Nairobi · Istanbul · Dubai', 'Nayroobi · Istanbuul · Dubai', 'نيروبي · إسطنبول · دبي', 'ናይሮቢ · ኢስታንቡል · ዱባይ')}
+                </p>
+              </motion.div>
+
+              <motion.div variants={cardItem} className="lg:ps-8">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {tr('Medical Interpreters', 'Turjubaannada Caafimaadka', 'المترجمون الطبيون', 'የህክምና ተርጓሚዎች')}
+                </p>
+                <p className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1.5">
+                  {translators.length > 0 ? translators.length : '12'}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {tr('5 Clinical Languages', '5 Luqadood oo Caafimaad', '5 لغات طبية معتمدة', '5 የህክምና ቋንቋዎች')}
+                </p>
+              </motion.div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* 01. About the Institution — Centered Header + Corridor Infographic + Visual Split */}
+        <section id="about" className="py-16 sm:py-24 bg-white dark:bg-slate-900/40 border-b border-slate-200 dark:border-slate-800 scroll-mt-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            {/* Centered Section Title */}
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.25 }}
+              variants={fadeUpVariants}
+              className="max-w-3xl mx-auto text-center space-y-3 mb-12 sm:mb-14"
+            >
+              <p className="inline-flex items-center justify-center gap-2.5 text-xs font-semibold tracking-wide" style={{ color: accentColor }}>
+                <span className="font-mono tabular-nums text-slate-400 dark:text-slate-500">01</span>
+                <span className="w-6 h-px bg-current opacity-50" aria-hidden="true" />
+                <span>{tr('About Our Institution', 'Ku Saabsan Hay’adda', 'عن المؤسسة', 'ስለ ተቋማችን')}</span>
+              </p>
+              <h2
+                className="font-display text-3xl sm:text-[2.45rem] font-extrabold tracking-[-0.025em] text-slate-900 dark:text-white leading-[1.12]"
+                style={{ textWrap: 'balance' }}
+              >
+                {tr(
+                  'Medical consultancy built on clinical trust.',
+                  'La-talin caafimaad oo ku dhisan kalsooni iyo xirfad.',
+                  'استشارات طبية وتنسيق علاجي قائم على الثقة.',
+                  'በህክምና ታማኝነት ላይ የተገነባ የህክምና አማካሪ ተቋም።'
+                )}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-xl mx-auto leading-relaxed">
+                {tr(
+                  `Based at ${institutionAddress}, ${brandName} bridges families and regional clinics directly to accredited tertiary care centers.`,
+                  `Xarunteenna ${institutionAddress} waxay si toos ah qoysaska ugu xidhaa isbitaallada caalamiga ah iyadoo wata turjumaad iyo qiimeyn dhakhtar.`,
+                  `انطلاقاً من ${institutionAddress}، نوصل المرضى مباشرة إلى المستشفيات الاستشارية المعتمدة بإشراف طبي متكامل.`,
+                  `ከ${institutionAddress} በመነሳት ታካሚዎችን ከአጋር ስፔሻሊስት ሆስፒታሎች ጋር በቀጥታ እናገናኛለን።`
+                )}
+              </p>
+            </motion.div>
+
+            {/* Interactive SVG Referral Corridor Infographic */}
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.2 }}
+              variants={fadeUpVariants}
+              className="rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 mb-10"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-5 mb-6 border-b border-slate-200/80 dark:border-slate-800">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
+                  <Globe2 size={16} style={{ color: accentColor }} />
+                  <span>{tr('Cross-Border Medical Referral Network', 'Shabakadda Gudbinta Caafimaadka Gobolka', 'شبكة الإحالات الطبية الإقليمية والدولية', 'ዓለም አቀፍ የህክምና ሪፈራል መረብ')}</span>
+                </div>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {tr('Direct Hospital Placement & Turnaround', 'Xilliga Diyaarinta & Gudbinta', 'مسار التنسيق السريع', 'ፈጣን የሪፈራል ሂደት')}
+                </span>
+              </div>
+
+              <div className="relative">
+                {/* Animated SVG Connecting Track (Desktop) */}
+                <svg
+                  className="hidden md:block absolute top-6 inset-x-10 w-[calc(100%-5rem)] h-6 pointer-events-none"
+                  viewBox="0 0 800 24"
+                  fill="none"
+                  preserveAspectRatio="none"
+                >
+                  <line x1="0" y1="12" x2="800" y2="12" stroke="currentColor" strokeWidth="2" strokeDasharray="6 6" className="text-slate-300 dark:text-slate-700" />
+                  <motion.line
+                    x1="0"
+                    y1="12"
+                    x2="800"
+                    y2="12"
+                    stroke={accentColor}
+                    strokeWidth="2.5"
+                    initial={{ pathLength: 0 }}
+                    whileInView={{ pathLength: 1 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 1.1, ease: EASE_OUT }}
+                  />
+                </svg>
+
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-5 relative">
+                  {corridorHubs.map((hub, idx) => (
+                    <motion.div
+                      key={hub.city}
+                      initial={{ opacity: 0, y: 12 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true }}
+                      transition={{ duration: 0.4, delay: idx * 0.08, ease: EASE_OUT }}
+                      className="flex flex-col items-center text-center"
+                    >
+                      <div
+                        className="w-12 h-12 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-mono text-xs font-bold shadow-xs mb-3 relative z-10"
+                        style={{ color: accentColor }}
+                      >
+                        {hub.metric}
+                      </div>
+                      <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">{hub.city}</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{hub.label}</p>
+                    </motion.div>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+
+            {/* 2-Column Visual + Concise 3-Row Commitments */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+              <motion.div
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true, amount: 0.2 }}
+                variants={fadeUpVariants}
+                className="lg:col-span-6 flex"
+              >
+                <div className="relative w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 min-h-[260px] sm:min-h-[320px] lg:h-full">
+                  {!imgErrors.about ? (
+                    <img
+                      src={aboutLeadershipImg}
+                      alt={`${brandName} multidisciplinary medical board and patient care leadership`}
+                      referrerPolicy="no-referrer"
+                      onError={() => markImageFailed('about')}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 flex flex-col items-center justify-center p-8 text-center text-white">
+                      <Building2 size={44} className="text-emerald-400 mb-3" />
+                      <p className="font-display font-bold text-lg">{brandName}</p>
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent pointer-events-none" />
+                  <div className="absolute bottom-0 inset-x-0 p-5 sm:p-6 text-white">
+                    <p className="text-xs font-medium text-slate-300 mb-1">
+                      {tr('Medical Board & Patient Advocacy', 'Golaha Caafimaadka & Daryeelka Bukaanka', 'الهيئة الطبية ورعاية المرضى', 'የህክምና ቦርድ እና የታካሚ ድጋፍ')}
+                    </p>
+                    <p className="font-display font-bold text-sm sm:text-base">
+                      {tr(
+                        'Every case reviewed by senior specialists before referral.',
+                        'Kiis kasta waxaa hubiya dhakhaatiir takhasus sare leh.',
+                        'تتم مراجعة كل حالة من كبار الاستشاريين قبل السفر.',
+                        'እያንዳንዱ ጉዳይ ከጉዞ በፊት በስፔሻሊስቶች ይገመገማል።'
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+
+              {/* Concise 3 Commitments */}
+              <motion.div
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true, amount: 0.2 }}
+                variants={cardStaggerContainer}
+                className="lg:col-span-6 flex flex-col justify-between gap-6 py-1"
+              >
+                <div className="divide-y divide-slate-200 dark:divide-slate-800 border-t border-b border-slate-200 dark:border-slate-800">
+                  <motion.div variants={cardItem} className="py-5 flex items-start gap-4">
+                    <span className="font-mono text-xs font-bold pt-0.5 shrink-0" style={{ color: accentColor }}>01.</span>
+                    <div>
+                      <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">
+                        {tr('Physician-Led Case Review', 'Qiimeyn Dhakhaatiir Hoggaamiso', 'تقييم طبي بإشراف الاستشاريين', 'በሐኪሞች የሚመራ ግምገማ')}
+                      </h3>
+                      <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                        {tr(
+                          'Clinical histories and scans are vetted before hospital placement.',
+                          'Warqadaha iyo sawirrada raajada waa la hubiyaa ka hor safarka.',
+                          'مراجعة التاريخ المرضي والأشعة قبل اختيار المستشفى.',
+                          'ከሆስፒታል ምደባ በፊት የህክምና ታሪክ እና ምርመራ ይገመገማል።'
+                        )}
+                      </p>
+                    </div>
+                  </motion.div>
+
+                  <motion.div variants={cardItem} className="py-5 flex items-start gap-4">
+                    <span className="font-mono text-xs font-bold pt-0.5 shrink-0" style={{ color: accentColor }}>02.</span>
+                    <div>
+                      <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">
+                        {tr('Multilingual Patient Accompaniment', 'Turjumaad & Garab-istaag Bukaanka', 'مرافقة طبية وترجمة معتمدة', 'የሁለት ቋንቋ ድጋፍ')}
+                      </h3>
+                      <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                        {tr(
+                          'Certified medical interpreters join every report review and doctor consult.',
+                          'Turjubaanno shahaado haysta ayaa tarjuma warqadaha iyo kulamada.',
+                          'مترجمون معتمدون لترجمة التقارير ومرافقة المرضى في الاستشارات.',
+                          'የተረጋገጡ ተርጓሚዎች ሰነዶችን ይተረጉማሉ እና በምክክር ይገኛሉ።'
+                        )}
+                      </p>
+                    </div>
+                  </motion.div>
+
+                  <motion.div variants={cardItem} className="py-5 flex items-start gap-4">
+                    <span className="font-mono text-xs font-bold pt-0.5 shrink-0" style={{ color: accentColor }}>03.</span>
+                    <div>
+                      <h3 className="font-display font-bold text-base text-slate-900 dark:text-white">
+                        {tr('Transparent Cost Estimates', 'Qorshe Maaliyadeed oo Caddaan ah', 'تقديرات علاجية واضحة وشفافة', 'ግልጽ የወጪ ግምት')}
+                      </h3>
+                      <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                        {tr(
+                          'Upfront itemized hospital and consultation fees with zero hidden charges.',
+                          'Xisaab cad oo horay loo siiyo qoyska iyadoo aan kharash qarsoon jirin.',
+                          'بيان تفصيلي مسبق للتكاليف دون أي رسوم خفية.',
+                          'ለምክክር እና ለሆስፒታል ግልጽ የወጪ ዝርዝር ያለ ድብቅ ክፍያ።'
+                        )}
+                      </p>
+                    </div>
+                  </motion.div>
+                </div>
+
+                <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <span>{tr('East Africa & Middle East Corridors', 'Bariga Afrika & Bariga Dhexe', 'مسارات شرق أفريقيا والشرق الأوسط', 'ምስራቅ አፍሪካ እና መካከለኛው ምስራቅ')}</span>
+                  <a href="#specialties" className="font-semibold hover:underline inline-flex items-center gap-1" style={{ color: accentColor }}>
+                    <span>{tr('Meet our medical board', 'Eeg dhakhaatiirta', 'استعرض الأطباء', 'ሐኪሞችን ይመልከቱ')}</span>
+                    <ArrowRight size={13} className={isRTL ? 'rotate-180' : ''} />
+                  </a>
+                </div>
+              </motion.div>
+            </div>
+          </div>
+        </section>
+
+        {/* 02. Medical & Referral Services — Centered Header + Visual Turnaround Infographic + Lean Bento */}
+        <section id="services" className="py-16 sm:py-24 bg-slate-50/70 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 scroll-mt-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            {/* Centered Section Title */}
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.25 }}
+              variants={fadeUpVariants}
+              className="max-w-3xl mx-auto text-center space-y-3 mb-12"
+            >
+              <p className="inline-flex items-center justify-center gap-2.5 text-xs font-semibold tracking-wide" style={{ color: accentColor }}>
+                <span className="font-mono tabular-nums text-slate-400 dark:text-slate-500">02</span>
+                <span className="w-6 h-px bg-current opacity-50" aria-hidden="true" />
+                <span>{tr('Specialized Care & Referral Services', 'Daryeelka & Adeegyada Caafimaadka', 'خدمات الرعاية والتنسيق الطبي', 'ልዩ የህክምና እና የሪፈራል አገልግሎቶች')}</span>
+              </p>
+              <h2
+                className="font-display text-3xl sm:text-[2.45rem] font-extrabold tracking-[-0.025em] text-slate-900 dark:text-white leading-[1.12]"
+                style={{ textWrap: 'balance' }}
+              >
+                {tr(
+                  'Dedicated care from diagnosis to recovery.',
+                  'Daryeel caafimaad laga bilaabo ogaanshaha ilaa bogsooshada.',
+                  'رعاية طبية شاملة من التشخيص حتى التعافي.',
+                  'ከምርመራ እስከ ሙሉ ማገገም የሚዘልቅ እንክብካቤ።'
+                )}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-xl mx-auto">
+                {tr(
+                  'Four specialized clinical units delivering triage, consultations, lab readiness, and translation.',
+                  'Afar waaxood oo caafimaad oo bixiya qiimeyn, la-talin, shaybaar, iyo turjumaad.',
+                  'أربعة أقسام طبية متكاملة للفرز والاستشارات والتحاليل والترجمة.',
+                  'ልየታ፣ ምክክር፣ የላብራቶሪ ዝግጅት እና ትርጉም የሚሰጡ አራት ክፍሎች።'
+                )}
+              </p>
+            </motion.div>
+
+            {/* Compact Turnaround Visual Infographic */}
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.2 }}
+              variants={fadeUpVariants}
+              className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 mb-8"
+            >
+              <div className="flex items-center justify-between gap-4 mb-4">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2">
+                  <Activity size={15} style={{ color: accentColor }} />
+                  <span>{tr('Clinical Coordination Turnaround Benchmarks', 'Xawaaraha Adeegga & Jawaabta Bukaanka', 'مؤشرات سرعة الاستجابة والتنسيق الطبي', 'የህክምና አገልግሎት የጊዜ መለኪያ')}</span>
+                </span>
+                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">24/7 SLA</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {turnaroundBars.map((bar, idx) => (
+                  <div key={bar.label} className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-700 dark:text-slate-300">{bar.label}</span>
+                      <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">{bar.time}</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                      <motion.div
+                        className="h-full rounded-full"
+                        style={{ backgroundColor: accentColor }}
+                        initial={{ width: 0 }}
+                        whileInView={{ width: `${bar.pct}%` }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 0.7, delay: idx * 0.08, ease: EASE_OUT }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+
+            {/* Lean Asymmetric Bento Cards */}
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.1 }}
+              variants={cardStaggerContainer}
+              className="grid grid-cols-1 lg:grid-cols-3 gap-6"
+            >
+              {/* 01. Hospital Placement & Triage */}
+              <motion.div
+                variants={cardItem}
+                whileHover={{ y: -3 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+                className="lg:col-span-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden grid grid-cols-1 md:grid-cols-12 items-stretch"
+              >
+                <div className="md:col-span-7 p-6 sm:p-7 flex flex-col justify-between gap-5">
+                  <div>
+                    <div className="flex items-center justify-between gap-3 pb-3 mb-3.5 border-b border-slate-100 dark:border-slate-800">
+                      <span className="font-mono text-xs font-semibold tracking-wide" style={{ color: accentColor }}>
+                        01 · {tr('Referral Unit', 'Waaxda Gudbinta', 'وحدة الإحالات', 'የሪፈራል ክፍል')}
+                      </span>
+                      <Building2 size={16} className="text-slate-400 shrink-0" />
+                    </div>
+                    <h3 className="font-display text-xl font-extrabold tracking-[-0.02em] text-slate-900 dark:text-white leading-snug mb-2">
+                      {tr('International Hospital Referrals', 'Gudbinta Isbitaallada Caalamiga ah', 'التنسيق مع المستشفيات الدولية', 'ዓለም አቀፍ የሆስፒታል ሪፈራል')}
+                    </h3>
+                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {tr(
+                        'Rapid clinical triage, specialist matching, official admission letters, and coordinated medical travel.',
+                        'Qiimeyn degdeg ah, warqadaha aqoonsiga isbitaalka, iyo qabanqaabinta safarka caafimaadka.',
+                        'فرز سريع للحالات ومطابقة التخصص وإصدار خطابات القبول وتنسيق السفر العلاجي.',
+                        'ፈጣን ልየታ፣ የስፔሻሊስት ምደባ፣ የመቀበያ ደብዳቤዎች እና የህክምና ጉዞ ቅንጅት።'
+                      )}
+                    </p>
+                  </div>
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    {tr('Hospital Admission · Priority Triage', 'Aqoonsi Isbitaal · Qiimeyn Degdeg ah', 'قبول المستشفى · أولوية طبية', 'የሆስፒታል ምደባ · ቅድሚያ ልየታ')}
+                  </p>
+                </div>
+                <div className="md:col-span-5 min-h-[200px] bg-slate-100 dark:bg-slate-800 relative">
+                  {!imgErrors.triage ? (
+                    <img
+                      src={triageScanImg}
+                      alt="Specialist physician reviewing patient diagnostic imaging"
+                      referrerPolicy="no-referrer"
+                      onError={() => markImageFailed('triage')}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-slate-900 text-slate-300 p-6">
+                      <Stethoscope size={36} />
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+
+              {/* 02. Specialist Consultations */}
+              <motion.div
+                variants={cardItem}
+                whileHover={{ y: -3 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-7 flex flex-col justify-between gap-5"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-3 pb-3 mb-3.5 border-b border-slate-100 dark:border-slate-800">
+                    <span className="font-mono text-xs font-semibold tracking-wide" style={{ color: accentColor }}>
+                      02 · {tr('Medical Board', 'Golaha Dhakhaatiirta', 'الاستشارات الطبية', 'የስፔሻሊስት ቦርድ')}
+                    </span>
+                    <Stethoscope size={16} className="text-slate-400 shrink-0" />
+                  </div>
+                  <h3 className="font-display text-xl font-extrabold tracking-[-0.02em] text-slate-900 dark:text-white leading-snug mb-2">
+                    {tr('Specialist Second Opinions', 'La-talinta & Ra’yiga Labaad', 'الاستشارات والرأي الثاني', 'የስፔሻሊስት ምክክር')}
+                  </h3>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {tr(
+                      'In-person and video evaluations with board specialists delivering confirmed diagnoses before travel.',
+                      'La-talin toos ah iyo fogaan-arag oo aad ku helayso ogaansho sugan ka hor safarka.',
+                      'استشارات مباشرة وعن بُعد مع كبار الأطباء لتأكيد التشخيص وخطة العلاج.',
+                      'ከጉዞ በፊት የተረጋገጠ ምርመራ ለማግኘት በአካል እና በቪዲዮ የስፔሻሊስት ምክክር።'
+                    )}
+                  </p>
+                </div>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  {tr('Senior Consultants · Treatment Plans', 'Khubaro Takhasus · Qorshe Daaweyn', 'استشاريون معتمدون · خطط علاجية', 'ከፍተኛ ስፔሻሊስቶች · የህክምና እቅድ')}
+                </p>
+              </motion.div>
+
+              {/* 03. Diagnostics Readiness */}
+              <motion.div
+                variants={cardItem}
+                whileHover={{ y: -3 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-7 flex flex-col justify-between gap-5"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-3 pb-3 mb-3.5 border-b border-slate-100 dark:border-slate-800">
+                    <span className="font-mono text-xs font-semibold tracking-wide" style={{ color: accentColor }}>
+                      03 · {tr('Diagnostics', 'Shaybaarka', 'المختبر والأشعة', 'ምርመራ')}
+                    </span>
+                    <FlaskConical size={16} className="text-slate-400 shrink-0" />
+                  </div>
+                  <h3 className="font-display text-xl font-extrabold tracking-[-0.02em] text-slate-900 dark:text-white leading-snug mb-2">
+                    {tr('Lab Panels & Radiology Prep', 'Diyaarinta Shaybaarka & Raajada', 'المختبر والأشعة التشخيصية', 'የላብራቶሪ እና የራጅ ዝግጅት')}
+                  </h3>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {tr(
+                      'Pre-coordinated blood work, MRI/CT imaging, and pathology files ready on arrival day.',
+                      'Baaritaanno diyaar ah ka hor safarka si isbitaalku isla maalinta koowaad wax u qabto.',
+                      'تجهيز التحاليل والأشعة المقطعية مسبقاً لتسريع بدء العلاج بالمستشفى.',
+                      'ተቀባይ ሆስፒታሎች በመጀመሪያው ቀን ህክምና እንዲጀምሩ አስቀድመው የተዘጋጁ ምርመራዎች።'
+                    )}
+                  </p>
+                </div>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  {tr('MRI · CT · Pathology Summaries', 'MRI · CT · Natiijooyinka Shaybaarka', 'الأشعة · التحاليل · الجاهزية', 'MRI · CT · ላብራቶሪ')}
+                </p>
+              </motion.div>
+
+              {/* 04. Medical Translation & Accompaniment with Visual Language Matrix */}
+              <motion.div
+                variants={cardItem}
+                whileHover={{ y: -3 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+                className="lg:col-span-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden grid grid-cols-1 md:grid-cols-12 items-stretch"
+              >
+                <div className="md:col-span-5 min-h-[200px] bg-slate-100 dark:bg-slate-800 relative order-2 md:order-1">
+                  {!imgErrors.interpreter ? (
+                    <img
+                      src={interpreterConsultImg}
+                      alt="Certified medical interpreter assisting a patient during a specialist doctor consultation"
+                      referrerPolicy="no-referrer"
+                      onError={() => markImageFailed('interpreter')}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-slate-900 text-slate-300 p-6">
+                      <Languages size={36} />
+                    </div>
+                  )}
+                </div>
+                <div className="md:col-span-7 p-6 sm:p-7 flex flex-col justify-between gap-5 order-1 md:order-2">
+                  <div>
+                    <div className="flex items-center justify-between gap-3 pb-3 mb-3.5 border-b border-slate-100 dark:border-slate-800">
+                      <span className="font-mono text-xs font-semibold tracking-wide" style={{ color: accentColor }}>
+                        04 · {tr('Language Advocacy', 'Turjumaadda', 'الترجمة الطبية', 'የቋንቋ ድጋፍ')}
+                      </span>
+                      <Languages size={16} className="text-slate-400 shrink-0" />
+                    </div>
+                    <h3 className="font-display text-xl font-extrabold tracking-[-0.02em] text-slate-900 dark:text-white leading-snug mb-2">
+                      {tr('Medical Translation & Family Support', 'Turjumaadda & Garab-istaagga Bukaanka', 'الترجمة الطبية ومرافقة الأسرة', 'የህክምና ትርጉም እና የቤተሰብ ድጋፍ')}
+                    </h3>
+                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
+                      {tr(
+                        'Certified interpreters translate dossiers and accompany families live during doctor consultations.',
+                        'Turjubaanno shahaado haysta ayaa tarjuma warbixinnada kana qayb-gala kulamada dhakhtarka.',
+                        'مترجمون معتمدون لترجمة التقارير ومرافقة المرضى في الاستشارات المباشرة.',
+                        'የተረጋገጡ ተርጓሚዎች ሰነዶችን ይተረጉማሉ እና በምክክሩ ወቅት ከቤተሰቦች ጋር ይገኛሉ።'
+                      )}
+                    </p>
+                    {/* Visual Language Coverage Matrix Infographic */}
+                    <div className="grid grid-cols-5 gap-1.5 pt-2 text-center">
+                      {['SO', 'AR', 'TR', 'EN', 'AM'].map(code => (
+                        <div key={code} className="py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                          <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">{code}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    {tr('Somali · Arabic · Turkish · English · Amharic', 'Soomaali · Carabi · Turki · Ingiriisi · Amxaari', 'صومالي · عربي · تركي · إنجليزي · أمهرية', 'ሶማሊኛ · አረብኛ · ቱርክኛ · እንግሊዝኛ · አማርኛ')}
+                  </p>
+                </div>
+              </motion.div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* 03. Accredited Medical Board & 04. Connected Care Journey Infographic */}
+        <section id="specialties" className="py-16 sm:py-24 bg-white dark:bg-slate-900/40 border-b border-slate-200 dark:border-slate-800 scroll-mt-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            {/* Centered Section Title + Unclipped Centered Specialty Filter */}
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.25 }}
+              variants={fadeUpVariants}
+              className="max-w-3xl mx-auto text-center space-y-4 mb-10"
+            >
+              <p className="inline-flex items-center justify-center gap-2.5 text-xs font-semibold tracking-wide" style={{ color: accentColor }}>
+                <span className="font-mono tabular-nums text-slate-400 dark:text-slate-500">03</span>
+                <span className="w-6 h-px bg-current opacity-50" aria-hidden="true" />
+                <span>{tr('Accredited Medical Board', 'Golaha Dhakhaatiirta Takhasuska', 'الهيئة الطبية الاستشارية', 'የተረጋገጠ የህክምና ቦርድ')}</span>
+              </p>
+              <h2
+                className="font-display text-3xl sm:text-[2.45rem] font-extrabold tracking-[-0.025em] text-slate-900 dark:text-white leading-[1.12]"
+                style={{ textWrap: 'balance' }}
+              >
+                {tr(
+                  'Consulting specialists across partner hospitals.',
+                  'Dhakhaatiirta takhasuska ee isbitaallada bahwadaagta ah.',
+                  'نخبة الأطباء الاستشاريين في مستشفياتنا الشريكة.',
+                  'በአጋር ሆስፒታሎች የሚገኙ ስፔሻሊስት ሐኪሞች።'
+                )}
+              </h2>
+
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-1.5">
+                {specialties.slice(0, 6).map(spec => {
+                  const isActive = selectedSpecialty === spec;
+                  return (
+                    <button
+                      key={spec}
+                      type="button"
+                      onClick={() => setSelectedSpecialty(spec)}
+                      className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all border ${
+                        isActive
+                          ? 'text-white border-transparent shadow-xs'
+                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                      style={isActive ? { backgroundColor: accentColor } : undefined}
+                    >
+                      {spec === 'All' ? tr('All Specialties', 'Dhammaan', 'جميع التخصصات', 'ሁሉም') : spec}
+                    </button>
+                  );
+                })}
+              </div>
+            </motion.div>
+
+            {/* Balanced Specialists Grid (No Orphan Blank Slots) */}
+            {filteredDoctors.length > 0 ? (
+              <motion.div
+                key={selectedSpecialty}
+                initial="hidden"
+                animate="visible"
+                variants={cardStaggerContainer}
+                className={`grid gap-5 ${doctorGridColsClass}`}
+              >
+                {filteredDoctors.map(doc => {
+                  const hasUniqueSub = doc.subSpecialty && doc.subSpecialty.trim().toLowerCase() !== (doc.specialty || '').trim().toLowerCase();
+                  return (
+                    <motion.div
+                      key={doc.id}
+                      variants={cardItem}
+                      whileHover={{ y: -3 }}
+                      transition={{ duration: 0.2, ease: EASE_OUT }}
+                      className="p-6 rounded-2xl bg-slate-50/80 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-5"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                          <span className="font-mono font-medium">{doc.doctorCode}</span>
+                          <span>{doc.status}</span>
+                        </div>
+                        <div>
+                          <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                            {doc.fullName || `${doc.title || 'Dr.'} ${doc.firstName || ''} ${doc.lastName || ''}`.trim()}
+                          </h3>
+                          <p className="text-sm font-medium mt-0.5" style={{ color: accentColor }}>
+                            {doc.specialty}
+                            {hasUniqueSub ? ` · ${doc.subSpecialty}` : ''}
+                          </p>
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+                          <Building2 size={14} className="shrink-0 text-slate-400" />
+                          <span className="truncate">{doc.hospitalAffiliation} ({doc.country})</span>
+                        </p>
+                      </div>
+
+                      <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+                        <span className="text-slate-500 dark:text-slate-400 truncate max-w-[65%]">
+                          {(doc.languages || []).join(' · ')}
+                        </span>
+                        <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
+                          ${doc.consultationFee}
+                        </span>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </motion.div>
+            ) : (
+              <div className="p-8 rounded-2xl border border-slate-200 dark:border-slate-800 text-center text-sm text-slate-500">
+                {tr('No specialists matched this department.', 'Lama helin dhakhaatiir ku jira qaybtan.', 'لا يوجد أطباء في هذا التخصص حالياً.', 'በዚህ ስፔሻሊቲ የተመዘገቡ ሐኪሞች የሉም።')}
+              </div>
+            )}
+
+            {/* 04. Connected 4-Step Care Journey Infographic */}
+            <div id="workflow" className="mt-20 pt-16 border-t border-slate-200 dark:border-slate-800 scroll-mt-24">
+              <motion.div
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true, amount: 0.25 }}
+                variants={fadeUpVariants}
+                className="max-w-3xl mx-auto text-center space-y-3 mb-12"
+              >
+                <p className="inline-flex items-center justify-center gap-2.5 text-xs font-semibold tracking-wide" style={{ color: accentColor }}>
+                  <span className="font-mono tabular-nums text-slate-400 dark:text-slate-500">04</span>
+                  <span className="w-6 h-px bg-current opacity-50" aria-hidden="true" />
+                  <span>{tr('Patient Care Journey', 'Socodka Daryeelka Bukaanka', 'رحلة المريض العلاجية', 'የታካሚ የህክምና ጉዞ')}</span>
+                </p>
+                <h2
+                  className="font-display text-3xl sm:text-[2.2rem] font-extrabold tracking-[-0.025em] text-slate-900 dark:text-white leading-[1.14]"
+                  style={{ textWrap: 'balance' }}
+                >
+                  {tr(
+                    'Four steps from medical inquiry to care.',
+                    'Afar tallaabo laga bilaabo codsiga ilaa daaweynta.',
+                    'أربع خطوات واضحة من الاستشارة حتى العلاج.',
+                    'ከህክምና ጥያቄ እስከ እንክብካቤ በአራት ደረጃዎች።'
+                  )}
+                </h2>
+              </motion.div>
+
+              {/* Visual Connected Timeline Infographic */}
+              <div className="relative">
+                <div className="hidden lg:block absolute top-6 inset-x-16 h-0.5 bg-slate-200 dark:bg-slate-800" aria-hidden="true">
+                  <motion.div
+                    className="h-full"
+                    style={{ backgroundColor: accentColor }}
+                    initial={{ width: 0 }}
+                    whileInView={{ width: '100%' }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.9, ease: EASE_OUT }}
+                  />
+                </div>
+
+                <motion.div
+                  initial="hidden"
+                  whileInView="visible"
+                  viewport={{ once: true, amount: 0.15 }}
+                  variants={cardStaggerContainer}
+                  className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 relative"
+                >
+                  {careJourneySteps.map(step => {
+                    const StepIcon = step.icon;
+                    return (
+                      <motion.div
+                        key={step.num}
+                        variants={cardItem}
+                        className="flex flex-col items-center text-center"
+                      >
+                        <div
+                          className="w-12 h-12 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-xs mb-4 relative z-10"
+                          style={{ color: accentColor }}
+                        >
+                          <StepIcon size={20} />
+                        </div>
+                        <div className="w-full p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex-1 flex flex-col justify-between gap-3">
+                          <div>
+                            <div className="flex items-center justify-between gap-2 text-xs mb-2">
+                              <span className="font-mono font-bold" style={{ color: accentColor }}>{step.num}</span>
+                              <span className="text-slate-500 dark:text-slate-400">{step.time}</span>
+                            </div>
+                            <h3 className="font-display text-base font-bold text-slate-900 dark:text-white mb-1.5">
+                              {step.title}
+                            </h3>
+                            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                              {step.desc}
+                            </p>
+                          </div>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                </motion.div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 05. Dark Architectural Band: Radial Clinical Gauges + Concise Voices */}
+        <section id="standards" className="py-16 sm:py-24 bg-slate-950 text-white border-b border-slate-900 scroll-mt-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            {/* Centered Section Title */}
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.25 }}
+              variants={fadeUpVariants}
+              className="max-w-3xl mx-auto text-center space-y-3"
+            >
+              <p className="inline-flex items-center justify-center gap-2.5 text-xs font-semibold tracking-wide text-emerald-400">
+                <span className="font-mono tabular-nums text-slate-500">05</span>
+                <span className="w-6 h-px bg-emerald-400/50" aria-hidden="true" />
+                <span>{tr('Clinical Ethics & Confidentiality', 'Anshaxa Caafimaadka & Sirta Bukaanka', 'الأخلاقيات الطبية وسرية المرضى', 'የህክምና ስነ-ምግባር እና ሚስጥራዊነት')}</span>
+              </p>
+              <h2
+                className="font-display text-3xl sm:text-[2.45rem] font-extrabold tracking-[-0.025em] text-white leading-[1.12]"
+                style={{ textWrap: 'balance' }}
+              >
+                {tr(
+                  'Strict patient privacy and clinical accountability.',
+                  'Ilaalinta sirta bukaanka iyo masuuliyadda caafimaadka.',
+                  'حماية صارمة لخصوصية المرضى ومسؤولية سريرية موثوقة.',
+                  'ጥብቅ የታካሚ ሚስጥር ጥበቃ እና የህክምና ተጠያቂነት።'
+                )}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-300 max-w-xl mx-auto">
+                {tr(
+                  'Only the assigned specialist, care coordinator, and certified interpreter handling your case may access your medical file.',
+                  'Kaliya dhakhtarka ku xilsaaran, sarkaalka daryeelka, iyo turjubaankaaga ayaa arki kara xogtaada caafimaad.',
+                  'لا يطلع على الملف الطبي سوى الطبيب المعني ومنسق الحالة والمترجم المعتمد.',
+                  'የህክምና መረጃዎን የሚያዩት የተመደበው ሐኪም፣ አስተባባሪ እና ተርጓሚ ብቻ ናቸው።'
+                )}
+              </p>
+            </motion.div>
+
+            {/* Animated SVG Radial Gauge Infographic Row */}
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.2 }}
+              variants={cardStaggerContainer}
+              className="grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-4xl mx-auto"
+            >
+              {outcomeGauges.map(gauge => {
+                const radius = 34;
+                const circumference = 2 * Math.PI * radius;
+                const targetOffset = circumference - (gauge.pct / 100) * circumference;
+                return (
+                  <motion.div
+                    key={gauge.label}
+                    variants={cardItem}
+                    className="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center gap-4"
+                  >
+                    <div className="relative w-20 h-20 shrink-0 flex items-center justify-center">
+                      <svg className="w-20 h-20 -rotate-90" viewBox="0 0 80 80">
+                        <circle
+                          cx="40"
+                          cy="40"
+                          r={radius}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="6"
+                          className="text-slate-800"
+                        />
+                        <motion.circle
+                          cx="40"
+                          cy="40"
+                          r={radius}
+                          fill="none"
+                          stroke="#10b981"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          strokeDasharray={circumference}
+                          initial={{ strokeDashoffset: circumference }}
+                          whileInView={{ strokeDashoffset: targetOffset }}
+                          viewport={{ once: true }}
+                          transition={{ duration: 0.9, ease: EASE_OUT }}
+                        />
+                      </svg>
+                      <span className="absolute font-mono tabular-nums text-xs font-bold text-white">
+                        {gauge.value}
+                      </span>
+                    </div>
+                    <div>
+                      <p className="font-display font-bold text-sm text-white">{gauge.label}</p>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        {tr('Verified Institutional Standard', 'Heerka La Xaqiijiyay', 'معيار مؤسسي معتمد', 'የተረጋገጠ መስፈርት')}
+                      </p>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </motion.div>
+
+            {/* Concise Clinical & Family Voices */}
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.2 }}
+              variants={cardStaggerContainer}
+              className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch"
+            >
+              <motion.div variants={cardItem} className="p-6 sm:p-7 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between gap-5">
+                <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+                  {tr(
+                    '"Before coordinated board review, patients traveled with untranslated scans and lost precious days. Now hospital specialists receive verified translated files within 18 hours."',
+                    '"Horay bukaannadu waxay u safri jireen iyagoon wadan baaritaan la turjumay. Hadda isbitaalladu waxay helaan fayl dhammaystiran 18 saac gudahood."',
+                    '"اليوم تصل تقارير المرضى المراجعة والمترجمة بدقة إلى المستشفيات الاستشارية خلال أقل من 18 ساعة."',
+                    '"አሁን የተረጋገጡ እና የተተረጎሙ የህክምና ሰነዶች በ18 ሰዓት ውስጥ ለስፔሻሊስት ሆስፒታሎች ይደርሳሉ።"'
+                  )}
+                </p>
+                <div className="pt-4 border-t border-slate-800">
+                  <p className="font-display font-bold text-sm text-white">Dr. Halima Warsame Farah</p>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {tr('Chief Medical Advisor · Cardiology Board', 'La-taliyaha Sare · Guddiga Wadnaha', 'كبير المستشارين الطبيين', 'ዋና የህክምና አማካሪ')}
+                  </p>
+                </div>
+              </motion.div>
+
+              <motion.div variants={cardItem} className="p-6 sm:p-7 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between gap-5">
+                <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+                  {tr(
+                    '"Upfront hospital fee estimates, scheduled specialist consultations, and dedicated interpreters give families clarity and peace of mind throughout treatment."',
+                    '"Qiimaha isbitaalka oo cad, ballan diyaarsan, iyo turjubaan u gaar ah waxay qoyska siiyaan xasilooni buuxda."',
+                    '"وضوح التكاليف والمرافقة الطبية الموثوقة والمترجم المخصص تمنح كل أسرة راحة واطمئناناً."',
+                    '"ግልጽ የሆስፒታል ወጪ ግምት፣ የተቀናጀ ቀጠሮ እና የቋንቋ አጋዥ ለቤተሰቦች እረፍት ይሰጣሉ።"'
+                  )}
+                </p>
+                <div className="pt-4 border-t border-slate-800">
+                  <p className="font-display font-bold text-sm text-white">Abdirahman Yusuf Duale</p>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {tr('Director of Patient Relations · International Liaison', 'Agaasimaha Xiriirka Bukaanka', 'مدير علاقات المرضى والتنسيق الدولي', 'የታካሚ ግንኙነት ዳይሬክተር')}
+                  </p>
+                </div>
+              </motion.div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* 06. FAQ + 07. Consultation & Referral Request — Centered Headings */}
+        <section id="referral-request" className="py-16 sm:py-24 bg-white dark:bg-slate-900/40 scroll-mt-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-20">
+            {/* 06. Centered FAQ Section */}
+            <div className="pb-16 border-b border-slate-200 dark:border-slate-800">
+              <motion.div
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true, amount: 0.25 }}
+                variants={fadeUpVariants}
+                className="max-w-2xl mx-auto text-center space-y-3 mb-10"
+              >
+                <p className="inline-flex items-center justify-center gap-2.5 text-xs font-semibold tracking-wide" style={{ color: accentColor }}>
+                  <span className="font-mono tabular-nums text-slate-400 dark:text-slate-500">06</span>
+                  <span className="w-6 h-px bg-current opacity-50" aria-hidden="true" />
+                  <span>{tr('Frequently Asked Questions', 'Su’aalaha Badanaa La Isweydiiyo', 'الأسئلة الشائعة', 'ተደጋግመው የሚጠየቁ ጥያቄዎች')}</span>
+                </p>
+                <h2
+                  className="font-display text-3xl sm:text-[2.2rem] font-extrabold tracking-[-0.025em] text-slate-900 dark:text-white leading-[1.14]"
+                  style={{ textWrap: 'balance' }}
+                >
+                  {tr('Patient & Family Guidance', 'Tilmaamaha Bukaanka & Qoyska', 'إرشادات المرضى والأسر', 'ለታካሚዎች እና ለቤተሰቦች መመሪያ')}
+                </h2>
+              </motion.div>
+
+              <div className="max-w-3xl mx-auto space-y-3">
+                {faqs.map((item, idx) => {
+                  const isOpen = openFaq === idx;
+                  return (
+                    <div
+                      key={idx}
+                      className="rounded-xl bg-slate-50/70 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaq(isOpen ? null : idx)}
+                        className="w-full px-5 py-4 flex items-center justify-between gap-4 text-start font-semibold text-sm sm:text-base text-slate-900 dark:text-white cursor-pointer"
+                      >
+                        <span>{item.q}</span>
+                        <ChevronDown
+                          size={18}
+                          className={`shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+                        />
+                      </button>
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.22, ease: EASE_OUT }}
+                            className="overflow-hidden"
+                          >
+                            <div className="px-5 pb-4 pt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-200/80 dark:border-slate-800">
+                              {item.a}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 07. Centered Header + Validated Patient Consultation & Referral Intake Desk */}
+            <div>
+              <motion.div
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true, amount: 0.25 }}
+                variants={fadeUpVariants}
+                className="max-w-2xl mx-auto text-center space-y-3 mb-12"
+              >
+                <p className="inline-flex items-center justify-center gap-2.5 text-xs font-semibold tracking-wide" style={{ color: accentColor }}>
+                  <span className="font-mono tabular-nums text-slate-400 dark:text-slate-500">07</span>
+                  <span className="w-6 h-px bg-current opacity-50" aria-hidden="true" />
+                  <span>{tr('Patient Reception & Referral Desk', 'Xafiiska Qaabilaadda Bukaanka', 'مكتب استقبال المرضى والإحالات', 'የታካሚ መቀበያ እና የሪፈራል ቢሮ')}</span>
+                </p>
+                <h2
+                  className="font-display text-3xl sm:text-[2.2rem] font-extrabold tracking-[-0.025em] text-slate-900 dark:text-white leading-[1.14]"
+                  style={{ textWrap: 'balance' }}
+                >
+                  {tr(
+                    'Schedule a consultation or hospital referral.',
+                    'Codso qiimeyn dhakhtar ama gudbin isbitaal.',
+                    'اطلب استشارة تخصصية أو تقييماً لإحالة طبية.',
+                    'የስፔሻሊስት ምክክር ወይም ሪፈራል ይጠይቁ።'
+                  )}
+                </h2>
+              </motion.div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+                {/* Institution Contact & Coordination Desk Info */}
+                <div className="lg:col-span-5 p-6 sm:p-8 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5 text-sm">
+                  <div className="flex items-start gap-3">
+                    <MapPin size={16} className="text-slate-400 mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {tr('Main Medical Center', 'Xarunta Dhexe ee Hay’adda', 'المقر الرئيسي', 'ዋና ማዕከል')}
+                      </p>
+                      <p className="font-medium text-slate-900 dark:text-white">{institutionAddress}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 pt-4 border-t border-slate-200/80 dark:border-slate-800">
+                    <Mail size={16} className="text-slate-400 mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {tr('Medical Board Email', 'Iimaylka Xafiiska', 'بريد الاستشارات', 'ኢሜይል')}
+                      </p>
+                      <a href={`mailto:${institutionEmail}`} className="font-mono font-medium text-slate-900 dark:text-white hover:underline">
+                        {institutionEmail}
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 pt-4 border-t border-slate-200/80 dark:border-slate-800">
+                    <Phone size={16} className="text-slate-400 mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {tr('24/7 Patient Helpline', 'Khadka Degdegga (24/7)', 'خط المساعدة المباشر', 'የ24/7 ስልክ መስመር')}
+                      </p>
+                      <a href={`tel:${institutionPhone.replace(/\s+/g, '')}`} className="font-mono font-medium text-slate-900 dark:text-white hover:underline">
+                        {institutionPhone}
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 pt-4 border-t border-slate-200/80 dark:border-slate-800">
+                    <Clock size={16} className="text-slate-400 mt-0.5 shrink-0" />
+                    <div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {tr('Walk-In & Consultation Hours', 'Saacadaha Xafiiska', 'ساعات العمل', 'የስራ ሰዓታት')}
+                      </p>
+                      <p className="text-slate-800 dark:text-slate-200">
+                        {tr('Saturday – Thursday, 08:00 – 20:00 EAT', 'Sabti – Khamiis, 08:00 – 20:00 EAT', 'السبت – الخميس، 08:00 ص – 08:00 م', 'ቅዳሜ – ሐሙስ፣ 08:00 – 20:00')}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Validated Patient Care Evaluation Form */}
+                <div className="lg:col-span-7 p-6 sm:p-8 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                  {submittedRef ? (
+                    <div className="py-8 text-center space-y-4">
+                      <div className="w-12 h-12 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                        <CheckCircle2 size={24} />
+                      </div>
+                      <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+                        {tr('Medical Request Received', 'Codsigaaga Caafimaad Waa La Helay', 'تم استلام طلبكم الطبي بنجاح', 'የህክምና ጥያቄዎ ደርሷል')}
+                      </h3>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
+                        {tr(
+                          'Our patient coordinator will contact you shortly. Keep your reference number below.',
+                          'Sarkaalka xiriirka bukaanka ayaa dhowaan kula soo xiriiri doona. Keydso lambarkan.',
+                          'سيتواصل معك منسق رعاية المرضى قريباً. احتفظ برقم المرجع.',
+                          'አስተባባሪያችን በቅርቡ ያገኝዎታል። የማጣቀሻ ቁጥሩን ይያዙ።'
+                        )}
+                      </p>
+                      <p className="font-mono text-base font-bold" style={{ color: accentColor }}>
+                        {submittedRef}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubmittedRef(null);
+                          setInquiryForm({
+                            fullName: '',
+                            contact: '',
+                            specialty: 'Cardiology',
+                            languagePair: 'Somali <-> English',
+                            notes: ''
+                          });
+                        }}
+                        className="h-10 px-5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        {tr('Submit Another Request', 'Dir Codsi Kale', 'إرسال طلب آخر', 'ሌላ ጥያቄ ያቅርቡ')}
+                      </button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleInquirySubmit} className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label htmlFor="ref-fullname" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                            {tr('Patient or Representative Name', 'Magaca Bukaanka ama Wakiilka', 'اسم المريض أو الممثل', 'የታካሚ ወይም የተወካይ ስም')}
+                          </label>
+                          <input
+                            id="ref-fullname"
+                            type="text"
+                            value={inquiryForm.fullName}
+                            onChange={e => setInquiryForm(prev => ({ ...prev, fullName: e.target.value }))}
+                            placeholder={tr('e.g. Amina Hassan Mohamed', 'Tusaale: Aamina Xasan Maxamed', 'مثال: أمينة حسن محمد', 'ለምሳሌ አሚና ሀሰን')}
+                            className="w-full h-11 px-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-primary"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="ref-contact" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                            {tr('Phone or Email Address', 'Telefoonka ama Iimaylka', 'رقم الهاتف أو البريد الإلكتروني', 'ስልክ ወይም ኢሜይል')}
+                          </label>
+                          <input
+                            id="ref-contact"
+                            type="text"
+                            value={inquiryForm.contact}
+                            onChange={e => setInquiryForm(prev => ({ ...prev, contact: e.target.value }))}
+                            placeholder="+252 ... / name@domain.com"
+                            className="w-full h-11 px-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-primary"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label htmlFor="ref-specialty" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                            {tr('Medical Department', 'Takhasuska Caafimaadka', 'التخصص الطبي', 'የህክምና ክፍል')}
+                          </label>
+                          <select
+                            id="ref-specialty"
+                            value={inquiryForm.specialty}
+                            onChange={e => setInquiryForm(prev => ({ ...prev, specialty: e.target.value }))}
+                            className="w-full h-11 px-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-primary"
+                          >
+                            <option value="Cardiology">Cardiology</option>
+                            <option value="Oncology">Oncology</option>
+                            <option value="Neurosurgery">Neurosurgery</option>
+                            <option value="Orthopedics">Orthopedics</option>
+                            <option value="Nephrology">Nephrology</option>
+                            <option value="General Diagnostics">General Diagnostics</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label htmlFor="ref-language" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                            {tr('Consultation Language', 'Luqadda La-talinta', 'لغة الاستشارة', 'የምክክር ቋንቋ')}
+                          </label>
+                          <select
+                            id="ref-language"
+                            value={inquiryForm.languagePair}
+                            onChange={e => setInquiryForm(prev => ({ ...prev, languagePair: e.target.value }))}
+                            className="w-full h-11 px-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-primary"
+                          >
+                            <option value="Somali <-> English">Somali &lt;-&gt; English</option>
+                            <option value="Somali <-> Turkish">Somali &lt;-&gt; Turkish</option>
+                            <option value="Arabic <-> English">Arabic &lt;-&gt; English</option>
+                            <option value="Amharic <-> English">Amharic &lt;-&gt; English</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="ref-notes" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                          {tr('Brief Summary (Optional)', 'Faahfaahin Kooban', 'ملخص الحالة (اختياري)', 'አጭር ማብራሪያ (አማራጭ)')}
+                        </label>
+                        <textarea
+                          id="ref-notes"
+                          rows={2}
+                          value={inquiryForm.notes}
+                          onChange={e => setInquiryForm(prev => ({ ...prev, notes: e.target.value }))}
+                          placeholder={tr(
+                            'Symptoms, prior reports, or preferred destination...',
+                            'Qor calaamadaha ama dalka aad doorbidayso...',
+                            'الأعراض أو الفحوصات أو الوجهة المطلوبة...',
+                            'ዋና ምልክቶች ወይም የቀድሞ ምርመራ...'
+                          )}
+                          className="w-full p-3.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-primary"
+                        />
+                      </div>
+
+                      {inquiryError && (
+                        <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                          {inquiryError}
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+                        <span className="text-xs text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5">
+                          <ShieldCheck size={14} />
+                          <span>{tr('Confidential medical intake', 'Sir caafimaad oo la ilaaliyay', 'سرية طبية تامة', 'በጥብቅ ሚስጥር የተጠበቀ')}</span>
+                        </span>
+                        <button
+                          type="submit"
+                          className="h-11 px-6 rounded-xl text-white text-sm font-semibold whitespace-nowrap cursor-pointer transition-opacity hover:opacity-90"
+                          style={{ backgroundColor: accentColor }}
+                        >
+                          {tr('Submit Care Inquiry', 'Dir Codsiga Daryeelka', 'إرسال طلب الرعاية', 'ጥያቄውን ያስገቡ')}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Quiet Institutional Footer */}
+        <footer className="bg-slate-950 text-slate-400 pt-14 pb-10 border-t border-slate-900">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-slate-900">
+              <div className="md:col-span-5 space-y-4">
+                <div className="flex items-center gap-2.5 text-white">
+                  {universityInfo?.logoUrl ? (
+                    <img
+                      src={universityInfo.logoUrl}
+                      alt={brandName}
+                      referrerPolicy="no-referrer"
+                      className="w-8 h-8 rounded-lg object-cover shrink-0"
+                    />
+                  ) : (
+                    <span
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0"
+                      style={{ backgroundColor: accentColor }}
+                    >
+                      <HeartPulse size={18} />
+                    </span>
+                  )}
+                  <span className="font-display font-extrabold text-lg tracking-tight">{brandName}</span>
+                </div>
+                <p className="text-sm text-slate-400 leading-relaxed max-w-sm">
+                  {tr(
+                    'International medical consultancy connecting patients with accredited specialists, interpreters, and partner hospitals.',
+                    'Hay’ad la-talin caafimaad oo bukaannada ku xidha dhakhaatiir takhasus leh, turjubaanno, iyo isbitaallo la aqoonsan yahay.',
+                    'مؤسسة استشارات طبية تربط المرضى بالاستشاريين والمترجمين والمستشفيات المعتمدة.',
+                    'ታካሚዎችን ከስፔሻሊስት ሐኪሞች፣ ተርጓሚዎች እና አጋር ሆስፒታሎች ጋር የሚያገናኝ ተቋም።'
+                  )}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-2">
+                  <LanguageSelector />
+                  <ThemeDropdown />
+                </div>
+              </div>
+
+              <div className="md:col-span-3 space-y-3">
+                <h4 className="text-xs font-semibold text-white">
+                  {tr('Institution', 'Hay’adda', 'المؤسسة', 'ተቋሙ')}
+                </h4>
+                <ul className="space-y-2.5 text-sm">
+                  <li><a href="#about" className="hover:text-white transition-colors">{tr('About Us', 'Nagu Saabsan', 'من نحن', 'ስለ እኛ')}</a></li>
+                  <li><a href="#services" className="hover:text-white transition-colors">{tr('Medical Services', 'Adeegyada Caafimaadka', 'الخدمات الطبية', 'የህክምና አገልግሎቶች')}</a></li>
+                  <li><a href="#specialties" className="hover:text-white transition-colors">{tr('Medical Board', 'Golaha Dhakhaatiirta', 'الأطباء الاستشاريون', 'የህክምና ቦርድ')}</a></li>
+                  <li><a href="#workflow" className="hover:text-white transition-colors">{tr('Care Journey', 'Socodka Daryeelka', 'رحلة العلاج', 'የህክምና ሂደት')}</a></li>
+                  <li><a href="#referral-request" className="hover:text-white transition-colors">{tr('Request Consultation', 'Codso La-talin', 'طلب استشارة', 'ምክክር ይጠይቁ')}</a></li>
+                </ul>
+              </div>
+
+              <div className="md:col-span-4 space-y-3">
+                <h4 className="text-xs font-semibold text-white">
+                  {tr('Regional Corridors & Office', 'Xarumaha & Xiriirka', 'المقر ومسارات الرعاية', 'የአገልግሎት መስመሮች እና አድራሻ')}
+                </h4>
+                <ul className="space-y-2.5 text-sm text-slate-400">
+                  <li>{institutionAddress}</li>
+                  <li>{tr('Partner Hubs: Hargeisa · Mogadishu · Nairobi · Istanbul · Dubai', 'Xarumaha: Hargeysa · Muqdisho · Nayroobi · Istanbuul · Dubai', 'الشركاء: هرجيسا · مقديشو · نيروبي · إسطنبول · دبي', 'አጋሮች: ሃርጌሳ · ሞቃዲሾ · ናይሮቢ · ኢስታንቡል · ዱባይ')}</li>
+                  <li className="font-mono text-xs">{institutionPhone}</li>
+                  <li className="font-mono text-xs">{institutionEmail}</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+              <p>
+                © {new Date().getFullYear()} {brandName}. {tr('All rights reserved.', 'Dhammaan xuquuqdu way dhowran tahay.', 'جميع الحقوق محفوظة.', 'መብቱ በህግ የተጠበቀ ነው።')}
+              </p>
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => setIsLookupModalOpen(true)}
+                  className="hover:text-slate-300 transition-colors cursor-pointer"
+                >
+                  {tr('Track Patient Referral', 'Hubi Kiiska Bukaanka', 'متابعة ملف الإحالة', 'የታካሚ ሪፈራል ይከታተሉ')}
+                </button>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={onLogin}
+                  className="hover:text-slate-300 transition-colors cursor-pointer"
+                >
+                  {tr('Staff & Clinician Portal', 'Xafiiska Shaqaalaha', 'بوابة الأطباء والكادر', 'የሰራተኞች መግቢያ')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </footer>
+
+        {/* Patient Case Verification Dossier Modal */}
+        {isLookupModalOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-xs" onClick={closeLookupModal} />
+
+            {!dossierPatient ? (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+                className="relative bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-8 w-full max-w-md"
+              >
+                <button
+                  type="button"
+                  onClick={closeLookupModal}
+                  aria-label="Close modal"
+                  className={`absolute top-4 ${isRTL ? 'left-4' : 'right-4'} p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer`}
+                >
+                  <X size={18} />
+                </button>
+                <div className="space-y-2 mb-6">
+                  <p className="text-xs font-semibold" style={{ color: accentColor }}>
+                    {tr('Referral Status Verification', 'Xaqiijinta Gudbinta Bukaanka', 'التحقق من ملف الإحالة', 'የሪፈራል ሁኔታ ማረጋገጫ')}
+                  </p>
+                  <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+                    {tr('Patient Referral Summary', 'Faahfaahinta Kiiska Bukaanka', 'ملخص ملف إحالة المريض', 'የታካሚ ሪፈራል ማጠቃለያ')}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {tr(
+                      `Enter a verified Referral ID (e.g. ${samplePatientCode}).`,
+                      `Geli lambarka tixraaca (tusaale: ${samplePatientCode}).`,
+                      `أدخل رقم المرجع (مثال: ${samplePatientCode}).`,
+                      `የማጣቀሻ ቁጥሩን (ለምሳሌ ${samplePatientCode}) ያስገቡ።`
+                    )}
+                  </p>
+                </div>
+
+                <form onSubmit={handleModalLookup} className="space-y-4">
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    placeholder={samplePatientCode}
+                    autoFocus
+                    className="w-full h-11 px-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm font-mono font-bold text-slate-900 dark:text-white uppercase focus:outline-none focus:border-primary"
+                  />
+                  {searchError && (
+                    <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">{searchError}</p>
+                  )}
+                  <div className="flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery(samplePatientCode)}
+                      className="text-xs font-semibold hover:underline cursor-pointer"
+                      style={{ color: accentColor }}
+                    >
+                      {tr('Use sample ID', 'Isticmaal tusaale', 'استخدام رقم تجريبي', 'ናሙና መለያ ይጠቀሙ')}
+                    </button>
+                    <button
+                      type="submit"
+                      className="h-10 px-5 rounded-xl text-white text-xs font-semibold cursor-pointer"
+                      style={{ backgroundColor: accentColor }}
+                    >
+                      {tr('Check Status', 'Hubi Kiiska', 'تحقق الآن', 'አረጋግጥ')}
+                    </button>
+                  </div>
+                </form>
+              </motion.div>
+            ) : (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+                className="relative bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden text-start"
+              >
+                <div className="p-6 sm:p-7 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-mono text-xs font-bold" style={{ color: accentColor }}>
+                      {(dossierPatient as any).patientCode || (dossierPatient as any).patientId} · {dossierPatient.caseStatus}
+                    </p>
+                    <h3 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
+                      {dossierPatient.fullName || `${dossierPatient.firstName || ''} ${dossierPatient.lastName || ''}`.trim()}
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {dossierPatient.requiredSpecialty || dossierPatient.specialtyRequired || 'General Triage'} · {dossierPatient.requiredLanguagePair || dossierPatient.languagePairRequired || 'English'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={closeLookupModal}
+                    aria-label="Close dossier"
+                    className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                <div className="p-6 sm:p-7 overflow-y-auto space-y-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1.5">
+                        <Stethoscope size={13} />
+                        <span>{tr('Consulting Specialist', 'Dhakhtarka Loo Xilsaaray', 'الطبيب الاستشاري', 'የተመደበው ስፔሻሊስት')}</span>
+                      </p>
+                      <p className="font-bold text-sm text-slate-900 dark:text-white">
+                        {assignedDoctorForDossier?.fullName || tr('Under Medical Board Review', 'Qiimeyn ayuu ku jiraa', 'قيد المراجعة الطبية', 'በግምገማ ላይ')}
+                      </p>
+                      {assignedDoctorForDossier && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {assignedDoctorForDossier.specialty} · {assignedDoctorForDossier.hospitalAffiliation}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1.5">
+                        <UserCheck size={13} />
+                        <span>{tr('Assigned Medical Interpreter', 'Turjubaanka Loo Xilsaaray', 'المترجم الطبي المعين', 'የተመደበው ተርጓሚ')}</span>
+                      </p>
+                      <p className="font-bold text-sm text-slate-900 dark:text-white">
+                        {assignedTranslatorForDossier?.fullName || tr('Awaiting Language Pairing', 'Sugaya Turjubaan', 'بانتظار التعيين', 'በመጠባበቅ ላይ')}
+                      </p>
+                      {assignedTranslatorForDossier && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {(assignedTranslatorForDossier.languagePairs || []).join(' · ')}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+                      <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <CalendarDays size={14} />
+                        <span>{tr('Scheduled Consultations', 'Ballamaha La-talinta', 'المواعيد المجدولة', 'የተያዙ ቀጠሮዎች')}</span>
+                      </h4>
+                      {dossierAppointments.length > 0 ? (
+                        <div className="space-y-2">
+                          {dossierAppointments.map(apt => (
+                            <div key={apt.id} className="text-xs flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800 last:border-0 last:pb-0">
+                              <span className="font-medium text-slate-800 dark:text-slate-200 truncate">{apt.doctorName}</span>
+                              <span className="font-mono text-slate-500 shrink-0">{apt.date}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-500">{tr('No consultations scheduled yet.', 'Weli ballan lama qaban.', 'لا توجد مواعيد مجدولة بعد.', 'እስካሁን የተያዘ ቀጠሮ የለም።')}</p>
+                      )}
+                    </div>
+
+                    <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+                      <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <FileText size={14} />
+                        <span>{tr('Diagnostic & Lab Summaries', 'Natiijooyinka Shaybaarka', 'تقارير المختبر والأشعة', 'የላብራቶሪ ውጤቶች')}</span>
+                      </h4>
+                      {dossierDiagnostics.length > 0 ? (
+                        <div className="space-y-2">
+                          {dossierDiagnostics.map(rep => (
+                            <div key={rep.id} className="text-xs flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800 last:border-0 last:pb-0">
+                              <span className="font-medium text-slate-800 dark:text-slate-200 truncate">{rep.testName}</span>
+                              <span className="font-mono text-slate-500 shrink-0">{rep.status}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-500">{tr('No diagnostic reports uploaded yet.', 'Weli warbixin shaybaar lama soo gelin.', 'لا توجد تقارير فحص مرفوعة بعد.', 'እስካሁን የተጫነ የምርመራ ውጤት የለም።')}</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </div>
+        )}
+      </div>
+    </MotionConfig>
+  );
 };
