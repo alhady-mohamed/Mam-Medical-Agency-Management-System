@@ -5,9 +5,10 @@ import { AppTheme } from '../types';
 
 interface LanguageSelectorProps {
   compact?: boolean;
+  variant?: 'default' | 'dock';
 }
 
-export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ compact = false }) => {
+export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ compact = false, variant = 'default' }) => {
   const { theme, setSystemLanguage } = useData();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -45,20 +46,25 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ compact = fa
       ? 'ቋንቋ ይምረጡ'
       : 'Select Language';
 
+  const buttonClasses =
+    variant === 'dock'
+      ? 'h-10 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer'
+      : 'h-10 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer';
+
   return (
     <div className="relative inline-block text-left" ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 px-3 py-2.5 text-xs font-bold text-gray-600 dark:text-gray-200 bg-gray-50 hover:bg-gray-100 dark:bg-slate-700/70 dark:hover:bg-slate-700 rounded-2xl border border-gray-200/70 dark:border-slate-600/70 transition-all shadow-2xs hover:border-blue-400 dark:hover:border-blue-500 focus:outline-none cursor-pointer"
+        className={buttonClasses}
         title={`${selectLabel}: ${currentLang.nativeName} (${currentLang.name})`}
         aria-label="Language Selector"
       >
-        <Globe size={18} className="text-blue-600 dark:text-blue-400 shrink-0" />
-        <span className="hidden xl:inline text-[11px] font-black uppercase tracking-wider text-gray-700 dark:text-gray-200">
+        <Globe size={16} className="text-blue-600 dark:text-blue-400 shrink-0" />
+        <span className="hidden xl:inline text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
           {currentLang.code.toUpperCase()}
         </span>
-        <ChevronDown size={13} className={`text-gray-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown size={13} className={`text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (

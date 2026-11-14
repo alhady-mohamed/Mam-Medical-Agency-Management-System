@@ -85,6 +85,20 @@ export default defineConfig(({ mode }) => {
             type: 'module',
           },
         }),
+        {
+          name: 'pwa-no-hmr-dev-sw-fix',
+          apply: 'serve',
+          enforce: 'post',
+          transformIndexHtml: {
+            order: 'post',
+            handler(html: string) {
+              return html.replace(
+                /<script id="vite-plugin-pwa:register-dev-sw"[\s\S]*?<\/script>\s*/i,
+                ''
+              );
+            },
+          },
+        },
       ],
       define: {
         'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),

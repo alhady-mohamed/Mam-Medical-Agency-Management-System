@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import heroCareImg from '../src/assets/images/hero_medibridge_care_1794587794059.jpg';
 import heroDoctorImg from '../src/assets/images/hero_specialist_doctor_1794608780732.jpg';
@@ -73,6 +73,20 @@ const cardItem = {
   }
 };
 
+const hexToRgba = (hex: string, alpha: number): string => {
+  const clean = hex.replace('#', '').trim();
+  const full = clean.length === 3
+    ? clean.split('').map(c => c + c).join('')
+    : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) {
+    return `rgba(4, 120, 87, ${alpha})`;
+  }
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
 export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
   const {
     theme,
@@ -100,6 +114,27 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
   const institutionAddress = universityInfo?.address || 'Km4 Medical District, Hodan, Mogadishu';
   const institutionEmail = universityInfo?.email || 'clinical@medibridge.health';
   const institutionPhone = universityInfo?.phone || '+252 61 500 8899';
+
+  // Fixed Header Contrast Tracking (Over Dark Hero vs Scrolled Content)
+  const heroBandRef = useRef<HTMLDivElement>(null);
+  const [isOverHero, setIsOverHero] = useState(true);
+
+  useEffect(() => {
+    const updateHeaderTone = () => {
+      const el = heroBandRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      setIsOverHero(rect.bottom > 56);
+    };
+
+    updateHeaderTone();
+    window.addEventListener('scroll', updateHeaderTone, { passive: true });
+    window.addEventListener('resize', updateHeaderTone, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateHeaderTone);
+      window.removeEventListener('resize', updateHeaderTone);
+    };
+  }, []);
 
   // Mobile Menu & Modal State
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -539,74 +574,87 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
         className={`min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 selection:bg-primary/15 ${isRTL ? 'font-arabic' : 'font-sans'}`}
         dir={isRTL ? 'rtl' : 'ltr'}
       >
-        {/* Top Navigation Bar — Strict 3-Zone Contract */}
-        <header className="sticky top-0 z-50 w-full bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800/90">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[68px] sm:h-[76px] flex items-center justify-between gap-3 sm:gap-5 lg:gap-6 xl:gap-8">
-            {/* Zone 1: Theme-Aware Brand Logo Lockup */}
+        {/* Top Navigation Bar — Fixed Transparent 3-Zone Contract */}
+        <header className="fixed top-0 inset-x-0 z-50 w-full bg-transparent pointer-events-none">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[76px] sm:h-[86px] flex items-center justify-between gap-3 sm:gap-5 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:gap-6">
+            {/* Zone 1: Background-Free Contrast-Aware Brand Logo Lockup */}
             <a
               href="#top"
               aria-label={brandName}
-              className="flex items-center shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl py-1"
+              className="pointer-events-auto mt-2 sm:mt-2.5 md:translate-y-2 lg:translate-y-3 flex items-center shrink-0 xl:justify-self-start rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span
                 dir="ltr"
-                className="flex items-center h-[52px] w-[132px] sm:h-[60px] sm:w-[152px] lg:h-[64px] lg:w-[162px] overflow-hidden shrink-0"
+                className="flex items-center h-[56px] w-[144px] sm:h-[66px] sm:w-[170px] lg:h-[76px] lg:w-[196px] overflow-hidden shrink-0"
               >
-                <img
-                  src="/assets/aistudio/WHITE_4b06a5df.png"
-                  alt={brandName}
-                  className="block dark:hidden w-[108%] max-w-none h-auto -ml-[1.7%] shrink-0 select-none"
-                />
-                <img
-                  src="/assets/aistudio/BLACK_6964f5e9.png"
-                  alt={brandName}
-                  className="hidden dark:block w-[108%] max-w-none h-auto -ml-[1.7%] shrink-0 select-none"
-                />
+                {isOverHero ? (
+                  <img
+                    src="/assets/aistudio/BLACK_6964f5e9.png"
+                    alt={brandName}
+                    className="-mt-[5px] w-[108%] max-w-none h-auto -ml-[1.7%] shrink-0 select-none"
+                  />
+                ) : (
+                  <>
+                    <img
+                      src="/assets/aistudio/WHITE_4b06a5df.png"
+                      alt={brandName}
+                      className="block dark:hidden -mt-[5px] w-[108%] max-w-none h-auto -ml-[1.7%] shrink-0 select-none"
+                    />
+                    <img
+                      src="/assets/aistudio/BLACK_6964f5e9.png"
+                      alt={brandName}
+                      className="hidden dark:block -mt-[5px] w-[108%] max-w-none h-auto -ml-[1.7%] shrink-0 select-none"
+                    />
+                  </>
+                )}
               </span>
             </a>
 
-            {/* Zone 2: Concise Single-Line Navigation Links */}
+            {/* Zone 2: Glassy Hero-Matched Navigation Menu Pill */}
             <nav
               aria-label="Primary navigation"
-              className="hidden lg:flex items-center justify-center gap-1 xl:gap-2 min-w-0 text-[13px] xl:text-sm font-medium text-slate-600 dark:text-slate-300"
+              className="pointer-events-auto hidden lg:flex items-center justify-center xl:justify-self-center h-12 px-2.5 xl:px-3 rounded-[50px] border border-white/20 backdrop-blur-xl backdrop-saturate-150 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_12px_30px_-10px_rgba(11,25,44,0.55)] gap-0.5 xl:gap-1 min-w-0 text-[13px] xl:text-sm font-medium text-white/95"
+              style={{
+                background: `linear-gradient(125deg, rgba(11, 25, 44, 0.72) 0%, rgba(15, 48, 76, 0.68) 52%, ${hexToRgba(accentColor, 0.78)} 145%)`
+              }}
             >
               <a
                 href="#about"
-                className="px-3 py-2 rounded-lg hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-900/80 transition-colors whitespace-nowrap shrink-0"
+                className="px-3.5 py-2 rounded-full text-white/90 hover:text-white hover:bg-white/15 transition-colors whitespace-nowrap shrink-0"
               >
                 {tr('About', 'Nagu Saabsan', 'عن المؤسسة', 'ስለ ተቋሙ')}
               </a>
               <a
                 href="#services"
-                className="px-3 py-2 rounded-lg hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-900/80 transition-colors whitespace-nowrap shrink-0"
+                className="px-3.5 py-2 rounded-full text-white/90 hover:text-white hover:bg-white/15 transition-colors whitespace-nowrap shrink-0"
               >
                 {tr('Services', 'Adeegyada', 'الخدمات', 'አገልግሎቶች')}
               </a>
               <a
                 href="#specialties"
-                className="px-3 py-2 rounded-lg hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-900/80 transition-colors whitespace-nowrap shrink-0"
+                className="px-3.5 py-2 rounded-full text-white/90 hover:text-white hover:bg-white/15 transition-colors whitespace-nowrap shrink-0"
               >
                 {tr('Specialties', 'Takhasusyada', 'التخصصات', 'ስፔሻሊቲዎች')}
               </a>
               <a
                 href="#workflow"
-                className="px-3 py-2 rounded-lg hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-900/80 transition-colors whitespace-nowrap shrink-0"
+                className="px-3.5 py-2 rounded-full text-white/90 hover:text-white hover:bg-white/15 transition-colors whitespace-nowrap shrink-0"
               >
                 {tr('Care Journey', 'Socodka Daryeelka', 'رحلة العلاج', 'የህክምና ሂደት')}
               </a>
               <a
                 href="#standards"
-                className="px-3 py-2 rounded-lg hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-900/80 transition-colors whitespace-nowrap shrink-0"
+                className="px-3.5 py-2 rounded-full text-white/90 hover:text-white hover:bg-white/15 transition-colors whitespace-nowrap shrink-0"
               >
                 {tr('Standards', 'Heerarka', 'المعايير', 'መመዘኛዎች')}
               </a>
             </nav>
 
-            {/* Zone 3: Preferences + Primary Portal Action + Mobile Drawer Trigger */}
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-              <div className="hidden sm:flex items-center gap-1.5">
-                <LanguageSelector />
-                <ThemeDropdown />
+            {/* Zone 3: Unified Action Capsule (Language, Theme, Portal Sign In & Mobile Trigger) */}
+            <div className="pointer-events-auto flex items-center h-9 sm:h-12 p-0.5 sm:p-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs gap-0.5 sm:gap-1 shrink-0 xl:justify-self-end">
+              <div className="hidden sm:flex items-center gap-0.5">
+                <LanguageSelector variant="dock" />
+                <ThemeDropdown variant="dock" />
               </div>
 
               <span aria-hidden="true" className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-slate-800 mx-0.5" />
@@ -614,21 +662,21 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
               <button
                 type="button"
                 onClick={onLogin}
-                className="h-10 px-3.5 sm:px-5 rounded-xl text-white text-xs sm:text-[13px] font-semibold tracking-tight shadow-xs transition-all hover:opacity-95 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary"
+                className="h-8 sm:h-10 px-2.5 sm:px-5 rounded-full text-white text-[11px] sm:text-[13px] font-semibold tracking-tight shadow-2xs transition-all hover:opacity-95 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1 sm:gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary"
                 style={{ backgroundColor: accentColor }}
               >
-                <Lock size={14} className="shrink-0" />
+                <Lock size={12} className="sm:w-[14px] sm:h-[14px] shrink-0" />
                 <span>{tr('Portal Sign In', 'Gal Xafiiska', 'بوابة الدخول', 'ወደ ፖርታል ይግቡ')}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="lg:hidden h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                className="lg:hidden h-8 w-8 sm:h-10 sm:w-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                 aria-label="Toggle navigation menu"
                 aria-expanded={isMobileMenuOpen}
               >
-                {isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+                {isMobileMenuOpen ? <X size={15} className="sm:w-[18px] sm:h-[18px]" /> : <Menu size={15} className="sm:w-[18px] sm:h-[18px]" />}
               </button>
             </div>
           </div>
@@ -641,7 +689,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.2, ease: EASE_OUT }}
-                className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 sm:px-6 py-4 space-y-4 max-h-[80dvh] overflow-y-auto shadow-lg"
+                className="pointer-events-auto lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 sm:px-6 py-4 space-y-4 max-h-[80dvh] overflow-y-auto shadow-lg"
               >
                 <div className="flex flex-col space-y-1 text-sm font-medium">
                   <a href="#about" onClick={() => setIsMobileMenuOpen(false)} className="px-3 py-2.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-900">
@@ -703,6 +751,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
         <section id="top" className="relative bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 pb-14 sm:pb-16 overflow-x-clip">
           {/* Upper Colored Horizon Band (Natural Flow Height) */}
           <div
+            ref={heroBandRef}
             className="relative overflow-x-clip pb-24 sm:pb-28 lg:pb-24"
             style={{
               background: `linear-gradient(125deg, #0b192c 0%, #0f304c 52%, ${accentColor} 145%)`
@@ -742,7 +791,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
               <path d="M1292 165 V88 L1315 62 L1338 88 V165 M1358 165 V118 H1405 V165" />
             </svg>
 
-            <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 lg:pt-14">
+            <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-[96px] sm:pt-[116px] lg:pt-[124px]">
               {/* 2-Column Balanced Showcase */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
                 {/* Left Column: Doctor Portrait Framed in Geometric Medical Cross / Petal Layers */}
@@ -824,7 +873,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                     <p className="text-xs sm:text-[13px] font-medium text-sky-100/85 flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span>{tr('International Medical Consultancy', 'La-talinta Caafimaadka Caalamiga', 'الاستشارات الطبية الدولية', 'ዓለም አቀፍ የህክምና አማካሪ')}</span>
                       <span aria-hidden="true">·</span>
-                      <span>{tr('Hargeisa · Mogadishu · Addis Ababa · Nairobi · Istanbul · Dubai', 'Hargeysa · Muqdisho · Addis Ababa · Nayroobi · Istanbuul · Dubai', 'هرجيسا · مقديشو · أديس أبابا · نيروبي · إسطنبول · دبي', 'ሃርጌሳ · ሞቃዲሾ · አዲስ አበባ · ናይሮቢ · ኢስታንቡል · ዱባይ')}</span>
+                      <span>{tr('Hargeisa · Mogadishu · Addis Ababa · Nairobi · Istanbul · Dubai · New Delhi', 'Hargeysa · Muqdisho · Addis Ababa · Nayroobi · Istanbuul · Dubai · New Delhi', 'هرجيسا · مقديشو · أديس أبابا · نيروبي · إسطنبول · دبي · نيودلهي', 'ሃርጌሳ · ሞቃዲሾ · አዲስ አበባ · ናይሮቢ · ኢስታንቡል · ዱባይ · ኒው ዴሊ')}</span>
                     </p>
                     <div className="hidden sm:block shrink-0">
                       <PWAInstallButton lang={lang} />
@@ -2281,7 +2330,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                   </li>
                   <li className="flex items-start gap-2.5">
                     <Globe2 size={15} className="shrink-0 mt-0.5" style={{ color: accentColor }} />
-                    <span>{tr('Hargeisa · Mogadishu · Addis Ababa · Nairobi · Istanbul · Dubai', 'Hargeysa · Muqdisho · Addis Ababa · Nayroobi · Istanbuul · Dubai', 'هرجيسا · مقديشو · أديس أبابا · نيروبي · إسطنبول · دبي', 'ሃርጌሳ · ሞቃዲሾ · አዲስ አበባ · ናይሮቢ · ኢስታንቡል · ዱባይ')}</span>
+                    <span>{tr('Hargeisa · Mogadishu · Addis Ababa · Nairobi · Istanbul · Dubai · New Delhi', 'Hargeysa · Muqdisho · Addis Ababa · Nayroobi · Istanbuul · Dubai · New Delhi', 'هرجيسا · مقديشو · أديس أبابا · نيروبي · إسطنبول · دبي · نيودلهي', 'ሃርጌሳ · ሞቃዲሾ · አዲስ አበባ · ናይሮቢ · ኢስታንቡል · ዱባይ · ኒው ዴሊ')}</span>
                   </li>
                 </ul>
               </div>

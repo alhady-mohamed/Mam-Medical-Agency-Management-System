@@ -4,9 +4,10 @@ import { useData } from '../services/dataService';
 
 interface ThemeDropdownProps {
   compact?: boolean;
+  variant?: 'default' | 'dock';
 }
 
-export const ThemeDropdown: React.FC<ThemeDropdownProps> = ({ compact = false }) => {
+export const ThemeDropdown: React.FC<ThemeDropdownProps> = ({ compact = false, variant = 'default' }) => {
   const { theme, setThemeMode, t } = useData();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -50,17 +51,22 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = ({ compact = false })
     setIsOpen(false);
   };
 
+  const buttonClasses =
+    variant === 'dock'
+      ? 'h-10 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer'
+      : 'h-10 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer';
+
   return (
     <div className="relative inline-block text-left" ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 px-3 py-2.5 text-xs font-bold text-gray-600 dark:text-gray-200 bg-gray-50 hover:bg-gray-100 dark:bg-slate-700/70 dark:hover:bg-slate-700 rounded-2xl border border-gray-200/70 dark:border-slate-600/70 transition-all shadow-2xs hover:border-blue-400 dark:hover:border-blue-500 focus:outline-none cursor-pointer"
+        className={buttonClasses}
         title={`${t('themeModeLabel') || 'Theme'}: ${currentOption.label}`}
         aria-label="Theme Mode Dropdown"
       >
-        <CurrentIcon size={18} className={`${currentOption.color} shrink-0`} />
-        <ChevronDown size={13} className={`text-gray-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+        <CurrentIcon size={16} className={`${currentOption.color} shrink-0`} />
+        <ChevronDown size={13} className={`text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (
