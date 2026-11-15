@@ -14,7 +14,10 @@
         "phone": { "type": "string", "maxLength": 50 },
         "email": { "type": "string", "maxLength": 150 },
         "primaryCondition": { "type": "string", "maxLength": 500 },
-        "caseStatus": { "type": "string", "enum": ["Pending Triage", "Assigned", "In Translation", "Under Medical Review", "Consultation Scheduled", "Completed", "Archived"] }
+        "caseStatus": { "type": "string", "enum": ["Pending Triage", "Assigned", "In Translation", "Under Medical Review", "Consultation Scheduled", "Completed", "Archived"] },
+        "interpreterConsultState": { "type": "string", "enum": ["Waiting for Doctor", "In Consultation", "Completed"] },
+        "interpreterTranslationNotes": { "type": "string", "maxLength": 5000 },
+        "medicalAttachments": { "type": "array", "description": "Uploaded doctor photos, clinical imaging, and patient PDF/image documents" }
       },
       "required": ["patientCode", "firstName", "lastName", "caseStatus"]
     },

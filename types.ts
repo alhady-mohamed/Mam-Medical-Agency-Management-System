@@ -223,6 +223,42 @@ export interface Patient {
   avatarUrl?: string;
   isOfflineDraft?: boolean;
   offlineSyncedAt?: string;
+  interpreterTranslationNotes?: string;
+  interpreterConsultState?: InterpreterConsultState;
+  medicalAttachments?: PatientMedicalAttachment[];
+}
+
+export type InterpreterConsultState =
+  | 'Waiting for Doctor'
+  | 'In Consultation'
+  | 'Completed';
+
+export type PatientAttachmentCategory =
+  | 'Laboratory - Hematology'
+  | 'Laboratory - Biochemistry'
+  | 'Radiology - MRI / CT'
+  | 'Cardiology - Echo / ECG'
+  | 'Pathology & Biopsy'
+  | 'Doctor Photo & Prescription'
+  | 'Doctor Photo'
+  | 'Clinical Scan / Imaging'
+  | 'Medical Document (PDF)'
+  | 'Translated Dossier'
+  | string;
+
+export interface PatientMedicalAttachment {
+  id: string;
+  fileName: string;
+  fileType: 'image' | 'pdf';
+  mimeType: string;
+  fileSizeBytes: number;
+  category: PatientAttachmentCategory;
+  notes?: string;
+  dataUrl?: string;
+  localBlobKey?: string;
+  uploadedAt: string;
+  uploadedByCode?: string;
+  uploadedByName?: string;
 }
 
 export type OfflineSyncAction = 'CREATE_PATIENT' | 'UPDATE_PATIENT' | 'DELETE_PATIENT' | 'RECORD_VITALS';
