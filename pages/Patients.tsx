@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import {
   Users,
@@ -199,10 +200,10 @@ export const Patients: React.FC = () => {
   const [interpreterCodeError, setInterpreterCodeError] = useState<string | null>(null);
   const [showAllCoordinatorCases, setShowAllCoordinatorCases] = useState(false);
   const [triageSearchQuery, setTriageSearchQuery] = useState('');
+  const [consultStateFilter, setConsultStateFilter] = useState<'All' | InterpreterConsultState>('All');
 
   // Interpreter Patient Working Page State
   const [activeInterpreterPatientId, setActiveInterpreterPatientId] = useState<string | null>(null);
-  const [workingTranslationNotes, setWorkingTranslationNotes] = useState('');
   const [workingCaseStatus, setWorkingCaseStatus] = useState<CaseStatus>('In Translation');
   const [workingConsultState, setWorkingConsultState] = useState<InterpreterConsultState>('Waiting for Doctor');
   const [isAddUploadOpen, setIsAddUploadOpen] = useState(false);
@@ -303,13 +304,13 @@ export const Patients: React.FC = () => {
     setActiveInterpreterCode('');
     setInterpreterCodeError(null);
     setTriageSearchQuery('');
+    setConsultStateFilter('All');
   };
 
   const openInterpreterWorkspace = (patient: Patient) => {
     setSelectedPatient(null);
     setTriagePatient(null);
     setActiveInterpreterPatientId(patient.id);
-    setWorkingTranslationNotes(patient.interpreterTranslationNotes || '');
     setWorkingCaseStatus(patient.caseStatus);
     setWorkingConsultState(patient.interpreterConsultState || 'Waiting for Doctor');
     setIsAddUploadOpen(false);
@@ -493,34 +494,33 @@ export const Patients: React.FC = () => {
     });
   };
 
-  const handleSaveInterpreterWork = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConsultStateChange = (newState: InterpreterConsultState) => {
+    setWorkingConsultState(newState);
     if (!activeInterpreterPatient) return;
 
     const mappedStatus: CaseStatus =
-      workingConsultState === 'Completed' && workingCaseStatus === 'Pending Triage'
+      newState === 'Completed' && workingCaseStatus === 'Pending Triage'
         ? 'Completed'
         : workingCaseStatus;
 
     const updated: Patient = {
       ...activeInterpreterPatient,
       caseStatus: mappedStatus,
-      interpreterConsultState: workingConsultState,
-      interpreterTranslationNotes: workingTranslationNotes
+      interpreterConsultState: newState
     };
     updatePatient(updated);
     addNotification({
-      title: tr('Interpreter Case Work Saved', 'Shaqada Turjubaanka Waa La Kaydiyay', 'تم حفظ عمل المترجم', 'የአስተርጓሚው ስራ ተቀምጧል'),
-      message: `${getPatName(updated)} (${updated.patientCode}) · ${getConsultStateLabel(workingConsultState)}`,
+      title: tr('Consultation State Updated', 'Xaaladda Bukaanka Waa La Cusboonaysiiyay', 'تم تحديث حالة المعاينة', 'የምክክር ሁኔታ ተዘምኗል'),
+      message: `${getPatName(updated)} (${updated.patientCode}) · ${getConsultStateLabel(newState)}`,
       type: 'success'
     });
     setUploadFeedback({
       type: 'success',
       message: tr(
-        `Saved consultation state (${getConsultStateLabel(workingConsultState)}) and clinical notes.`,
-        `Waa la kaydiyay xaaladda (${getConsultStateLabel(workingConsultState)}) iyo qoraalka turjubaanka.`,
-        `تم حفظ حالة المعاينة والملاحظات السريرية بنجاح.`,
-        `የምክክር ሁኔታው እና ማስታወሻዎቹ ተቀምጠዋል።`
+        `Consultation state updated to ${getConsultStateLabel(newState)}.`,
+        `Xaaladda bukaanka waxaa loo beddelay: ${getConsultStateLabel(newState)}.`,
+        `تم تحديث حالة المعاينة إلى ${getConsultStateLabel(newState)}.`,
+        `የምክክር ሁኔታ ወደ ${getConsultStateLabel(newState)} ተቀይሯል።`
       )
     });
   };
@@ -776,7 +776,7 @@ export const Patients: React.FC = () => {
   const listViewVisible = !selectedPatient && !triagePatient && !activeInterpreterPatient;
 
   return (
-    <div className="space-y-6" dir={isAr ? 'rtl' : 'ltr'}>
+    <div className="max-w-[1440px] mx-auto w-full space-y-6" dir={isAr ? 'rtl' : 'ltr'}>
       {listViewVisible && (
         <>
       {/* Header Banner */}
@@ -846,7 +846,8 @@ export const Patients: React.FC = () => {
         </div>
       </div>
 
-      {/* KPI Strip - Ultra-responsive grid across mobile, tablet, laptop & desktop */}
+      {/* KPI Strip - Shown exclusively on Patient Registry tab */}
+      {activeTab === 'Patient Registry' && (
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
         {/* Card 1: Total Patients */}
         <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex items-start sm:items-center justify-between gap-3 min-w-0 group relative overflow-hidden">
@@ -924,6 +925,7 @@ export const Patients: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* TAB 1: PATIENT REGISTRY */}
       {activeTab === 'Patient Registry' && (
@@ -1144,57 +1146,68 @@ export const Patients: React.FC = () => {
           ? patients
           : [];
 
+        const countWaiting = visiblePatients.filter(p => (p.interpreterConsultState || 'Waiting for Doctor') === 'Waiting for Doctor').length;
+        const countInConsult = visiblePatients.filter(p => p.interpreterConsultState === 'In Consultation').length;
+        const countDone = visiblePatients.filter(p => p.interpreterConsultState === 'Completed').length;
+
         const filteredTriagePatients = visiblePatients.filter(p => {
+          const resolvedState: InterpreterConsultState = p.interpreterConsultState || 'Waiting for Doctor';
+          const matchesConsultState = consultStateFilter === 'All' || resolvedState === consultStateFilter;
           const q = triageSearchQuery.trim().toLowerCase();
-          if (!q) return true;
-          return (
+          if (!q) return matchesConsultState;
+          const matchesQuery =
             getPatName(p).toLowerCase().includes(q) ||
             (p.patientCode || '').toLowerCase().includes(q) ||
             getPatComplaint(p).toLowerCase().includes(q) ||
-            getPatSpecialty(p).toLowerCase().includes(q)
-          );
+            getPatSpecialty(p).toLowerCase().includes(q);
+          return matchesConsultState && matchesQuery;
         });
 
         return (
           <div className="space-y-6">
-            {/* Top Interpreter Access Code Bar */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-5">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
-                    {tr(
-                      'Interpreter Case Workspace & Triage Access',
-                      'Qaybta Turjubaanka & Maaraynta Kiisaska Bukaanka',
-                      'بوابة المترجم الطبي وفرز الحالات',
-                      'የህክምና ተርጓሚ እና የታካሚ ልየታ መስሪያ'
-                    )}
+            {/* Unified Interpreter Access & Triage Control Card */}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+              <div className="p-5 sm:p-6 space-y-5">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <div className="w-11 h-11 rounded-xl bg-slate-900 dark:bg-purple-600/20 text-white dark:text-purple-300 border border-slate-800 dark:border-purple-500/30 flex items-center justify-center shrink-0">
+                      <Languages size={20} />
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                        {tr(
+                          'Interpreter Case Workspace & Triage Access',
+                          'Qaybta Turjubaanka & Maaraynta Kiisaska Bukaanka',
+                          'بوابة المترجم الطبي وفرز الحالات',
+                          'የህክምና ተርጓሚ እና የታካሚ ልየታ መስሪያ'
+                        )}
+                      </div>
+                      <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
+                        {tr(
+                          'Enter Interpreter Code to View Assigned Patients',
+                          'Geli Code-kaaga Turjubaanka si aad u Hesho Bukaannada Lagugu Qoondeeyay',
+                          'أدخل رمز المترجم لعرض المرضى المسندين إليك',
+                          'የተመደቡልዎትን ታካሚዎች ለማየት የአስተርጓሚ ኮድዎን ያስገቡ'
+                        )}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 max-w-2xl leading-relaxed">
+                        {tr(
+                          'Enter your assigned code (e.g., MB-TRN-201) to filter your cases, update consultation progress, and upload doctor photos or PDF documents.',
+                          'Geli lambarkaaga gaarka ah (tusaale: MB-TRN-201) si ay kuugu soo baxaan bukaannada laguu xilsaaray, una soo geliso sawirrada dhakhtarka iyo waraaqaha PDF/Image.',
+                          'أدخل رمزك المخصص لعرض المرضى المسندين إليك وتحديث حالة المعاينة ورفع الصور ومستندات PDF.',
+                          'የተሰጠዎትን ኮድ ያስገቡና የተመደቡልዎትን ታካሚዎች ይክፈቱ፣ ሁኔታውን ያዘምኑ፣ ፎቶዎችን እና የPDF ሰነዶችን ይጫኑ።'
+                        )}
+                      </p>
+                    </div>
                   </div>
-                  <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
-                    {tr(
-                      'Enter Interpreter Code to View Assigned Patients',
-                      'Geli Code-kaaga Turjubaanka si aad u Hesho Bukaannada Lagugu Qoondeeyay',
-                      'أدخل رمز المترجم لعرض المرضى المسندين إليك',
-                      'የተመደቡልዎትን ታካሚዎች ለማየት የአስተርጓሚ ኮድዎን ያስገቡ'
-                    )}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {tr(
-                      'Enter your assigned code (e.g., MB-TRN-201, MB-TRN-202, MB-TRN-203) to open each patient workspace and upload doctor photos or PDF/image documents.',
-                      'Geli lambarkaaga gaarka ah (tusaale: MB-TRN-201, MB-TRN-202, MB-TRN-203), kadib guji bukaan kasta si aad ugu shaqayso una soo geliso sawirrada dhakhtarka iyo waraaqaha PDF/Image.',
-                      'أدخل رمزك المخصص ثم اضغط على أي مريض لفتح نافذة العمل ورفع صور الطبيب والوثائق بصيغة PDF أو صور.',
-                      'የተሰጠዎትን ኮድ ያስገቡና በእያንዳንዱ ታካሚ ላይ ጠቅ በማድረግ የሐኪም ፎቶዎችን እና የPDF/ምስል ሰነዶችን ይጫኑ።'
-                    )}
-                  </p>
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
                       if (matchedInterpreter) handleClearInterpreterCode();
                       setShowAllCoordinatorCases(prev => !prev);
                     }}
-                    className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start lg:self-center ${
                       showAllCoordinatorCases && !matchedInterpreter
                         ? 'bg-slate-900 text-white border-slate-900 dark:bg-blue-600 dark:border-blue-600'
                         : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
@@ -1205,162 +1218,187 @@ export const Patients: React.FC = () => {
                       : tr('Coordinator: Show All Cases', 'Maamulka: Eeg Dhammaan Kiisaska', 'عرض جميع الحالات للمنسق', 'ሁሉንም ጉዳዮች አሳይ')}
                   </button>
                 </div>
+
+                {/* Code Input Form */}
+                <form onSubmit={handleInterpreterCodeSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                  <div className="relative flex-1">
+                    <KeyRound size={16} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-purple-600 dark:text-purple-400 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={interpreterCodeInput}
+                      onChange={e => {
+                        setInterpreterCodeInput(e.target.value);
+                        if (interpreterCodeError) setInterpreterCodeError(null);
+                      }}
+                      placeholder={tr(
+                        'Enter Interpreter Code (e.g., MB-TRN-201)...',
+                        'Halkan ku qor Code-ka Turjubaanka (tusaale: MB-TRN-201)...',
+                        'أدخل رمز المترجم هنا (مثال: MB-TRN-201)...',
+                        'የአስተርጓሚ ኮድ ያስገቡ (ለምሳሌ፡ MB-TRN-201)...'
+                      )}
+                      className="w-full pl-11 pr-4 rtl:pl-4 rtl:pr-11 py-3 text-sm font-mono font-bold tracking-wide bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-all"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="submit"
+                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Search size={15} />
+                      <span>{tr('Load My Patients', 'Soo Saar Bukaannadayda', 'عرض مرضاي', 'ታካሚዎቼን አምጣ')}</span>
+                    </button>
+                    {(activeInterpreterCode || interpreterCodeInput) && (
+                      <button
+                        type="button"
+                        onClick={handleClearInterpreterCode}
+                        className="px-4 py-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        {tr('Clear', 'Masax', 'مسح', 'አጽዳ')}
+                      </button>
+                    )}
+                  </div>
+                </form>
+
+                {interpreterCodeError && (
+                  <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
+                    <AlertTriangle size={15} className="shrink-0" />
+                    <span>{interpreterCodeError}</span>
+                  </div>
+                )}
               </div>
 
-              {/* Code Input Form */}
-              <form onSubmit={handleInterpreterCodeSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <div className="relative flex-1">
-                  <KeyRound size={17} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-purple-600 dark:text-purple-400 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={interpreterCodeInput}
-                    onChange={e => {
-                      setInterpreterCodeInput(e.target.value);
-                      if (interpreterCodeError) setInterpreterCodeError(null);
-                    }}
-                    placeholder={tr(
-                      'Enter Interpreter Code (e.g., MB-TRN-201)...',
-                      'Halkan ku qor Code-ka Turjubaanka (tusaale: MB-TRN-201)...',
-                      'أدخل رمز المترجم هنا (مثال: MB-TRN-201)...',
-                      'የአስተርጓሚ ኮድ ያስገቡ (ለምሳሌ፡ MB-TRN-201)...'
-                    )}
-                    className="w-full pl-11 pr-4 rtl:pl-4 rtl:pr-11 py-3 text-sm font-mono font-bold tracking-wide bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-all"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="submit"
-                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Search size={15} />
-                    <span>{tr('Load My Patients', 'Soo Saar Bukaannadayda', 'عرض مرضاي', 'ታካሚዎቼን አምጣ')}</span>
-                  </button>
-                  {(activeInterpreterCode || interpreterCodeInput) && (
-                    <button
-                      type="button"
-                      onClick={handleClearInterpreterCode}
-                      className="px-4 py-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      {tr('Clear', 'Masax', 'مسح', 'አጽዳ')}
-                    </button>
-                  )}
-                </div>
-              </form>
-
-              {interpreterCodeError && (
-                <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
-                  <AlertTriangle size={15} className="shrink-0" />
-                  <span>{interpreterCodeError}</span>
+              {/* Integrated Footer State 1: Quick Interpreter Code Selection (No second stacked box) */}
+              {!matchedInterpreter && !showAllCoordinatorCases && (
+                <div className="px-5 sm:px-6 py-4 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300">
+                    <Lock size={15} className="text-purple-600 dark:text-purple-400 shrink-0" />
+                    <span className="font-semibold">
+                      {tr(
+                        'Interpreter Verification Required · Select or type an assigned code:',
+                        'Xaqiijinta Turjubaanka · Dooro ama ku qor mid ka mid ah koodhadhkan:',
+                        'التحقق من المترجم · اختر أو أدخل رمز المترجم:',
+                        'የአስተርጓሚ ማረጋገጫ · ኮድ ይምረጡ ወይም ያስገቡ፡'
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {translators.slice(0, 4).map(trn => (
+                      <button
+                        key={trn.id}
+                        type="button"
+                        onClick={() => {
+                          setInterpreterCodeInput(trn.translatorCode);
+                          setActiveInterpreterCode(trn.translatorCode);
+                          setInterpreterCodeError(null);
+                        }}
+                        className="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-purple-400 hover:text-purple-700 dark:hover:text-purple-300 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        {trn.translatorCode} · {getTransName(trn)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
-              {/* Active Interpreter Identity Summary Bar */}
-              {matchedInterpreter && (
-                <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-11 h-11 rounded-xl bg-purple-600/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center justify-center shrink-0">
-                      <Languages size={20} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="text-sm font-black text-slate-900 dark:text-white truncate">
+              {/* Integrated Footer State 2: Active Interpreter Identity + Consultation State Filter & Search */}
+              {(matchedInterpreter || showAllCoordinatorCases) && (
+                <div className="px-5 sm:px-6 py-4 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                  {/* Left: Identity & Case Count */}
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs min-w-0">
+                    {matchedInterpreter ? (
+                      <>
+                        <span className="font-black text-sm text-slate-900 dark:text-white">
                           {getTransName(matchedInterpreter)}
                         </span>
-                        <span className="text-slate-300 dark:text-slate-700">·</span>
-                        <span className="font-mono text-xs font-bold text-purple-600 dark:text-purple-400 tabular-nums">
+                        <span className="text-slate-300 dark:text-slate-600">·</span>
+                        <span className="font-mono font-bold text-purple-600 dark:text-purple-400 tabular-nums">
                           {matchedInterpreter.translatorCode}
                         </span>
-                        <span className="text-slate-300 dark:text-slate-700">·</span>
-                        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
-                          {visiblePatients.length} {isSo ? 'Bukaan oo Lagugu Qoondeeyay' : 'Assigned Patients'}
+                        <span className="text-slate-300 dark:text-slate-600">·</span>
+                        <span className="text-slate-600 dark:text-slate-300">
+                          {matchedInterpreter.languagePairs.join(' · ')}
                         </span>
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                        {matchedInterpreter.languagePairs.join(' · ')}
-                        {matchedInterpreter.certificationLevel ? ` · ${matchedInterpreter.certificationLevel}` : ''}
-                      </div>
-                    </div>
+                        <span className="text-slate-300 dark:text-slate-600">·</span>
+                        <span className="font-bold text-slate-900 dark:text-white tabular-nums">
+                          {visiblePatients.length} {isSo ? 'Bukaan' : 'Assigned'}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-black text-sm text-slate-900 dark:text-white">
+                          {tr('All Agency Cases (Coordinator Mode)', 'Dhammaan Kiisaska Hay’adda (Maamulka)', 'جميع الحالات (وضع المنسق)', 'ሁሉም ጉዳዮች (የአስተባባሪ እይታ)')}
+                        </span>
+                        <span className="text-slate-300 dark:text-slate-600">·</span>
+                        <span className="font-bold text-slate-600 dark:text-slate-300 tabular-nums">
+                          {visiblePatients.length} {isSo ? 'Bukaan' : 'Patients'}
+                        </span>
+                      </>
+                    )}
                   </div>
 
-                  {visiblePatients.length > 0 && (
-                    <div className="relative w-full md:w-72 shrink-0">
-                      <Search size={14} className="absolute left-3 rtl:left-auto rtl:right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="text"
-                        value={triageSearchQuery}
-                        onChange={e => setTriageSearchQuery(e.target.value)}
-                        placeholder={isSo ? 'Ka dhex raadi bukaannadaada...' : 'Filter your assigned patients...'}
-                        className="w-full pl-9 pr-3 rtl:pl-3 rtl:pr-9 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      />
+                  {/* Right: Consultation State Segmented Filter + Search */}
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                    <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                      {(
+                        [
+                          { id: 'All', label: `${isSo ? 'Dhammaan' : 'All'} (${visiblePatients.length})` },
+                          { id: 'Waiting for Doctor', label: `${isSo ? 'Sugaya' : 'Waiting'} (${countWaiting})` },
+                          { id: 'In Consultation', label: `${isSo ? 'U Galay' : 'In Consult'} (${countInConsult})` },
+                          { id: 'Completed', label: `${isSo ? 'Dhameeyay' : 'Done'} (${countDone})` }
+                        ] as const
+                      ).map(tabOpt => (
+                        <button
+                          key={tabOpt.id}
+                          type="button"
+                          onClick={() => setConsultStateFilter(tabOpt.id)}
+                          className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                            consultStateFilter === tabOpt.id
+                              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {tabOpt.label}
+                        </button>
+                      ))}
                     </div>
-                  )}
+
+                    {visiblePatients.length > 0 && (
+                      <div className="relative w-full sm:w-60 shrink-0">
+                        <Search size={14} className="absolute left-3 rtl:left-auto rtl:right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          value={triageSearchQuery}
+                          onChange={e => setTriageSearchQuery(e.target.value)}
+                          placeholder={isSo ? 'Raadi bukaan...' : 'Filter patients...'}
+                          className="w-full pl-9 pr-3 rtl:pl-3 rtl:pr-9 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
 
-            {/* State 1: Waiting for Interpreter Code Entry */}
-            {!matchedInterpreter && !showAllCoordinatorCases && (
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 sm:p-14 text-center space-y-4">
-                <div className="w-14 h-14 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 mx-auto flex items-center justify-center">
-                  <Lock size={24} />
-                </div>
-                <div className="max-w-lg mx-auto space-y-1.5">
-                  <h4 className="text-base font-black text-slate-900 dark:text-white">
-                    {tr(
-                      'Interpreter Verification Required',
-                      'Xaqiijinta Code-ka Turjubaanka Ayaa Loo Baahan Yahay',
-                      'مطلوب التحقق من رمز المترجم',
-                      'የአስተርጓሚ ኮድ ማረጋገጫ ያስፈልጋል'
-                    )}
-                  </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    {tr(
-                      'Enter your personal interpreter code in the box above to securely load the patients assigned to you and upload clinical photos or PDF reports.',
-                      'Geli code-kaaga gaarka ah ee turjubaanka sanduuqa kore si ay kuugu soo baxaan bukaannada laguu xilsaaray, una furto daaqadda shaqada ee sawirrada iyo waraaqaha PDF/Image.',
-                      'أدخل رمز المترجم الخاص بك في الحقل أعلاه لعرض حالات المرضى المسندين إليك والبدء برفع الصور والتقارير.',
-                      'የተመደቡልዎትን ታካሚዎች ለማየት እና የሐኪም ፎቶዎችንና የPDF ሰነዶችን ለመጫን ከላይ ባለው ሳጥን ውስጥ ኮድዎን ያስገቡ።'
-                    )}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-                  {translators.slice(0, 4).map(trn => (
-                    <button
-                      key={trn.id}
-                      type="button"
-                      onClick={() => {
-                        setInterpreterCodeInput(trn.translatorCode);
-                        setActiveInterpreterCode(trn.translatorCode);
-                        setInterpreterCodeError(null);
-                      }}
-                      className="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-purple-50 hover:text-purple-700 dark:hover:bg-purple-950/50 dark:hover:text-purple-300 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
-                    >
-                      {trn.translatorCode} · {getTransName(trn)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* State 2: Assigned Interpreter Patients Grid OR Coordinator All-Cases Grid */}
+            {/* Assigned Interpreter Patients Grid OR Coordinator All-Cases Grid */}
             {(matchedInterpreter || showAllCoordinatorCases) && (
               <>
                 {filteredTriagePatients.length === 0 ? (
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-2">
+                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-2.5">
                     <FolderOpen size={28} className="mx-auto text-slate-400" />
                     <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                      {isSo ? 'Bukaan lagugu qoondeeyay lama helin' : 'No assigned patients found'}
+                      {isSo ? 'Bukaan ku habboon lama helin' : 'No matching assigned patients'}
                     </h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
                       {matchedInterpreter
                         ? (isSo
-                          ? `Turjubaanka ${getTransName(matchedInterpreter)} (${matchedInterpreter.translatorCode}) hadda bukaan looma xilsaarin ama raadintaadu waxba ma keenin.`
-                          : `No patients are currently assigned to ${getTransName(matchedInterpreter)} (${matchedInterpreter.translatorCode}) matching this filter.`)
+                          ? `Majiro bukaan u diiwaangashan ${getTransName(matchedInterpreter)} (${matchedInterpreter.translatorCode}) oo buuxiya shaandhayntan.`
+                          : `No patients assigned to ${getTransName(matchedInterpreter)} (${matchedInterpreter.translatorCode}) match your current filter.`)
                         : (isSo ? 'Ma jiraan bukaanno buuxiya raadinta.' : 'No patient records match your filter.')}
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                     {filteredTriagePatients.map(patient => {
                       const doc = doctors.find(d => d.id === patient.assignedDoctorId);
                       const trans = translators.find(t => t.id === patient.assignedTranslatorId);
@@ -1380,69 +1418,68 @@ export const Patients: React.FC = () => {
                               openInterpreterWorkspace(patient);
                             }
                           }}
-                          className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-purple-400 dark:hover:border-purple-600 p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4 cursor-pointer group text-left rtl:text-right focus:outline-none focus:ring-2 focus:ring-purple-500"
+                          className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-purple-500/50 dark:hover:border-purple-500/60 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4 cursor-pointer group text-left rtl:text-right focus:outline-none focus:ring-2 focus:ring-purple-500"
                         >
-                          <div>
-                            <div className="flex items-start justify-between gap-2">
+                          <div className="space-y-4">
+                            {/* Card Top Row: Identity + Priority */}
+                            <div className="flex items-start justify-between gap-3">
                               <div className="flex items-center gap-3 min-w-0">
                                 <img
                                   src={patient.avatarUrl || getInitialsAvatar(getPatName(patient))}
                                   alt={getPatName(patient)}
-                                  className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                                  className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                                 />
                                 <div className="min-w-0">
-                                  <div className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400 tabular-nums">
-                                    {patient.patientCode}
+                                  <div className="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+                                    {patient.patientCode} · {patient.age} {isSo ? 'Jir' : 'Yrs'}
                                   </div>
-                                  <h4 className="text-base font-black text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors truncate">
+                                  <h4 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors truncate">
                                     {getPatName(patient)}
                                   </h4>
                                 </div>
                               </div>
-                              {getPriorityBadge(getPatPriority(patient))}
-                            </div>
-
-                            <div className="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 space-y-1.5 text-xs">
-                              <div className="font-bold text-slate-800 dark:text-slate-200">
-                                {getPatSpecialty(patient)} — {getPatComplaint(patient)}
-                              </div>
-                              <div className="text-slate-500 dark:text-slate-400 line-clamp-2">
-                                {getPatSummary(patient)}
-                              </div>
-                              <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 pt-1 tabular-nums">
-                                {imgCount} {isSo ? 'Sawir' : 'Images'} · {pdfCount} PDF
+                              <div className="shrink-0">
+                                {getPriorityBadge(getPatPriority(patient))}
                               </div>
                             </div>
 
-                            <div className="mt-3 space-y-2 text-xs">
-                              <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-slate-400">{isSo ? 'Xaaladda Dhakhtarka:' : 'Doctor State:'}</span>
+                            {/* Clinical Summary (Clean unboxed typography, no nested card) */}
+                            <div className="space-y-1">
+                              <div className="text-xs font-bold text-blue-600 dark:text-blue-400 truncate">
+                                {getPatSpecialty(patient)} · {getPatComplaint(patient)}
+                              </div>
+                              <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                                {getPatSummary(patient) || (isSo ? 'Faahfaahin dheeri ah laguma qorin.' : 'Awaiting clinical summary notes.')}
+                              </p>
+                            </div>
+
+                            {/* Clean Hairline-Divided Metadata Rows */}
+                            <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800 text-xs">
+                              <div className="flex items-center justify-between py-2 gap-2">
+                                <span className="text-slate-500 dark:text-slate-400">{isSo ? 'Xaaladda Dhakhtarka' : 'Consultation State'}</span>
                                 {getConsultStateBadge(patient.interpreterConsultState)}
                               </div>
-                              <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-slate-400">{isSo ? 'Marxaladda Kiiska:' : 'Case Stage:'}</span>
-                                {getStatusBadge(patient.caseStatus)}
-                              </div>
-                              <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-slate-400">{isSo ? 'Dhakhtarka:' : 'Specialist Doctor:'}</span>
-                                <span className="font-bold text-slate-800 dark:text-slate-200 truncate max-w-[180px]">
+                              <div className="flex items-center justify-between py-2 gap-2">
+                                <span className="text-slate-500 dark:text-slate-400">{isSo ? 'Dhakhtarka' : 'Doctor'}</span>
+                                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[180px]">
                                   {doc ? getDocName(doc) : (isSo ? 'Sugaya Dhakhtar' : 'Pending Assignment')}
                                 </span>
                               </div>
-                              <div className="flex items-center justify-between py-1">
-                                <span className="text-slate-400">{isSo ? 'Turjubaanka:' : 'Medical Interpreter:'}</span>
-                                <span className="font-bold text-purple-600 dark:text-purple-400 truncate max-w-[180px]">
-                                  {trans ? `${getTransName(trans)} (${trans.translatorCode})` : getPatLangPair(patient)}
+                              <div className="flex items-center justify-between py-2 gap-2">
+                                <span className="text-slate-500 dark:text-slate-400">{isSo ? 'Luuqadda & Faylasha' : 'Pair & Files'}</span>
+                                <span className="font-medium text-slate-700 dark:text-slate-300 tabular-nums truncate max-w-[200px]">
+                                  {trans ? trans.translatorCode : getPatLangPair(patient)} · {imgCount} {isSo ? 'Sawir' : 'Img'} · {pdfCount} PDF
                                 </span>
                               </div>
                             </div>
                           </div>
 
+                          {/* Card Action Footer */}
                           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2" onClick={e => e.stopPropagation()}>
                             <button
                               type="button"
                               onClick={() => openInterpreterWorkspace(patient)}
-                              className="flex-1 flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white transition-colors whitespace-nowrap cursor-pointer"
+                              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-purple-600 dark:bg-purple-600 dark:hover:bg-purple-700 text-white transition-colors whitespace-nowrap cursor-pointer"
                             >
                               <Upload size={14} />
                               <span>{isSo ? 'Fur Daaqadda & Soo Geli Faylal' : 'Open Workspace & Upload'}</span>
@@ -1452,7 +1489,7 @@ export const Patients: React.FC = () => {
                                 type="button"
                                 onClick={() => openTriageModal(patient)}
                                 title={isSo ? 'U-qoondee Dhakhtar & Turjubaan' : 'Assign Doctor & Interpreter'}
-                                className="px-3 py-2.5 rounded-xl text-xs font-bold bg-blue-600/10 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+                                className="px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-600 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
                               >
                                 <Activity size={14} />
                               </button>
@@ -2931,9 +2968,9 @@ export const Patients: React.FC = () => {
         });
 
         return (
-          <div className="space-y-6 animate-in fade-in duration-300 pb-10">
+          <div className="space-y-5 animate-in fade-in duration-300 pb-10">
             {/* Top Breadcrumb Navigation & Primary Add Button */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
@@ -2968,462 +3005,284 @@ export const Patients: React.FC = () => {
                   <Eye size={14} />
                   <span>{tr('View Dossier', 'Eeg Gal-caafimaadka', 'عرض الملف', 'መዝገብ ይመልከቱ')}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsAddUploadOpen(prev => !prev);
-                    setUploadFeedback(null);
-                  }}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Plus size={15} />
-                  <span>{tr('Add Upload', 'Ku Dar Fayl (Add)', 'إضافة ملف', 'ፋይል ጨምር')}</span>
-                </button>
               </div>
             </div>
 
             {/* Executive Patient & Consult State Header */}
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-              <div className="bg-gradient-to-r from-slate-900 via-purple-950 to-slate-900 text-white p-5 sm:p-7 border-b border-slate-800">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-                  <div className="flex items-start sm:items-center gap-4 min-w-0">
-                    <img
-                      src={activeInterpreterPatient.avatarUrl || getInitialsAvatar(getPatName(activeInterpreterPatient))}
-                      alt={getPatName(activeInterpreterPatient)}
-                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-purple-400/40 shadow-lg shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="px-2.5 py-0.5 rounded-md bg-purple-500/20 border border-purple-400/30 font-mono font-bold text-purple-200 tabular-nums">
-                          {activeInterpreterPatient.patientCode}
-                        </span>
-                        {getPriorityBadge(getPatPriority(activeInterpreterPatient))}
-                        {getStatusBadge(workingCaseStatus)}
-                      </div>
-                      <h2 className="text-xl sm:text-2xl font-black text-white mt-2 tracking-tight">
-                        {getPatName(activeInterpreterPatient)}
-                      </h2>
-                      <p className="text-xs sm:text-sm text-slate-300 mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                        <span>{activeInterpreterPatient.age} {isSo ? 'Jir' : 'Yrs'} · {activeInterpreterPatient.gender}</span>
-                        <span className="text-slate-500">·</span>
-                        <span className="text-blue-300 font-semibold">{getPatSpecialty(activeInterpreterPatient)}</span>
-                        <span className="text-slate-500">·</span>
-                        <span className="text-purple-300 font-semibold">{getPatLangPair(activeInterpreterPatient)}</span>
-                        {patDoc && (
-                          <>
-                            <span className="text-slate-500">·</span>
-                            <span>{isSo ? 'Dhakhtarka:' : 'Doctor:'} {getDocName(patDoc)}</span>
-                          </>
-                        )}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Quick Consultation State Badge & Add Trigger */}
-                  <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-2.5 shrink-0">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      {tr('Consultation State', 'Xaaladda Bukaanka', 'حالة المعاينة', 'የምክክር ሁኔታ')}
-                    </div>
-                    <div className="bg-white/10 backdrop-blur-sm px-3.5 py-2 rounded-xl border border-white/15 text-xs font-extrabold text-white">
-                      {getConsultStateLabel(workingConsultState)}
-                    </div>
-                    {patTrans && (
-                      <div className="text-[11px] font-mono text-purple-300 tabular-nums">
-                        {getTransName(patTrans)} · {patTrans.translatorCode}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Feedback Banner */}
-              {uploadFeedback && !(isAddUploadOpen && uploadFeedback.type === 'error') && (
-                <div className="px-5 sm:px-7 pt-5">
-                  <div
-                    className={`p-3.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border ${
-                      uploadFeedback.type === 'success'
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      {uploadFeedback.type === 'success' ? <CheckCircle2 size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
-                      <span>{uploadFeedback.message}</span>
-                    </div>
-                    <button type="button" onClick={() => setUploadFeedback(null)} className="p-1 rounded-lg hover:bg-black/5 cursor-pointer">
-                      <X size={14} />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* MAIN 12-COLUMN PAGE BODY */}
-              <div className="p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* LEFT COLUMN (5/12): Consultation State Dropdown, Workflow Stage, Patient Brief & Translation Notes */}
-                <form onSubmit={handleSaveInterpreterWork} className="lg:col-span-5 space-y-5">
-                  {/* Consultation State & Stage Controls */}
-                  <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-4">
-                    <h4 className="text-xs font-black uppercase tracking-wider text-purple-700 dark:text-purple-400 flex items-center gap-2">
-                      <Activity size={16} />
-                      <span>{tr('Consultation State & Case Status', 'Xaaladda Bukaanka & Heerka Kiiska', 'حالة المعاينة ومسار الملف', 'የምክክር ሁኔታ እና የጉዳይ ደረጃ')}</span>
-                    </h4>
-
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1.5">
-                        {tr(
-                          'Doctor Consultation State *',
-                          'Xaaladda La-kulanka Dhakhtarka *',
-                          'حالة المعاينة مع الطبيب *',
-                          'የሐኪም ምክክር ሁኔታ *'
-                        )}
-                      </label>
-                      <select
-                        value={workingConsultState}
-                        onChange={e => setWorkingConsultState(e.target.value as InterpreterConsultState)}
-                        className="w-full px-3.5 py-2.5 text-sm font-bold rounded-xl border border-purple-300 dark:border-purple-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      >
-                        {INTERPRETER_CONSULT_STATES.map(st => (
-                          <option key={st} value={st}>
-                            {getConsultStateLabel(st)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1.5">
-                        {tr('Overall Triage Stage', 'Marxaladda Guud ee Kiiska', 'المرحلة العامة للملف', 'አጠቃላይ የጉዳይ ደረጃ')}
-                      </label>
-                      <select
-                        value={workingCaseStatus}
-                        onChange={e => setWorkingCaseStatus(e.target.value as CaseStatus)}
-                        className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      >
-                        {CASE_STATUSES.map(st => (
-                          <option key={st} value={st}>{st}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1.5">
-                        {tr(
-                          'Case Description & Interpreter Clinical Notes',
-                          'Faahfaahinta Guud & Qoraalka Turjumaadda',
-                          'الوصف العام وملاحظات المترجم السريرية',
-                          'አጠቃላይ መግለጫ እና የአስተርጓሚ ማስታወሻ'
-                        )}
-                      </label>
-                      <textarea
-                        rows={5}
-                        value={workingTranslationNotes}
-                        onChange={e => setWorkingTranslationNotes(e.target.value)}
-                        placeholder={tr(
-                          'Enter overall translated medical findings, doctor consultation notes, and patient instructions...',
-                          'Ku qor warbixinta la turjumay ee dhakhtarka, faahfaahinta xaaladda bukaanka, iyo tilmaamaha muhiimka ah...',
-                          'أدخل ملخص الترجمة الطبية وملاحظات استشارة الطبيب...',
-                          'የተተረጎመውን የህክምና ማጠቃለያ እና የምክክር ማስታወሻ እዚህ ይጻፉ...'
-                        )}
-                        className="w-full px-3.5 py-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white leading-relaxed focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition-colors cursor-pointer"
-                    >
-                      <CheckCircle2 size={15} />
-                      <span>{tr('Save State & Description Notes', 'Kaydi Xaaladda & Faahfaahinta', 'حفظ الحالة والملاحظات', 'ሁኔታውን እና ማስታወሻውን አስቀምጥ')}</span>
-                    </button>
-                  </div>
-
-                  {/* Patient Clinical Brief */}
-                  <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-3.5 text-xs">
-                    <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2.5">
-                      <h4 className="font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-2">
-                        <HeartPulse size={15} className="text-blue-600 dark:text-blue-400" />
-                        <span>{tr('Patient Clinical Snapshot', 'Xogta Caafimaadka Bukaanka', 'ملخص الحالة السريرية', 'የታካሚው ክሊኒካዊ መረጃ')}</span>
-                      </h4>
-                      <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                        {activeInterpreterPatient.bloodGroup}
+            <div className="bg-slate-900 text-white rounded-2xl border border-slate-800 p-5 sm:p-7 shadow-sm">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div className="flex items-start sm:items-center gap-4 min-w-0">
+                  <img
+                    src={activeInterpreterPatient.avatarUrl || getInitialsAvatar(getPatName(activeInterpreterPatient))}
+                    alt={getPatName(activeInterpreterPatient)}
+                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border border-slate-700 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-mono font-bold text-purple-300 tabular-nums">
+                        {activeInterpreterPatient.patientCode}
                       </span>
+                      <span className="text-slate-600">·</span>
+                      {getPriorityBadge(getPatPriority(activeInterpreterPatient))}
+                      {getStatusBadge(workingCaseStatus)}
                     </div>
-
-                    <div>
-                      <div className="text-[11px] font-bold uppercase text-slate-400">
-                        {tr('Chief Complaint', 'Cabashada Bukaanka', 'الشكوى الرئيسية', 'ዋና ቅሬታ')}
-                      </div>
-                      <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
-                        {getPatComplaint(activeInterpreterPatient)}
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="text-[11px] font-bold uppercase text-slate-400">
-                        {tr('Medical History', 'Taariikhda Xanuunka', 'التاريخ المرضي', 'የህክምና ታሪክ')}
-                      </div>
-                      <p className="mt-1 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70 text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-                        {getPatSummary(activeInterpreterPatient) || (isSo ? 'Xog dheeri ah lama qorin.' : 'No clinical summary recorded.')}
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70">
-                        <div className="text-[10px] font-bold uppercase text-slate-400">{isSo ? 'Telefoonka' : 'Phone'}</div>
-                        <div className="font-mono font-bold text-slate-900 dark:text-white mt-0.5">{activeInterpreterPatient.phone}</div>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-700/70">
-                        <div className="text-[10px] font-bold uppercase text-rose-500">{isSo ? 'Xasaasiyadda' : 'Allergies'}</div>
-                        <div className="font-bold text-rose-600 dark:text-rose-400 mt-0.5 truncate">
-                          {activeInterpreterPatient.allergies || (isSo ? 'Majiro' : 'None Known')}
-                        </div>
-                      </div>
-                    </div>
+                    <h2 className="text-xl sm:text-2xl font-black text-white mt-1.5 tracking-tight">
+                      {getPatName(activeInterpreterPatient)}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-300 mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <span>{activeInterpreterPatient.age} {isSo ? 'Jir' : 'Yrs'} · {activeInterpreterPatient.gender}</span>
+                      <span className="text-slate-600">·</span>
+                      <span className="text-blue-300 font-semibold">{getPatSpecialty(activeInterpreterPatient)}</span>
+                      <span className="text-slate-600">·</span>
+                      <span className="text-purple-300 font-semibold">{getPatLangPair(activeInterpreterPatient)}</span>
+                      {patDoc && (
+                        <>
+                          <span className="text-slate-600">·</span>
+                          <span>{isSo ? 'Dhakhtarka:' : 'Doctor:'} {getDocName(patDoc)}</span>
+                        </>
+                      )}
+                    </p>
                   </div>
-                </form>
+                </div>
 
-                {/* RIGHT COLUMN (7/12): Uploaded Diagnostic Images & Documents + Inline Previewer */}
-                <div className="lg:col-span-7 space-y-5">
-                  <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h4 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-                          <FolderOpen size={17} className="text-purple-600 dark:text-purple-400" />
-                          <span>{tr('Uploaded Diagnostic Images & PDF Documents', 'Sawirrada & Waraaqaha La Soo Geliyay', 'الصور والوثائق الطبية المرفوعة', 'የተጫኑ የምርመራ ምስሎች እና PDF ሰነዶች')}</span>
-                        </h4>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                          {allAttachments.length} {isSo ? 'Fayl ayaa ku keydsan bukaankan' : 'files attached to this clinical dossier'}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg text-[11px] font-bold">
-                          {(['All', 'Images', 'PDFs'] as const).map(f => (
-                            <button
-                              key={f}
-                              type="button"
-                              onClick={() => setAttachmentFilter(f)}
-                              className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                                attachmentFilter === f
-                                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                              }`}
-                            >
-                              {f === 'All'
-                                ? `${isSo ? 'Dhammaan' : 'All'} (${allAttachments.length})`
-                                : f === 'Images'
-                                ? `${isSo ? 'Sawirro' : 'Images'} (${allAttachments.filter(a => a.fileType === 'image').length})`
-                                : `PDF (${allAttachments.filter(a => a.fileType === 'pdf').length})`}
-                            </button>
-                          ))}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setIsAddUploadOpen(true)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          <Plus size={14} />
-                          <span>{tr('Add', 'Ku Dar', 'إضافة', 'ጨምር')}</span>
-                        </button>
-                      </div>
+                {/* Quick Consultation State Selector */}
+                <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-2 shrink-0 border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-800">
+                  <label
+                    htmlFor="header-consult-state-select"
+                    className="text-[11px] font-bold uppercase tracking-wider text-slate-400"
+                  >
+                    {tr('Consultation State', 'Xaaladda Bukaanka', 'حالة المعاينة', 'የምክክር ሁኔታ')}
+                  </label>
+                  <select
+                    id="header-consult-state-select"
+                    value={workingConsultState}
+                    onChange={e => handleConsultStateChange(e.target.value as InterpreterConsultState)}
+                    className="bg-slate-800 hover:bg-slate-800/90 px-3.5 py-2 rounded-xl border border-slate-700 text-xs font-extrabold text-white focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer"
+                  >
+                    {INTERPRETER_CONSULT_STATES.map(st => (
+                      <option key={st} value={st} className="bg-slate-900 text-white">
+                        {getConsultStateLabel(st)}
+                      </option>
+                    ))}
+                  </select>
+                  {patTrans && (
+                    <div className="text-[11px] font-mono text-slate-400 tabular-nums">
+                      {getTransName(patTrans)} · {patTrans.translatorCode}
                     </div>
-
-                    {filteredAttachments.length === 0 ? (
-                      <div className="p-10 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-center space-y-3">
-                        <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 mx-auto flex items-center justify-center">
-                          <FilePlus2 size={22} />
-                        </div>
-                        <div className="space-y-1">
-                          <div className="text-sm font-bold text-slate-900 dark:text-white">
-                            {isSo ? 'Weli wax fayl ah looma soo gelin bukaankan' : 'No diagnostic images or documents uploaded yet'}
-                          </div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                            {isSo
-                              ? 'Riix badhanka "Ku Dar Fayl (Add)" si aad u doorato Diagnostic Modality, Sawir ama Document PDF ah, iyo faahfaahinta.'
-                              : 'Click the "+ Add Upload" button to choose a Diagnostic Modality, select Image or PDF Document, attach the file, and enter a description.'}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setIsAddUploadOpen(true)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white transition-colors cursor-pointer"
-                        >
-                          <Plus size={14} />
-                          <span>{tr('Add First Diagnostic File', 'Ku Dar Faylkii Ugu Horreeyay', 'إضافة أول ملف تشخيصي', 'የመጀመሪያውን ፋይል ጨምር')}</span>
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        {filteredAttachments.map(att => (
-                          <div
-                            key={att.id}
-                            className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="flex items-start gap-3 min-w-0">
-                                {att.fileType === 'image' && att.dataUrl ? (
-                                  <img
-                                    src={att.dataUrl}
-                                    alt={att.fileName}
-                                    onClick={() => handlePreviewAttachment(att)}
-                                    className="w-14 h-14 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0 cursor-pointer hover:opacity-90"
-                                  />
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => handlePreviewAttachment(att)}
-                                    className="w-14 h-14 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0 cursor-pointer hover:bg-rose-500/20"
-                                  >
-                                    <FileText size={22} />
-                                  </button>
-                                )}
-                                <div className="min-w-0">
-                                  <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
-                                    {att.fileName}
-                                  </div>
-                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 tabular-nums">
-                                    <span className="font-bold text-purple-600 dark:text-purple-400">{att.category}</span>
-                                    <span>·</span>
-                                    <span>{att.fileType === 'image' ? 'Image' : 'PDF Document'}</span>
-                                    <span>·</span>
-                                    <span className="font-mono">{formatFileSize(att.fileSizeBytes)}</span>
-                                    <span>·</span>
-                                    <span>{new Date(att.uploadedAt).toLocaleDateString()}</span>
-                                    {att.uploadedByCode && (
-                                      <>
-                                        <span>·</span>
-                                        <span className="font-mono">{att.uploadedByCode}</span>
-                                      </>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => handlePreviewAttachment(att)}
-                                  title={isSo ? 'Eeg / Furi' : 'Preview'}
-                                  className="p-2 rounded-lg text-slate-500 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                                >
-                                  <Eye size={15} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDownloadAttachment(att)}
-                                  title={isSo ? 'Soo Deji' : 'Download'}
-                                  className="p-2 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                                >
-                                  <Download size={15} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteAttachment(att)}
-                                  title={isSo ? 'Tirtir' : 'Delete'}
-                                  className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                                >
-                                  <Trash2 size={15} />
-                                </button>
-                              </div>
-                            </div>
-
-                            {att.notes && (
-                              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
-                                {att.notes}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Inline Image & PDF Previewer */}
-                    {previewAttachment && (
-                      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-800 space-y-3">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <div className="font-bold text-slate-900 dark:text-white truncate">
-                            {previewAttachment.attachment.fileName} · {previewAttachment.attachment.category}
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadAttachment(previewAttachment.attachment)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold text-[11px] hover:bg-blue-700 cursor-pointer"
-                            >
-                              <Download size={12} />
-                              <span>{isSo ? 'Soo Deji' : 'Download'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setPreviewAttachment(null)}
-                              className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 cursor-pointer"
-                            >
-                              <X size={14} />
-                            </button>
-                          </div>
-                        </div>
-
-                        {previewAttachment.attachment.fileType === 'image' ? (
-                          <div className="rounded-xl bg-slate-100 dark:bg-slate-950 p-2 flex items-center justify-center">
-                            <img
-                              src={previewAttachment.url}
-                              alt={previewAttachment.attachment.fileName}
-                              className="max-h-96 w-auto rounded-lg object-contain"
-                            />
-                          </div>
-                        ) : (
-                          <iframe
-                            src={previewAttachment.url}
-                            title={previewAttachment.attachment.fileName}
-                            className="w-full h-96 rounded-xl border border-slate-200 dark:border-slate-700 bg-white"
-                          />
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  )}
                 </div>
               </div>
 
-              {/* Page Footer Bar */}
-              <div className="px-5 sm:px-7 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>
-                    {tr(
-                      'Diagnostic images, PDF documents, and consultation states are saved directly to the patient dossier.',
-                      'Sawirrada baadhitaanka, waraaqaha PDF, iyo xaaladda bukaanka si toos ah ayaa loogu kaydiyaa gal-caafimaadka.',
-                      'يتم حفظ الصور التشخيصية ومستندات PDF وحالة المعاينة مباشرة في ملف المريض.',
-                      'የምርመራ ምስሎች፣ የPDF ሰነዶች እና የምክክር ሁኔታዎች በቀጥታ በታካሚው መዝገብ ውስጥ ይቀመጣሉ።'
-                    )}
-                  </span>
+              {/* Integrated Clinical Information Strip (Blood Group & Phone) */}
+              <div className="mt-5 pt-5 border-t border-slate-800 grid grid-cols-2 gap-4 text-xs">
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {isSo ? 'Nooca Dhiigga' : 'Blood Group'}
+                  </div>
+                  <div className="font-mono font-extrabold text-rose-400 mt-0.5 text-sm">
+                    {activeInterpreterPatient.bloodGroup}
+                  </div>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={closeInterpreterWorkspace}
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors cursor-pointer"
-                >
-                  {tr('Return to Case Triage', 'Ku Noqo Liiska Bukaannadaada', 'العودة إلى فرز الحالات', 'ወደ ልየታ ዝርዝር ተመለስ')}
-                </button>
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {isSo ? 'Telefoonka' : 'Phone'}
+                  </div>
+                  <div className="font-mono font-bold text-white mt-0.5 tabular-nums">
+                    {activeInterpreterPatient.phone}
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* POP-UP MODAL: ADD DIAGNOSTIC PHOTO OR DOCUMENT */}
-            {isAddUploadOpen && (
+            {/* Feedback Banner */}
+            {uploadFeedback && !(isAddUploadOpen && uploadFeedback.type === 'error') && (
+              <div
+                className={`p-3.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border ${
+                  uploadFeedback.type === 'success'
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {uploadFeedback.type === 'success' ? <CheckCircle2 size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
+                  <span>{uploadFeedback.message}</span>
+                </div>
+                <button type="button" onClick={() => setUploadFeedback(null)} className="p-1 rounded-lg hover:bg-black/5 cursor-pointer">
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
+            {/* MAIN WORKSPACE BODY: Uploaded Diagnostic Images & Documents + Inline Previewer */}
+            <div className="space-y-5">
+              <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div>
+                      <h4 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                        <FolderOpen size={17} className="text-purple-600 dark:text-purple-400" />
+                        <span>{tr('Uploaded Diagnostic Images & PDF Documents', 'Sawirrada & Waraaqaha La Soo Geliyay', 'الصور والوثائق الطبية المرفوعة', 'የተጫኑ የምርመራ ምስሎች እና PDF ሰነዶች')}</span>
+                      </h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                        {allAttachments.length} {isSo ? 'Fayl ayaa ku keydsan bukaankan' : 'files attached to this clinical dossier'}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
+                        {(['All', 'Images', 'PDFs'] as const).map(f => (
+                          <button
+                            key={f}
+                            type="button"
+                            onClick={() => setAttachmentFilter(f)}
+                            className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                              attachmentFilter === f
+                                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            {f === 'All'
+                              ? `${isSo ? 'Dhammaan' : 'All'} (${allAttachments.length})`
+                              : f === 'Images'
+                              ? `${isSo ? 'Sawirro' : 'Images'} (${allAttachments.filter(a => a.fileType === 'image').length})`
+                              : `PDF (${allAttachments.filter(a => a.fileType === 'pdf').length})`}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsAddUploadOpen(true);
+                          setUploadFeedback(null);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Plus size={15} />
+                        <span>{tr('Add Upload', 'Ku Dar Fayl', 'إضافة ملف', 'ፋይል ጨምር')}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {filteredAttachments.length === 0 ? (
+                    <div className="py-12 px-4 text-center space-y-3">
+                      <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 mx-auto flex items-center justify-center">
+                        <FilePlus2 size={22} />
+                      </div>
+                      <div className="space-y-1">
+                        <div className="text-sm font-bold text-slate-900 dark:text-white">
+                          {isSo ? 'Weli wax fayl ah looma soo gelin bukaankan' : 'No diagnostic images or documents uploaded yet'}
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+                          {isSo
+                            ? 'Riix badhanka "Ku Dar Fayl" ee kore si aad u doorato Diagnostic Modality, Sawir ama Document PDF ah, iyo faahfaahinta.'
+                            : 'Use the "+ Add Upload" button above to choose a Diagnostic Modality, select Image or PDF Document, attach the file, and enter a description.'}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {filteredAttachments.map(att => (
+                        <div
+                          key={att.id}
+                          className="py-4 first:pt-0 last:pb-0 space-y-2.5 text-xs"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-start gap-3 min-w-0">
+                              {att.fileType === 'image' && att.dataUrl ? (
+                                <img
+                                  src={att.dataUrl}
+                                  alt={att.fileName}
+                                  onClick={() => handlePreviewAttachment(att)}
+                                  className="w-14 h-14 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0 cursor-pointer hover:opacity-90"
+                                />
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handlePreviewAttachment(att)}
+                                  className="w-14 h-14 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0 cursor-pointer hover:bg-rose-500/20"
+                                >
+                                  <FileText size={22} />
+                                </button>
+                              )}
+                              <div className="min-w-0">
+                                <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                                  {att.fileName}
+                                </div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 tabular-nums">
+                                  <span className="font-bold text-purple-600 dark:text-purple-400">{att.category}</span>
+                                  <span>·</span>
+                                  <span>{att.fileType === 'image' ? 'Image' : 'PDF Document'}</span>
+                                  <span>·</span>
+                                  <span className="font-mono">{formatFileSize(att.fileSizeBytes)}</span>
+                                  <span>·</span>
+                                  <span>{new Date(att.uploadedAt).toLocaleDateString()}</span>
+                                  {att.uploadedByCode && (
+                                    <>
+                                      <span>·</span>
+                                      <span className="font-mono">{att.uploadedByCode}</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handlePreviewAttachment(att)}
+                                title={isSo ? 'Eeg / Furi' : 'Preview'}
+                                className="p-2 rounded-lg text-slate-500 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                              >
+                                <Eye size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadAttachment(att)}
+                                title={isSo ? 'Soo Deji' : 'Download'}
+                                className="p-2 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                              >
+                                <Download size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAttachment(att)}
+                                title={isSo ? 'Tirtir' : 'Delete'}
+                                className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </div>
+
+                          {att.notes && (
+                            <p className="text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line pl-[68px] rtl:pl-0 rtl:pr-[68px]">
+                              {att.notes}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                </div>
+              </div>
+
+            {/* POP-UP MODAL: ADD DIAGNOSTIC PHOTO OR DOCUMENT (Portaled to document.body above header/sidebar) */}
+            {isAddUploadOpen && typeof document !== 'undefined' && createPortal(
               <div
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="interpreter-upload-modal-title"
+                dir={isAr ? 'rtl' : 'ltr'}
                 onClick={e => {
                   if (e.target === e.currentTarget && !isUploadingFile) {
                     setIsAddUploadOpen(false);
                   }
                 }}
-                className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-200"
+                className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
               >
                 <form
                   onSubmit={handleConfirmUploadSection}
-                  className="w-full max-w-2xl max-h-[90vh] flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+                  className="w-full max-w-2xl max-h-[88vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
                 >
                   {/* Pop-up Header */}
                   <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
@@ -3651,7 +3510,133 @@ export const Patients: React.FC = () => {
                     </button>
                   </div>
                 </form>
-              </div>
+              </div>,
+              document.body
+            )}
+            {/* POP-UP MODAL: DIAGNOSTIC IMAGE & PDF VIEWER (Portaled to document.body above header/sidebar) */}
+            {previewAttachment && typeof document !== 'undefined' && createPortal(
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="interpreter-preview-modal-title"
+                dir={isAr ? 'rtl' : 'ltr'}
+                onClick={e => {
+                  if (e.target === e.currentTarget) {
+                    setPreviewAttachment(null);
+                  }
+                }}
+                className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
+              >
+                <div className="w-full max-w-4xl max-h-[90vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+                  {/* Viewer Modal Header */}
+                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                          previewAttachment.attachment.fileType === 'image'
+                            ? 'bg-purple-600 text-white'
+                            : 'bg-rose-600 text-white'
+                        }`}
+                      >
+                        {previewAttachment.attachment.fileType === 'image' ? (
+                          <FileImage size={19} />
+                        ) : (
+                          <FileText size={19} />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h3
+                          id="interpreter-preview-modal-title"
+                          className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate"
+                        >
+                          {previewAttachment.attachment.fileName}
+                        </h3>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                          <span className="font-bold text-purple-600 dark:text-purple-400">
+                            {previewAttachment.attachment.category}
+                          </span>
+                          <span>·</span>
+                          <span>{previewAttachment.attachment.fileType === 'image' ? 'Image' : 'PDF Document'}</span>
+                          <span>·</span>
+                          <span className="font-mono">{formatFileSize(previewAttachment.attachment.fileSizeBytes)}</span>
+                          <span>·</span>
+                          <span>{new Date(previewAttachment.attachment.uploadedAt).toLocaleDateString()}</span>
+                          {previewAttachment.attachment.uploadedByCode && (
+                            <>
+                              <span>·</span>
+                              <span className="font-mono">{previewAttachment.attachment.uploadedByCode}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadAttachment(previewAttachment.attachment)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Download size={14} />
+                        <span className="hidden sm:inline">{isSo ? 'Soo Deji' : 'Download'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewAttachment(null)}
+                        className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                        aria-label="Close preview modal"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Viewer Modal Body */}
+                  <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
+                    {previewAttachment.attachment.fileType === 'image' ? (
+                      <div className="rounded-2xl bg-slate-950 p-3 sm:p-5 flex items-center justify-center min-h-[300px]">
+                        <img
+                          src={previewAttachment.url}
+                          alt={previewAttachment.attachment.fileName}
+                          className="max-h-[60vh] w-auto rounded-xl object-contain shadow-lg"
+                        />
+                      </div>
+                    ) : (
+                      <iframe
+                        src={previewAttachment.url}
+                        title={previewAttachment.attachment.fileName}
+                        className="w-full h-[62vh] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white"
+                      />
+                    )}
+
+                    {previewAttachment.attachment.notes && (
+                      <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          {tr('Clinical Description & Notes', 'Faahfaahinta & Qoraalka Faylka', 'الوصف الطبي والملاحظات', 'የፋይሉ መግለጫ እና ማስታወሻ')}
+                        </div>
+                        <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                          {previewAttachment.attachment.notes}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Viewer Modal Footer */}
+                  <div className="px-5 sm:px-6 py-3.5 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 text-xs">
+                    <span className="text-slate-500 dark:text-slate-400 truncate">
+                      {activeInterpreterPatient.patientCode} · {getPatName(activeInterpreterPatient)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewAttachment(null)}
+                      className="px-5 py-2 rounded-xl font-bold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {tr('Close', 'Xir', 'إغلاق', 'ዝጋ')}
+                    </button>
+                  </div>
+                </div>
+              </div>,
+              document.body
             )}
           </div>
         );
