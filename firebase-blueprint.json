@@ -17,7 +17,8 @@
         "caseStatus": { "type": "string", "enum": ["Pending Triage", "Assigned", "In Translation", "Under Medical Review", "Consultation Scheduled", "Completed", "Archived"] },
         "interpreterConsultState": { "type": "string", "enum": ["Waiting for Doctor", "In Consultation", "Completed"] },
         "interpreterTranslationNotes": { "type": "string", "maxLength": 5000 },
-        "medicalAttachments": { "type": "array", "description": "Uploaded doctor photos, clinical imaging, and patient PDF/image documents" }
+        "careDepartments": { "type": "array", "description": "Medical specialty department tracks visited by this patient (e.g., Cardiology, Dental, Ophthalmology)" },
+        "medicalAttachments": { "type": "array", "description": "Uploaded doctor photos, prescriptions, diagnostic answers, and PDF/image documents tagged by medical department" }
       },
       "required": ["patientCode", "firstName", "lastName", "caseStatus"]
     },

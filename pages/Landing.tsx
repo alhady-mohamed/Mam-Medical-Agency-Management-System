@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import heroCareImg from '../src/assets/images/hero_medibridge_care_1794587794059.jpg';
-import heroDoctorImg from '../src/assets/images/hero_specialist_doctor_1794608780732.jpg';
+import heroDoctorImg from '../src/assets/images/Dr abdilaahi.webp';
 import aboutLeadershipImg from '../src/assets/images/about_clinical_leadership_1794588331049.jpg';
 import triageScanImg from '../src/assets/images/specialty_clinical_triage_1794587793665.jpg';
 import interpreterConsultImg from '../src/assets/images/bilingual_interpreter_care_1794587793831.jpg';

@@ -122,13 +122,16 @@ export function formatFileSize(bytes: number): string {
 
 export async function processPatientUploadFile(params: {
   file: File;
+  batchId?: string;
+  title?: string;
+  department?: string;
   category: PatientAttachmentCategory;
   notes?: string;
   existingAttachments?: PatientMedicalAttachment[];
   uploadedByCode?: string;
   uploadedByName?: string;
 }): Promise<{ attachment: PatientMedicalAttachment; storedInCloud: boolean }> {
-  const { file, category, notes, existingAttachments = [], uploadedByCode, uploadedByName } = params;
+  const { file, batchId, title, department, category, notes, existingAttachments = [], uploadedByCode, uploadedByName } = params;
   const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
   const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name);
 
@@ -155,10 +158,13 @@ export async function processPatientUploadFile(params: {
 
   const attachment: PatientMedicalAttachment = {
     id,
+    ...(batchId?.trim() ? { batchId: batchId.trim() } : {}),
+    ...(title?.trim() ? { title: title.trim() } : {}),
     fileName: file.name,
     fileType: isPdf ? 'pdf' : 'image',
     mimeType: isPdf ? 'application/pdf' : (isImage ? 'image/jpeg' : file.type),
     fileSizeBytes: file.size,
+    ...(department?.trim() ? { department: department.trim() } : {}),
     category,
     notes: notes?.trim() || undefined,
     ...(canEmbedInDoc ? { dataUrl } : {}),

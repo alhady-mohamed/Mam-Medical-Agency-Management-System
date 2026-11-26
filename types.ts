@@ -225,6 +225,7 @@ export interface Patient {
   offlineSyncedAt?: string;
   interpreterTranslationNotes?: string;
   interpreterConsultState?: InterpreterConsultState;
+  careDepartments?: PatientDepartmentVisit[];
   medicalAttachments?: PatientMedicalAttachment[];
 }
 
@@ -233,14 +234,27 @@ export type InterpreterConsultState =
   | 'In Consultation'
   | 'Completed';
 
+export interface PatientDepartmentVisit {
+  id: string;
+  department: string;
+  doctorName?: string;
+  consultState: InterpreterConsultState;
+  notes?: string;
+  addedAt: string;
+  addedByCode?: string;
+}
+
 export type PatientAttachmentCategory =
+  | 'Doctor Photo & Clinical Notes'
+  | 'Prescription & Medications'
+  | 'Diagnostic Results & Answers'
   | 'Laboratory - Hematology'
   | 'Laboratory - Biochemistry'
-  | 'Radiology - MRI / CT'
+  | 'Radiology - MRI / CT / X-Ray'
   | 'Cardiology - Echo / ECG'
+  | 'Dental / Eye / Specialist Imaging'
   | 'Pathology & Biopsy'
   | 'Doctor Photo & Prescription'
-  | 'Doctor Photo'
   | 'Clinical Scan / Imaging'
   | 'Medical Document (PDF)'
   | 'Translated Dossier'
@@ -248,10 +262,13 @@ export type PatientAttachmentCategory =
 
 export interface PatientMedicalAttachment {
   id: string;
+  batchId?: string;
+  title?: string;
   fileName: string;
   fileType: 'image' | 'pdf';
   mimeType: string;
   fileSizeBytes: number;
+  department?: string;
   category: PatientAttachmentCategory;
   notes?: string;
   dataUrl?: string;
