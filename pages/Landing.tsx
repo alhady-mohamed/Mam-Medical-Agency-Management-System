@@ -1,10 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
-import heroCareImg from '../src/assets/images/hero_medibridge_care_1794587794059.jpg';
 import heroDoctorImg from '../src/assets/images/Dr abdilaahi.webp';
 import aboutLeadershipImg from '../src/assets/images/about_clinical_leadership_1794588331049.jpg';
 import triageScanImg from '../src/assets/images/specialty_clinical_triage_1794587793665.jpg';
 import interpreterConsultImg from '../src/assets/images/bilingual_interpreter_care_1794587793831.jpg';
+import cardiologyShowcaseImg from '../src/assets/images/cardiology_heart_care_1795691769417.jpg';
+import neurosurgeryShowcaseImg from '../src/assets/images/neurosurgery_spine_care_1795691772183.jpg';
+import oncologyShowcaseImg from '../src/assets/images/oncology_hematology_lab_1795691770500.jpg';
+import orthopedicsShowcaseImg from '../src/assets/images/orthopedics_joint_care_1795691785227.jpg';
+import nephrologyShowcaseImg from '../src/assets/images/nephrology_kidney_care_1795691772085.jpg';
+import internalDiagnosticsShowcaseImg from '../src/assets/images/internal_diagnostics_care_1795691771703.jpg';
 import { useData } from '../services/dataService';
 import { LanguageSelector, MobileLanguagePicker } from '../components/LanguageSelector';
 import { ThemeDropdown } from '../components/ThemeDropdown';
@@ -435,7 +440,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
     {
       key: 'Cardiology',
       icon: HeartPulse,
-      img: triageScanImg,
+      img: cardiologyShowcaseImg,
       objPos: 'object-center',
       title: tr('Cardiology & Heart Care', 'Wadnaha & Xididdada', 'أمراض وجراحة القلب', 'የልብ እና የደም ቧንቧ ህክምና'),
       hubs: tr('Istanbul · Addis Ababa · Nairobi', 'Istanbuul · Addis Ababa · Nayroobi', 'إسطنبول · أديس أبابا · نيروبي', 'ኢስታንቡል · አዲስ አበባ · ናይሮቢ')
@@ -443,23 +448,23 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
     {
       key: 'Neurosurgery',
       icon: Activity,
-      img: heroCareImg,
-      objPos: 'object-top',
+      img: neurosurgeryShowcaseImg,
+      objPos: 'object-center',
       title: tr('Neurosurgery & Spine', 'Maskaxda & Laf-dhabarta', 'جراحة الأعصاب والعمود الفقري', 'የነርቭ እና የአከርካሪ ቀዶ ጥገና'),
       hubs: tr('Istanbul · Dubai', 'Istanbuul · Dubai', 'إسطنبول · دبي', 'ኢስታንቡል · ዱባይ')
     },
     {
       key: 'Oncology',
       icon: FlaskConical,
-      img: aboutLeadershipImg,
-      objPos: 'object-center',
+      img: oncologyShowcaseImg,
+      objPos: 'object-top',
       title: tr('Oncology & Hematology', 'Kansarka & Dhiigga', 'الأورام وأمراض الدم', 'የካንሰር እና የደም ህክምና'),
       hubs: tr('Nairobi · Istanbul · Dubai', 'Nayroobi · Istanbuul · Dubai', 'نيروبي · إسطنبول · دبي', 'ናይሮቢ · ኢስታንቡል · ዱባይ')
     },
     {
       key: 'Orthopedics',
       icon: ShieldCheck,
-      img: interpreterConsultImg,
+      img: orthopedicsShowcaseImg,
       objPos: 'object-top',
       title: tr('Orthopedics & Joint Care', 'Lafaha & Kala-goysyada', 'جراحة العظام والمفاصل', 'የአጥንት እና የመገጣጠሚያ ቀዶ ጥገና'),
       hubs: tr('Addis Ababa · Nairobi · Istanbul', 'Addis Ababa · Nayroobi · Istanbuul', 'أديس أبابا · نيروبي · إسطنبول', 'አዲስ አበባ · ናይሮቢ · ኢስታንቡል')
@@ -467,7 +472,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
     {
       key: 'Nephrology',
       icon: Stethoscope,
-      img: triageScanImg,
+      img: nephrologyShowcaseImg,
       objPos: 'object-top',
       title: tr('Nephrology & Transplant', 'Kalyaha & Ku-tallaalidda', 'أمراض وزراعة الكلى', 'የኩላሊት እና ንቅለ ተከላ'),
       hubs: tr('Istanbul · Dubai · Nairobi', 'Istanbuul · Dubai · Nayroobi', 'إسطنبول · دبي · نيروبي', 'ኢስታንቡል · ዱባይ · ናይሮቢ')
@@ -475,8 +480,8 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
     {
       key: 'All',
       icon: Globe2,
-      img: heroCareImg,
-      objPos: 'object-center',
+      img: internalDiagnosticsShowcaseImg,
+      objPos: 'object-top',
       title: tr('General & Internal Diagnostics', 'Baaritaanka Guud & Gudaha', 'التشخيص الباطني الشامل', 'አጠቃላይ የውስጥ ምርመራ'),
       hubs: tr('All Partner Centers', 'Dhammaan Xarumaha', 'جميع المراكز الشريكة', 'ሁሉም አጋር ማዕከላት')
     }

@@ -32,14 +32,20 @@ function setCachedData<T>(key: string, data: T[]): void {
 function useFirestoreSync<T extends { id?: string }>(
   collectionName: string, 
   initialData: T[] = [],
-  priority: boolean = false
+  priority: boolean = false,
+  localOnly: boolean = false
 ) {
   // Read immediately from local storage cache: 0ms startup without database lag!
   const [data, setData] = useState<T[]>(() => getCachedData(collectionName, initialData));
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(localOnly);
   const seededRef = useRef(false);
   
   useEffect(() => {
+    if (localOnly) {
+      setIsLoaded(true);
+      return;
+    }
+
     let unsubscribe: (() => void) | undefined;
     let timerId: any;
 
@@ -79,7 +85,8 @@ function useFirestoreSync<T extends { id?: string }>(
       }, (error) => {
         setIsLoaded(true);
         // Quietly operate offline if unavailable
-        if ((error as any)?.code !== 'unavailable') {
+        const code = (error as any)?.code;
+        if (code !== 'unavailable' && code !== 'permission-denied') {
           console.warn(`Firestore sync notice (${collectionName}):`, error?.message || error);
         }
       });
@@ -88,15 +95,15 @@ function useFirestoreSync<T extends { id?: string }>(
     if (priority) {
       startSync();
     } else {
-      // Stagger non-priority collections by 50ms so critical data loads instantaneously in incognito
-      timerId = setTimeout(startSync, 50);
+      // Stagger non-priority collections by 350ms so critical data connects cleanly first
+      timerId = setTimeout(startSync, 350);
     }
 
     return () => {
       if (timerId) clearTimeout(timerId);
       if (unsubscribe) unsubscribe();
     };
-  }, [collectionName, priority]);
+  }, [collectionName, priority, localOnly]);
 
   const add = (item: T) => {
     if ((item as any)?.id) {
@@ -105,7 +112,9 @@ function useFirestoreSync<T extends { id?: string }>(
         setCachedData(collectionName, next);
         return next;
       });
-      setDoc(doc(db, collectionName, (item as any).id), item).catch(e => console.warn('Add doc notice:', e));
+      if (!localOnly) {
+        setDoc(doc(db, collectionName, (item as any).id), item).catch(e => console.warn('Add doc notice:', e));
+      }
     }
   };
 
@@ -116,7 +125,9 @@ function useFirestoreSync<T extends { id?: string }>(
         setCachedData(collectionName, next);
         return next;
       });
-      setDoc(doc(db, collectionName, (item as any).id), item, { merge: true }).catch(e => console.warn('Update doc notice:', e));
+      if (!localOnly) {
+        setDoc(doc(db, collectionName, (item as any).id), item, { merge: true }).catch(e => console.warn('Update doc notice:', e));
+      }
     }
   };
 
@@ -126,7 +137,9 @@ function useFirestoreSync<T extends { id?: string }>(
       setCachedData(collectionName, next);
       return next;
     });
-    deleteDoc(doc(db, collectionName, id)).catch(e => console.warn('Delete doc notice:', e));
+    if (!localOnly) {
+      deleteDoc(doc(db, collectionName, id)).catch(e => console.warn('Delete doc notice:', e));
+    }
   };
 
   return { data, add, update, remove, setData, isLoaded };
@@ -4437,12 +4450,12 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const { data: appointments, add: addappointmentsDb, update: updateappointmentsDb, remove: removeappointmentsDb, isLoaded: appointmentsLoaded } = useFirestoreSync<Appointment>('appointments', INITIAL_APPOINTMENTS, true);
   const { data: diagnosticReports, add: adddiagnosticReportsDb, update: updatediagnosticReportsDb, remove: removediagnosticReportsDb, isLoaded: diagnosticsLoaded } = useFirestoreSync<DiagnosticReport>('diagnosticReports', INITIAL_DIAGNOSTIC_REPORTS, true);
 
-  const { data: students, add: addstudentsDb, update: updatestudentsDb, remove: removestudentsDb, setData: setStudents, isLoaded: studentsLoaded } = useFirestoreSync<Student>('students', INITIAL_STUDENTS, true);
-  const { data: instructors, add: addinstructorsDb, update: updateinstructorsDb, remove: removeinstructorsDb, setData: setInstructors, isLoaded: instructorsLoaded } = useFirestoreSync<Instructor>('instructors', INITIAL_INSTRUCTORS);
-  const { data: courses, add: addcoursesDb, update: updatecoursesDb, remove: removecoursesDb, setData: setCourses, isLoaded: coursesLoaded } = useFirestoreSync<Course>('courses', INITIAL_COURSES, true);
-  const { data: exams, add: addexamsDb, update: updateexamsDb, remove: removeexamsDb, setData: setExams } = useFirestoreSync<Exam>('exams', INITIAL_EXAMS);
-  const { data: examResults, add: addexamResultsDb, update: updateexamResultsDb, remove: removeexamResultsDb, setData: setExamResults } = useFirestoreSync<ExamResult>('examResults', INITIAL_EXAM_RESULTS);
-  const { data: attendance, add: addattendanceDb, update: updateattendanceDb, remove: removeattendanceDb, setData: setAttendance } = useFirestoreSync<AttendanceRecord>('attendance', INITIAL_ATTENDANCE);
+  const { data: students, add: addstudentsDb, update: updatestudentsDb, remove: removestudentsDb, setData: setStudents, isLoaded: studentsLoaded } = useFirestoreSync<Student>('students', INITIAL_STUDENTS, false, true);
+  const { data: instructors, add: addinstructorsDb, update: updateinstructorsDb, remove: removeinstructorsDb, setData: setInstructors, isLoaded: instructorsLoaded } = useFirestoreSync<Instructor>('instructors', INITIAL_INSTRUCTORS, false, true);
+  const { data: courses, add: addcoursesDb, update: updatecoursesDb, remove: removecoursesDb, setData: setCourses, isLoaded: coursesLoaded } = useFirestoreSync<Course>('courses', INITIAL_COURSES, false, true);
+  const { data: exams, add: addexamsDb, update: updateexamsDb, remove: removeexamsDb, setData: setExams } = useFirestoreSync<Exam>('exams', INITIAL_EXAMS, false, true);
+  const { data: examResults, add: addexamResultsDb, update: updateexamResultsDb, remove: removeexamResultsDb, setData: setExamResults } = useFirestoreSync<ExamResult>('examResults', INITIAL_EXAM_RESULTS, false, true);
+  const { data: attendance, add: addattendanceDb, update: updateattendanceDb, remove: removeattendanceDb, setData: setAttendance } = useFirestoreSync<AttendanceRecord>('attendance', INITIAL_ATTENDANCE, false, true);
   const { data: behaviorRecords, add: addbehaviorRecordsDb, update: updatebehaviorRecordsDb, remove: removebehaviorRecordsDb, setData: setBehaviorRecords } = useFirestoreSync<BehaviorRecord>('behaviorRecords', INITIAL_BEHAVIOR_RECORDS);
   
   const { data: transactions, add: addtransactionsDb, update: updatetransactionsDb, remove: removetransactionsDb, setData: setTransactions } = useFirestoreSync<any>('transactions', INITIAL_TRANSACTIONS);
@@ -4505,10 +4518,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
   }, [rawFinanceSettings]);
 
-  const { data: faculties, add: addfacultiesDb, update: updatefacultiesDb, remove: removefacultiesDb, setData: setFaculties, isLoaded: facultiesLoaded } = useFirestoreSync<Faculty>('faculties', INITIAL_FACULTIES, true);
-  const { data: rooms, add: addroomsDb, update: updateroomsDb, remove: removeroomsDb, setData: setRooms } = useFirestoreSync<Room>('rooms', INITIAL_ROOMS);
-  const { data: shifts, add: addshiftsDb, update: updateshiftsDb, remove: removeshiftsDb, setData: setShifts } = useFirestoreSync<Shift>('shifts', INITIAL_SHIFTS);
-  const { data: classes, add: addclassesDb, update: updateclassesDb, remove: removeclassesDb, setData: setClasses } = useFirestoreSync<SchoolClass>('classes', INITIAL_CLASSES);
+  const { data: faculties, add: addfacultiesDb, update: updatefacultiesDb, remove: removefacultiesDb, setData: setFaculties, isLoaded: facultiesLoaded } = useFirestoreSync<Faculty>('faculties', INITIAL_FACULTIES, false, true);
+  const { data: rooms, add: addroomsDb, update: updateroomsDb, remove: removeroomsDb, setData: setRooms } = useFirestoreSync<Room>('rooms', INITIAL_ROOMS, false, true);
+  const { data: shifts, add: addshiftsDb, update: updateshiftsDb, remove: removeshiftsDb, setData: setShifts } = useFirestoreSync<Shift>('shifts', INITIAL_SHIFTS, false, true);
+  const { data: classes, add: addclassesDb, update: updateclassesDb, remove: removeclassesDb, setData: setClasses } = useFirestoreSync<SchoolClass>('classes', INITIAL_CLASSES, false, true);
   const { data: systemUsers, add: addsystemUsersDb, update: updatesystemUsersDb, remove: removesystemUsersDb, setData: setSystemUsers, isLoaded: systemUsersLoaded } = useFirestoreSync<any>('systemUsers', INITIAL_SYSTEM_USERS, true);
   
   const [isDatabaseReady, setIsDatabaseReady] = useState(false);
@@ -4581,8 +4594,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const { data: jobVacancies, add: addjobVacanciesDb, update: updatejobVacanciesDb, remove: removejobVacanciesDb, setData: setJobVacancies } = useFirestoreSync<any>('jobVacancies', INITIAL_JOB_VACANCIES);
   const { data: deletionRequests, add: adddeletionRequestsDb, update: updatedeletionRequestsDb, remove: removedeletionRequestsDb, setData: setDeletionRequests } = useFirestoreSync<any>('deletionRequests', []);
-  const { data: certificates, add: addCertificateDb, update: updateCertificateDb, remove: removeCertificateDb, setData: setCertificates } = useFirestoreSync<Certificate>('certificates', INITIAL_CERTIFICATES);
-  const { data: certificateTemplates, add: addCertificateTemplateDb, update: updateCertificateTemplateDb, remove: removeCertificateTemplateDb, setData: setCertificateTemplates } = useFirestoreSync<CertificateTemplate>('certificateTemplates', INITIAL_CERTIFICATE_TEMPLATES);
+  const { data: certificates, add: addCertificateDb, update: updateCertificateDb, remove: removeCertificateDb, setData: setCertificates } = useFirestoreSync<Certificate>('certificates', INITIAL_CERTIFICATES, false, true);
+  const { data: certificateTemplates, add: addCertificateTemplateDb, update: updateCertificateTemplateDb, remove: removeCertificateTemplateDb, setData: setCertificateTemplates } = useFirestoreSync<CertificateTemplate>('certificateTemplates', INITIAL_CERTIFICATE_TEMPLATES, false, true);
 
   // User Profile is strictly scoped to the active session user (currentUser),
   // NEVER shared globally across different users via Firestore singleton!

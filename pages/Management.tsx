@@ -607,7 +607,6 @@ export const Management = () => {
         patients: 'Bukaannada',
         appointments: 'Ballamaha',
         'doctors-translators': 'Dhakhaatiirta & Turjubaannada',
-        diagnostics: 'Jawaabaha Baadhitaanada Bukaanka',
         finance: 'Maaliyadda',
         hr: 'Shaqaalaha',
         management: 'Maamulka Nidaamka',
@@ -618,7 +617,6 @@ export const Management = () => {
         patients: 'سجل المرضى',
         appointments: 'المواعيد الطبية',
         'doctors-translators': 'الأطباء والمترجمون',
-        diagnostics: 'نتائج الفحوصات والمختبر',
         finance: 'الإدارة المالية',
         hr: 'شؤون الموظفين',
         management: 'إدارة النظام والوصول',
@@ -629,7 +627,6 @@ export const Management = () => {
         patients: 'ታካሚዎች',
         appointments: 'ቀጠሮዎች',
         'doctors-translators': 'ሐኪሞች እና ተርጓሚዎች',
-        diagnostics: 'የላብራቶሪ ምርመራ ውጤቶች',
         finance: 'ፋይናንስ',
         hr: 'የሰው ኃይል',
         management: 'የሲስተም አስተዳደር',
@@ -647,7 +644,6 @@ export const Management = () => {
         patients: { 'Registry': 'Diiwaanka Bukaanka', 'New Intake': 'Qaabilaad Cusub', 'Triage & Assignment': 'Kala-soocidda & Xulashada' },
         appointments: { 'Schedule': 'Jadwalka Ballamaha', 'SOAP Consultations': 'La-talinta SOAP & ICD-10', 'E-Prescriptions': 'Warqadaha Daawada (E-Rx)' },
         'doctors-translators': { 'Doctors': 'Dhakhaatiirta Takhasuska', 'Translators': 'Turjubaannada Caafimaadka', 'Translation Workspace': 'Goobta Turjumaadda Warbixinaha' },
-        diagnostics: { 'Lab Results': 'Jawaabaha Shaybaarka', 'Radiology & Imaging': 'Raajada & Sawirrada (CT/MRI)', 'Critical Alerts': 'Jawaabaha Degdegga Ah' },
         hr: { 'Dashboard': 'Guudmarka Shaqaalaha', 'Employees': 'Diiwaanka Shaqaalaha', 'Leave Management': 'Maamulka Fasaxyada', 'Recruitment': 'Shaqaaleysiinta', 'Payroll': 'Mushaharka & Gunnooyinka' },
         finance: { 'Money Summary': 'Guudmarka Maaliyadda', 'Current Payments': 'Liiska Lacag-bixinta', 'Closing the Month': 'Xisaab-xirka Bisha', 'Find Trans History': 'Raadi Taariikhda Xisaabta', 'Settings': 'Dejinta Maaliyadda' },
         management: { 'System Users': 'Isticmaalayaasha Nidaamka', 'Roles & Powers': 'Doorka & Awoodaha', 'History Actions': 'Diiwaanka Waxqabadka', 'Security Audit': 'Baaritaanka Amniga' }
@@ -657,7 +653,6 @@ export const Management = () => {
         patients: { 'Registry': 'سجل المرضى', 'New Intake': 'تسجيل مريض جديد', 'Triage & Assignment': 'الفرز والتوجيه الطبي' },
         appointments: { 'Schedule': 'جدول المواعيد', 'SOAP Consultations': 'الاستشارات الطبية (SOAP)', 'E-Prescriptions': 'الوصفات الطبية الإلكترونية' },
         'doctors-translators': { 'Doctors': 'سجل الأطباء المختصين', 'Translators': 'سجل المترجمين الطبيين', 'Translation Workspace': 'مساحة الترجمة الطبية' },
-        diagnostics: { 'Lab Results': 'نتائج المختبر', 'Radiology & Imaging': 'الأشعة والتصوير الطبي', 'Critical Alerts': 'الحالات والتنبيهات الحرجة' },
         hr: { 'Dashboard': 'لوحة المتابعة', 'Employees': 'سجل الموظفين', 'Leave Management': 'إدارة الإجازات', 'Recruitment': 'التوظيف', 'Payroll': 'الرواتب' },
         finance: { 'Money Summary': 'الملخص المالي', 'Current Payments': 'الدفعات والرسوم', 'Closing the Month': 'إقفال الشهر', 'Find Trans History': 'سجل المعاملات', 'Settings': 'إعدادات المالية' },
         management: { 'System Users': 'مستخدمو النظام', 'Roles & Powers': 'الأدوار والصلاحيات', 'History Actions': 'سجل العمليات', 'Security Audit': 'التدقيق الأمني' }
@@ -667,7 +662,6 @@ export const Management = () => {
         patients: { 'Registry': 'የታካሚዎች መዝገብ', 'New Intake': 'አዲስ ታካሚ ምዝገባ', 'Triage & Assignment': 'ልየታ እና ምደባ' },
         appointments: { 'Schedule': 'የቀጠሮ ሰሌዳ', 'SOAP Consultations': 'የ SOAP ምክክር', 'E-Prescriptions': 'የመድኃኒት ማዘዣ (E-Rx)' },
         'doctors-translators': { 'Doctors': 'ስፔሻሊስት ሐኪሞች', 'Translators': 'የህክምና ተርጓሚዎች', 'Translation Workspace': 'የህክምና ሰነድ ትርጉም ክፍል' },
-        diagnostics: { 'Lab Results': 'የላብራቶሪ ውጤቶች', 'Radiology & Imaging': 'ራዲዮሎጂ እና ምስል', 'Critical Alerts': 'አስቸኳይ ማስጠንቀቂያዎች' },
         hr: { 'Dashboard': 'የሰው ኃይል ዳሽቦርድ', 'Employees': 'የሰራተኞች መዝገብ', 'Leave Management': 'የፈቃድ አስተዳደር', 'Recruitment': 'ቅጥር', 'Payroll': 'ደመወዝ' },
         finance: { 'Money Summary': 'የገንዘብ ማጠቃለያ', 'Current Payments': 'የክፍያ ዝርዝር', 'Closing the Month': 'ወርሃዊ ሂሳብ መዝጊያ', 'Find Trans History': 'የክፍያ ታሪክ ፍለጋ', 'Settings': 'የፋይናንስ ቅንብሮች' },
         management: { 'System Users': 'የሲስተም ተጠቃሚዎች', 'Roles & Powers': 'ሚናዎች እና ፈቃዶች', 'History Actions': 'የድርጊት ታሪክ', 'Security Audit': 'የደህንነት ኦዲት' }

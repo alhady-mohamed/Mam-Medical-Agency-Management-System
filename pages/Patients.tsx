@@ -1290,14 +1290,14 @@ export const Patients: React.FC = () => {
 
         {/* Navigation Tabs */}
         <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] relative z-10">
-          {availableTabs.map(tab => {
+          {availableTabs.filter(tab => tab.id !== 'New Patient Intake').map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => {
-                  if (tab.id !== 'New Patient Intake') setEditingPatient(null);
+                  setEditingPatient(null);
                   setActiveTab(tab.id);
                 }}
                 style={isActive ? { backgroundColor: theme.primaryColor || '#2563eb', boxShadow: `0 4px 14px ${(theme.primaryColor || '#2563eb')}40` } : {}}

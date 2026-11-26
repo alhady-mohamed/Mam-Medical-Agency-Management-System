@@ -5,7 +5,6 @@ import {
   Users, 
   Stethoscope, 
   CalendarDays, 
-  FlaskConical, 
   Settings as SettingsIcon,
   Menu,
   X,
@@ -27,7 +26,6 @@ import { Dashboard } from './pages/Dashboard';
 import { Patients } from './pages/Patients';
 import { Appointments } from './pages/Appointments';
 import { DoctorsTranslators } from './pages/DoctorsTranslators';
-import { Diagnostics } from './pages/Diagnostics';
 import { Finance } from './pages/Finance';
 import { Settings } from './pages/Settings';
 import { Login } from './pages/Login';
@@ -51,7 +49,6 @@ type View =
   | 'patients'
   | 'appointments'
   | 'doctors-translators'
-  | 'diagnostics'
   | 'finance'
   | 'settings'
   | 'management'
@@ -63,7 +60,7 @@ const LayoutContent = () => {
     userProfile, isAuthenticated, logout, canAccessPage, 
     notifications, currentUser, t, theme, isLandingPageEnabled, 
     universityInfo, addNotification, logAction,
-    patients, doctors, translators, appointments, diagnosticReports
+    patients, doctors, translators, appointments
   } = useData();
 
   const { isOnline } = useOnlineStatus();
@@ -93,7 +90,7 @@ const LayoutContent = () => {
   const [activeTab, setActiveTab] = useState<View | null>(null);
   
   const [currentView, setCurrentView] = useState<View>(() => {
-    const defaultPages: View[] = ['dashboard', 'patients', 'appointments', 'doctors-translators', 'diagnostics', 'finance', 'hr', 'management'];
+    const defaultPages: View[] = ['dashboard', 'patients', 'appointments', 'doctors-translators', 'finance', 'hr', 'management'];
     for (const page of defaultPages) {
       if (canAccessPage(page)) return page;
     }
@@ -106,7 +103,7 @@ const LayoutContent = () => {
   useEffect(() => {
     if (isAuthenticated && currentUser) {
       if (!canAccessPage(currentView) && currentView !== 'settings' && currentView !== 'notifications') {
-        const defaultPages: View[] = ['dashboard', 'patients', 'appointments', 'doctors-translators', 'diagnostics', 'finance', 'hr', 'management'];
+        const defaultPages: View[] = ['dashboard', 'patients', 'appointments', 'doctors-translators', 'finance', 'hr', 'management'];
         const firstAllowed = defaultPages.find(p => canAccessPage(p)) || 'settings';
         setCurrentView(firstAllowed);
         setActiveTab(null);
@@ -158,7 +155,6 @@ const LayoutContent = () => {
     { id: 'patients', label: t('patients'), icon: Users, category: t('academic') },
     { id: 'appointments', label: t('appointments'), icon: CalendarDays, category: t('academic') },
     { id: 'doctors-translators', label: t('doctors-translators'), icon: Stethoscope, category: t('academic') },
-    { id: 'diagnostics', label: t('diagnostics'), icon: FlaskConical, category: t('operations') },
     { id: 'finance', label: t('finance'), icon: Wallet, category: t('operations') },
     { id: 'hr', label: t('hr'), icon: Briefcase, category: t('operations') },
     { id: 'management', label: t('management'), icon: ShieldAlert, category: t('system') },
@@ -293,30 +289,7 @@ const LayoutContent = () => {
         });
     }
 
-    // 4. Diagnostic & Lab Results
-    if (canAccessPage('diagnostics')) {
-      diagnosticReports
-        .filter(
-          r =>
-            (r.testName || '').toLowerCase().includes(q) ||
-            (r.patientName || '').toLowerCase().includes(q) ||
-            (r.reportId || '').toLowerCase().includes(q) ||
-            (r.category || '').toLowerCase().includes(q)
-        )
-        .slice(0, 3)
-        .forEach(r => {
-          results.push({
-            id: `diag-${r.id}`,
-            title: `${r.testName} (${r.patientName})`,
-            subtitle: `${r.reportId} • ${r.category} • ${r.status}`,
-            badge: t('diagnostics'),
-            view: 'diagnostics',
-            icon: FlaskConical
-          });
-        });
-    }
-
-    // 5. System Modules
+    // 4. System Modules
     navItems
       .filter(
         item =>
@@ -335,7 +308,7 @@ const LayoutContent = () => {
       });
 
     return results.slice(0, 10);
-  }, [globalSearch, patients, appointments, doctors, translators, diagnosticReports, navItems, canAccessPage, t, theme.language]);
+  }, [globalSearch, patients, appointments, doctors, translators, navItems, canAccessPage, t, theme.language]);
 
   // Ensure current view is valid for the user
   useEffect(() => {
@@ -386,7 +359,6 @@ const LayoutContent = () => {
       case 'patients': return <Patients />;
       case 'appointments': return <Appointments />;
       case 'doctors-translators': return <DoctorsTranslators />;
-      case 'diagnostics': return <Diagnostics />;
       case 'finance': return <Finance />;
       case 'hr': return <HR />;
       case 'notifications': return <Notifications />;

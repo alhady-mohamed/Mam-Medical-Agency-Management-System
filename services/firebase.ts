@@ -5,16 +5,16 @@ import {
   getFirestore, 
   setLogLevel, 
   persistentLocalCache,
-  persistentSingleTabManager,
+  persistentMultipleTabManager,
   memoryLocalCache,
   doc,
   getDocFromServer
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-// Silence benign transient network retry logs early
+// Suppress internal SDK network-retry error logs; application handlers manage offline fallback cleanly
 try {
-  setLogLevel('error');
+  setLogLevel('silent');
 } catch {
   // Ignore in environments where setLogLevel cannot be configured
 }
@@ -23,18 +23,18 @@ const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
 let firestoreDb;
 try {
-  // Use persistentSingleTabManager & experimentalForceLongPolling to prevent WebSocket stream connection drops in preview environments
+  // Use Fetch streaming with automatic long-polling detection and multi-tab cache to prevent iframe/reload stalls
   firestoreDb = initializeFirestore(app, {
     localCache: persistentLocalCache({
-      tabManager: persistentSingleTabManager(undefined)
+      tabManager: persistentMultipleTabManager()
     }),
-    experimentalForceLongPolling: true,
+    experimentalAutoDetectLongPolling: true,
   }, firebaseConfig.firestoreDatabaseId);
 } catch {
   try {
     firestoreDb = initializeFirestore(app, {
       localCache: memoryLocalCache(),
-      experimentalForceLongPolling: true,
+      experimentalAutoDetectLongPolling: true,
     }, firebaseConfig.firestoreDatabaseId);
   } catch {
     firestoreDb = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -46,6 +46,9 @@ export const auth = getAuth(app);
 
 // Test database connection gracefully
 async function testConnection() {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {

@@ -28,7 +28,6 @@ export const SYSTEM_PAGES = [
   { id: 'patients', label: 'Patients (Bukaanka)', tabs: ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'] },
   { id: 'appointments', label: 'Appointments (Ballamaha)', tabs: ['Schedule & Queue', 'Clinical SOAP Consult', 'E-Prescriptions'] },
   { id: 'doctors-translators', label: 'Doctors & Translators', tabs: ['Specialist Doctors', 'Medical Translators', 'Translation Workspace'] },
-  { id: 'diagnostics', label: 'Diagnostic Results (Jawaabaha Baadhitaanada)', tabs: ['Lab & Radiology Results', 'Order New Test', 'Translated Reports'] },
   { id: 'hr', label: 'Human Resources (Shaqaalaha)', tabs: ['Dashboard', 'Employees', 'Leave Management', 'Recruitment', 'Payroll'] },
   { id: 'finance', label: 'Finance (Maaliyadda)', tabs: ['Money Summary', 'Current Payments', 'Closing the Month', 'Find Trans History', 'Settings'] },
   { id: 'management', label: 'System Management', tabs: ['System Users', 'Roles & Powers', 'History Actions', 'Security Audit'] },
@@ -50,7 +49,6 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
       'patients': ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'],
       'appointments': ['Schedule & Queue', 'Clinical SOAP Consult', 'E-Prescriptions'],
       'doctors-translators': ['Specialist Doctors', 'Medical Translators', 'Translation Workspace'],
-      'diagnostics': ['Lab & Radiology Results', 'Order New Test', 'Translated Reports'],
       'hr': ['Dashboard', 'Employees']
     }
   },
@@ -61,8 +59,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
       'dashboard': ['Summary'],
       'patients': ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'],
       'appointments': ['Schedule & Queue'],
-      'doctors-translators': ['Specialist Doctors', 'Medical Translators'],
-      'diagnostics': ['Lab & Radiology Results', 'Translated Reports']
+      'doctors-translators': ['Specialist Doctors', 'Medical Translators']
     }
   },
   { 
@@ -71,8 +68,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
     capabilities: {
       'dashboard': ['Summary'],
       'patients': ['Patient Registry'],
-      'appointments': ['Schedule & Queue', 'Clinical SOAP Consult', 'E-Prescriptions'],
-      'diagnostics': ['Lab & Radiology Results', 'Order New Test', 'Translated Reports']
+      'appointments': ['Schedule & Queue', 'Clinical SOAP Consult', 'E-Prescriptions']
     }
   },
   { 
@@ -82,8 +78,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
       'dashboard': ['Summary'],
       'patients': ['Patient Registry'],
       'appointments': ['Schedule & Queue'],
-      'doctors-translators': ['Medical Translators', 'Translation Workspace'],
-      'diagnostics': ['Lab & Radiology Results', 'Translated Reports']
+      'doctors-translators': ['Medical Translators', 'Translation Workspace']
     }
   },
   { 
