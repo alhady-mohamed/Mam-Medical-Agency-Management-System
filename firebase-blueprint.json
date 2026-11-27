@@ -72,11 +72,42 @@
         "status": { "type": "string", "enum": ["Pending Sample", "In Analysis", "Completed", "Critical Alert", "Translated & Verified"] }
       },
       "required": ["reportCode", "patientId", "testTitle", "status"]
+    },
+    "hospital": {
+      "title": "Hospital",
+      "description": "An accredited partner or regional hospital with departments, contact details, location, and affiliated doctors",
+      "type": "object",
+      "properties": {
+        "hospitalCode": { "type": "string", "maxLength": 50 },
+        "name": { "type": "string", "maxLength": 200 },
+        "type": { "type": "string", "enum": ["International Referral Partner", "Regional Tertiary Center", "Specialized Medical Center"] },
+        "status": { "type": "string", "enum": ["Verified Partner", "Active", "Pending Accreditation"] },
+        "country": { "type": "string", "maxLength": 100 },
+        "city": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 150 }
+      },
+      "required": ["hospitalCode", "name", "country", "city", "phone", "email", "status"]
+    },
+    "staffAttendance": {
+      "title": "Staff Attendance & Shift Record",
+      "description": "Tracks employee attendance, shift start/end timestamps, and total shift duration",
+      "type": "object",
+      "properties": {
+        "staffId": { "type": "string", "maxLength": 100 },
+        "staffName": { "type": "string", "maxLength": 150 },
+        "date": { "type": "string", "maxLength": 30 },
+        "checkInTime": { "type": "string", "maxLength": 60 },
+        "checkOutTime": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["On Shift", "Present", "Late", "Absent", "On Leave", "Completed"] }
+      },
+      "required": ["staffId", "staffName", "date", "checkInTime", "status"]
     }
   },
   "firestore": {
     "patients": { "schema": { "$ref": "#/entities/patient" }, "description": "Stores patient records and triage status" },
     "doctors": { "schema": { "$ref": "#/entities/doctor" }, "description": "Stores specialist doctors" },
+    "hospitals": { "schema": { "$ref": "#/entities/hospital" }, "description": "Stores partner and regional hospitals with departments, contact info, and locations" },
     "translators": { "schema": { "$ref": "#/entities/translator" }, "description": "Stores medical translators" },
     "appointments": { "schema": { "$ref": "#/entities/appointment" }, "description": "Stores clinical appointments and SOAP notes" },
     "diagnosticReports": { "schema": { "$ref": "#/entities/diagnosticReport" }, "description": "Stores patient diagnostic and lab results" },
@@ -90,6 +121,7 @@
     "deletionRequests": { "schema": "any", "description": "Deletion requests" },
     "leaveRequests": { "schema": "any", "description": "Leave requests" },
     "jobVacancies": { "schema": "any", "description": "Job vacancies" },
+    "staffAttendance": { "schema": { "$ref": "#/entities/staffAttendance" }, "description": "Stores employee attendance logs and active shift sessions" },
     "financeSettings": { "schema": "any", "description": "Finance settings" },
     "settings": { "schema": "any", "description": "System settings" }
   }

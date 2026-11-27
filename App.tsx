@@ -18,7 +18,11 @@ import {
   Briefcase,
   Wallet,
   HeartPulse,
-  ShieldCheck
+  ShieldCheck,
+  Building2,
+  Clock,
+  Play,
+  Square
 } from 'lucide-react';
 import { DataProvider, useData } from './services/dataService';
 import { getInitialsAvatar } from './constants';
@@ -26,6 +30,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Patients } from './pages/Patients';
 import { Appointments } from './pages/Appointments';
 import { DoctorsTranslators } from './pages/DoctorsTranslators';
+import { Hospitals } from './pages/Hospitals';
 import { Finance } from './pages/Finance';
 import { Settings } from './pages/Settings';
 import { Login } from './pages/Login';
@@ -49,6 +54,7 @@ type View =
   | 'patients'
   | 'appointments'
   | 'doctors-translators'
+  | 'hospitals'
   | 'finance'
   | 'settings'
   | 'management'
@@ -60,7 +66,8 @@ const LayoutContent = () => {
     userProfile, isAuthenticated, logout, canAccessPage, 
     notifications, currentUser, t, theme, isLandingPageEnabled, 
     universityInfo, addNotification, logAction,
-    patients, doctors, translators, appointments
+    patients, doctors, hospitals, translators, appointments,
+    activeUserShift, startUserShift, endUserShift
   } = useData();
 
   const { isOnline } = useOnlineStatus();
@@ -90,7 +97,7 @@ const LayoutContent = () => {
   const [activeTab, setActiveTab] = useState<View | null>(null);
   
   const [currentView, setCurrentView] = useState<View>(() => {
-    const defaultPages: View[] = ['dashboard', 'patients', 'appointments', 'doctors-translators', 'finance', 'hr', 'management'];
+    const defaultPages: View[] = ['dashboard', 'patients', 'appointments', 'doctors-translators', 'hospitals', 'finance', 'hr', 'management'];
     for (const page of defaultPages) {
       if (canAccessPage(page)) return page;
     }
@@ -103,7 +110,7 @@ const LayoutContent = () => {
   useEffect(() => {
     if (isAuthenticated && currentUser) {
       if (!canAccessPage(currentView) && currentView !== 'settings' && currentView !== 'notifications') {
-        const defaultPages: View[] = ['dashboard', 'patients', 'appointments', 'doctors-translators', 'finance', 'hr', 'management'];
+        const defaultPages: View[] = ['dashboard', 'patients', 'appointments', 'doctors-translators', 'hospitals', 'finance', 'hr', 'management'];
         const firstAllowed = defaultPages.find(p => canAccessPage(p)) || 'settings';
         setCurrentView(firstAllowed);
         setActiveTab(null);
@@ -117,9 +124,17 @@ const LayoutContent = () => {
   const [globalSearch, setGlobalSearch] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [shiftNowMs, setShiftNowMs] = useState(() => Date.now());
   const searchRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isUserMenuOpen || !activeUserShift) return;
+    setShiftNowMs(Date.now());
+    const id = window.setInterval(() => setShiftNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [isUserMenuOpen, activeUserShift]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -155,6 +170,7 @@ const LayoutContent = () => {
     { id: 'patients', label: t('patients'), icon: Users, category: t('academic') },
     { id: 'appointments', label: t('appointments'), icon: CalendarDays, category: t('academic') },
     { id: 'doctors-translators', label: t('doctors-translators'), icon: Stethoscope, category: t('academic') },
+    { id: 'hospitals', label: t('hospitals'), icon: Building2, category: t('academic') },
     { id: 'finance', label: t('finance'), icon: Wallet, category: t('operations') },
     { id: 'hr', label: t('hr'), icon: Briefcase, category: t('operations') },
     { id: 'management', label: t('management'), icon: ShieldAlert, category: t('system') },
@@ -289,7 +305,31 @@ const LayoutContent = () => {
         });
     }
 
-    // 4. System Modules
+    // 4. Hospitals
+    if (canAccessPage('hospitals')) {
+      hospitals
+        .filter(
+          h =>
+            h.name.toLowerCase().includes(q) ||
+            h.hospitalCode.toLowerCase().includes(q) ||
+            h.city.toLowerCase().includes(q) ||
+            h.country.toLowerCase().includes(q) ||
+            (h.departments || []).some(d => d.name.toLowerCase().includes(q))
+        )
+        .slice(0, 3)
+        .forEach(h => {
+          results.push({
+            id: `hosp-${h.id}`,
+            title: h.name,
+            subtitle: `${h.hospitalCode} • ${h.city}, ${h.country} • ${h.departments?.length || 0} depts`,
+            badge: t('hospitals'),
+            view: 'hospitals',
+            icon: Building2
+          });
+        });
+    }
+
+    // 5. System Modules
     navItems
       .filter(
         item =>
@@ -308,7 +348,7 @@ const LayoutContent = () => {
       });
 
     return results.slice(0, 10);
-  }, [globalSearch, patients, appointments, doctors, translators, navItems, canAccessPage, t, theme.language]);
+  }, [globalSearch, patients, appointments, doctors, hospitals, translators, navItems, canAccessPage, t, theme.language]);
 
   // Ensure current view is valid for the user
   useEffect(() => {
@@ -359,6 +399,7 @@ const LayoutContent = () => {
       case 'patients': return <Patients />;
       case 'appointments': return <Appointments />;
       case 'doctors-translators': return <DoctorsTranslators />;
+      case 'hospitals': return <Hospitals />;
       case 'finance': return <Finance />;
       case 'hr': return <HR />;
       case 'notifications': return <Notifications />;
@@ -640,20 +681,35 @@ const LayoutContent = () => {
                  )}
                </button>
              )}
-             <div className="hidden sm:flex items-center gap-2 sm:gap-3 shrink-0">
-               <PWAInstallButton lang={theme.language} />
-               <LanguageSelector />
-               <ThemeDropdown />
+             <div className="hidden sm:inline-flex items-center h-10 p-1 gap-0.5 rounded-xl bg-slate-100/85 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/80 shrink-0">
+               <PWAInstallButton variant="toolbar" lang={theme.language} />
+               <LanguageSelector variant="toolbar" />
+               <span aria-hidden="true" className="w-px h-4 bg-slate-200/90 dark:bg-slate-700/80 mx-0.5 shrink-0" />
+               <ThemeDropdown variant="toolbar" />
              </div>
-             <button onClick={() => {
+             <button
+               type="button"
+               onClick={() => {
                  setActiveTab('notifications');
                  startTransition(() => {
-                     setCurrentView('notifications');
-                     setActiveTab(null);
+                   setCurrentView('notifications');
+                   setActiveTab(null);
                  });
-             }} className="relative p-2.5 text-gray-500 dark:text-gray-300 bg-gray-50 hover:bg-gray-100 dark:bg-slate-700/70 dark:hover:bg-slate-700 border border-gray-200/70 dark:border-slate-600/70 rounded-2xl transition-all group cursor-pointer" title={t('systemAlerts')}>
-                <Bell size={20} className="group-hover:rotate-12 transition-transform" />
-                {unreadNotifications > 0 && <div className="absolute top-2 right-2 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-white dark:border-slate-800 animate-pulse"></div>}
+               }}
+               aria-label={t('systemAlerts')}
+               title={t('systemAlerts')}
+               className={`relative h-10 w-10 inline-flex items-center justify-center rounded-xl border transition-all duration-150 group cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0 ${
+                 displayedView === 'notifications'
+                   ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800 shadow-2xs'
+                   : 'text-slate-600 dark:text-slate-300 bg-slate-100/85 hover:bg-white dark:bg-slate-900/90 dark:hover:bg-slate-800 border-slate-200/80 dark:border-slate-700/80 shadow-2xs'
+               }`}
+             >
+               <Bell size={18} strokeWidth={2} className="group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" />
+               {unreadNotifications > 0 && (
+                 <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-slate-800">
+                   {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                 </span>
+               )}
              </button>
              <div className="hidden sm:block h-8 w-px bg-gray-200 dark:border-slate-700 mx-0.5"></div>
              <div ref={userMenuRef} className="relative">
@@ -667,7 +723,11 @@ const LayoutContent = () => {
                 >
                    <div className={`text-${isRTL ? 'left' : 'right'} hidden xl:block`}>
                       <p className="text-xs font-black text-gray-900 dark:text-white leading-tight truncate max-w-[130px]">{userProfile.name}</p>
-                      <p className="text-[9px] text-gray-500 dark:text-gray-400 font-black uppercase tracking-[0.2em] mt-0.5">{t('active')}</p>
+                      <p className={`text-[9px] font-black uppercase tracking-[0.2em] mt-0.5 ${activeUserShift ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                        {activeUserShift
+                          ? (theme.language === 'so' ? 'On Shift' : theme.language === 'ar' ? 'في الوردية' : theme.language === 'am' ? 'በፈረቃ ላይ' : 'On Shift')
+                          : t('active')}
+                      </p>
                    </div>
                    <div className="relative shrink-0">
                      <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-2xl bg-gray-100 dark:bg-slate-700 overflow-hidden border-2 border-[var(--color-primary)] group-hover:ring-4 group-hover:ring-[var(--color-primary)]/10 transition-all shadow-sm">
@@ -677,7 +737,7 @@ const LayoutContent = () => {
                           className="w-full h-full object-cover" 
                         />
                      </div>
-                     <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-emerald-500 border-2 border-white dark:border-slate-800 rounded-full" title="Online / Active" />
+                     <div className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 sm:w-3 sm:h-3 ${activeUserShift ? 'bg-emerald-500' : 'bg-slate-400'} border-2 border-white dark:border-slate-800 rounded-full`} title={activeUserShift ? 'On Shift' : 'Off Shift'} />
                    </div>
                    <ChevronDown size={16} className={`text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-200 transition-transform duration-200 hidden sm:block ${isUserMenuOpen ? 'rotate-180 text-[var(--color-primary)]' : ''}`} />
                 </button>
@@ -728,6 +788,106 @@ const LayoutContent = () => {
                         </span>
                       </div>
                     </div>
+
+                    {/* Shift Attendance Quick Control */}
+                    {(() => {
+                      const formatElapsed = (iso: string) => {
+                        const start = new Date(iso).getTime();
+                        if (!Number.isFinite(start)) return '00:00:00';
+                        const diffSec = Math.max(0, Math.floor((shiftNowMs - start) / 1000));
+                        const h = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+                        const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+                        const s = String(diffSec % 60).padStart(2, '0');
+                        return `${h}:${m}:${s}`;
+                      };
+                      const formatCheckIn = (iso: string) => {
+                        const d = new Date(iso);
+                        if (Number.isNaN(d.getTime())) return iso;
+                        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                      };
+                      return (
+                        <div className="p-2.5 sm:p-3 border-b border-gray-100 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-900/50 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                activeUserShift
+                                  ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
+                                  : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                              }`}>
+                                <Clock size={14} />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
+                                  {activeUserShift
+                                    ? (theme.language === 'so' ? 'Shift-ku wuu socdaa' : theme.language === 'ar' ? 'الوردية قيد التشغيل' : theme.language === 'am' ? 'ፈረቃ በመካሄድ ላይ' : 'Shift Active')
+                                    : (theme.language === 'so' ? 'Shift lama bilaabin' : theme.language === 'ar' ? 'لم تبدأ الوردية' : theme.language === 'am' ? 'ፈረቃ አልተጀመረም' : 'Off Shift')}
+                                </p>
+                                <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+                                  {activeUserShift
+                                    ? `${activeUserShift.shiftName || 'Shift'} · ${formatCheckIn(activeUserShift.checkInTime)}`
+                                    : (theme.language === 'so' ? 'Riix si aad u diiwaangeliso joogitaankaaga' : theme.language === 'ar' ? 'اضغط لتسجيل بداية الدوام' : theme.language === 'am' ? 'የስራ መግቢያ ሰዓት ይመዝግቡ' : 'Clock in to log attendance')}
+                                </p>
+                              </div>
+                            </div>
+                            {activeUserShift && (
+                              <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-mono text-[11px] font-bold tabular-nums shrink-0">
+                                {formatElapsed(activeUserShift.checkInTime)}
+                              </span>
+                            )}
+                          </div>
+
+                          {activeUserShift ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                endUserShift();
+                                addNotification({
+                                  title: theme.language === 'so' ? 'Shift-ka waa la dhammeeyay' : 'Shift Ended',
+                                  message: `${userProfile.name} clocked out and recorded attendance.`,
+                                  type: 'info'
+                                });
+                              }}
+                              className="w-full h-9 inline-flex items-center justify-center gap-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-2xs active:scale-[0.99] cursor-pointer whitespace-nowrap"
+                            >
+                              <Square size={12} className="fill-current shrink-0" />
+                              <span>
+                                {theme.language === 'so'
+                                  ? 'Dhammee Shift-ka (Clock Out)'
+                                  : theme.language === 'ar'
+                                  ? 'إنهاء الوردية (تسجيل الانصراف)'
+                                  : theme.language === 'am'
+                                  ? 'ፈረቃ ጨርስ (Clock Out)'
+                                  : 'End Shift (Clock Out)'}
+                              </span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                startUserShift();
+                                addNotification({
+                                  title: theme.language === 'so' ? 'Shift-ka waa la bilaabay' : 'Shift Started',
+                                  message: `${userProfile.name} clocked in on HR attendance log.`,
+                                  type: 'success'
+                                });
+                              }}
+                              className="w-full h-9 inline-flex items-center justify-center gap-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-2xs active:scale-[0.99] cursor-pointer whitespace-nowrap"
+                            >
+                              <Play size={13} className="fill-current shrink-0" />
+                              <span>
+                                {theme.language === 'so'
+                                  ? 'Bilow Shift-ka (Clock In)'
+                                  : theme.language === 'ar'
+                                  ? 'بدء الوردية (تسجيل الحضور)'
+                                  : theme.language === 'am'
+                                  ? 'ፈረቃ ጀምር (Clock In)'
+                                  : 'Start Shift (Clock In)'}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Navigation Quick Links */}
                     <div className="p-1.5 space-y-0.5">

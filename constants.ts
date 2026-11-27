@@ -1,6 +1,6 @@
 import { 
-  Patient, MedicalDoctor, MedicalTranslator, Appointment, DiagnosticReport, SpecialistPayout,
-  Student, Instructor, Exam, AttendanceRecord, Transaction, Course, ExamResult, BehaviorRecord, 
+  Patient, MedicalDoctor, MedicalTranslator, Appointment, DiagnosticReport, SpecialistPayout, Hospital,
+  Student, Instructor, Exam, AttendanceRecord, StaffAttendanceRecord, Transaction, Course, ExamResult, BehaviorRecord, 
   Faculty, Room, Shift, SchoolClass, SystemUser, RoleDefinition, LeaveRequest, JobVacancy, AuditLog, 
   Certificate, CertificateTemplate 
 } from './types';
@@ -28,7 +28,8 @@ export const SYSTEM_PAGES = [
   { id: 'patients', label: 'Patients (Bukaanka)', tabs: ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'] },
   { id: 'appointments', label: 'Appointments (Ballamaha)', tabs: ['Schedule & Queue', 'Clinical SOAP Consult', 'E-Prescriptions'] },
   { id: 'doctors-translators', label: 'Doctors & Translators', tabs: ['Specialist Doctors', 'Medical Translators', 'Translation Workspace'] },
-  { id: 'hr', label: 'Human Resources (Shaqaalaha)', tabs: ['Dashboard', 'Employees', 'Leave Management', 'Recruitment', 'Payroll'] },
+  { id: 'hospitals', label: 'Hospitals (Cisbitaallada)', tabs: ['Hospital Network', 'Partner Registration'] },
+  { id: 'hr', label: 'Human Resources (Shaqaalaha)', tabs: ['Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Recruitment', 'Payroll'] },
   { id: 'finance', label: 'Finance (Maaliyadda)', tabs: ['Money Summary', 'Current Payments', 'Closing the Month', 'Find Trans History', 'Settings'] },
   { id: 'management', label: 'System Management', tabs: ['System Users', 'Roles & Powers', 'History Actions', 'Security Audit'] },
 ];
@@ -49,7 +50,8 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
       'patients': ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'],
       'appointments': ['Schedule & Queue', 'Clinical SOAP Consult', 'E-Prescriptions'],
       'doctors-translators': ['Specialist Doctors', 'Medical Translators', 'Translation Workspace'],
-      'hr': ['Dashboard', 'Employees']
+      'hospitals': ['Hospital Network', 'Partner Registration'],
+      'hr': ['Dashboard', 'Employees', 'Attendance']
     }
   },
   { 
@@ -59,7 +61,8 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
       'dashboard': ['Summary'],
       'patients': ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'],
       'appointments': ['Schedule & Queue'],
-      'doctors-translators': ['Specialist Doctors', 'Medical Translators']
+      'doctors-translators': ['Specialist Doctors', 'Medical Translators'],
+      'hospitals': ['Hospital Network', 'Partner Registration']
     }
   },
   { 
@@ -68,7 +71,8 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
     capabilities: {
       'dashboard': ['Summary'],
       'patients': ['Patient Registry'],
-      'appointments': ['Schedule & Queue', 'Clinical SOAP Consult', 'E-Prescriptions']
+      'appointments': ['Schedule & Queue', 'Clinical SOAP Consult', 'E-Prescriptions'],
+      'hospitals': ['Hospital Network']
     }
   },
   { 
@@ -78,7 +82,8 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
       'dashboard': ['Summary'],
       'patients': ['Patient Registry'],
       'appointments': ['Schedule & Queue'],
-      'doctors-translators': ['Medical Translators', 'Translation Workspace']
+      'doctors-translators': ['Medical Translators', 'Translation Workspace'],
+      'hospitals': ['Hospital Network']
     }
   },
   { 
@@ -95,7 +100,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
     name: 'HR Manager', 
     capabilities: {
       'dashboard': ['Summary'],
-      'hr': ['Dashboard', 'Employees', 'Leave Management', 'Recruitment', 'Payroll'],
+      'hr': ['Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Recruitment', 'Payroll'],
       'doctors-translators': ['Specialist Doctors', 'Medical Translators']
     }
   }
@@ -355,6 +360,372 @@ export const INITIAL_DOCTORS: MedicalDoctor[] = [
     availability: 'Mon - Fri • 09:00 - 17:00',
     status: 'Active',
     digitalStampCode: 'STAMP-RENAL-KE-33109'
+  }
+];
+
+export const INITIAL_HOSPITALS: Hospital[] = [
+  {
+    id: 'hosp-1',
+    hospitalCode: 'MB-HSP-101',
+    name: 'Acibadem Maslak Hospital, Istanbul',
+    shortName: 'Acibadem Maslak',
+    type: 'International Referral Partner',
+    status: 'Verified Partner',
+    accreditations: ['JCI Accredited', 'ISO 9001:2015', 'TEMOS Certified'],
+    establishedYear: 2009,
+    overview: 'JCI-accredited quaternary surgical and oncology referral center in northern Istanbul equipped with hybrid cardiovascular operating suites, robotic surgery, Da Vinci systems, and dedicated Somali/Arabic international patient desks.',
+    country: 'Turkey',
+    city: 'Istanbul',
+    address: 'Buyukdere Cad. No:40, Maslak, Sariyer, 34457 Istanbul, Turkey',
+    airportDistance: '34 km · ~35 min from Istanbul Airport (IST)',
+    timezone: 'TRT (UTC+3)',
+    phone: '+90 212 304 4400',
+    emergencyPhone: '+90 212 304 4499',
+    email: 'intl.referrals@acibadem.medibridge.org',
+    website: 'https://www.acibademinternational.com',
+    coordinatorName: 'Leyla Demirci (International Patient Desk)',
+    coordinatorPhone: '+90 532 411 8820',
+    coordinatorEmail: 'leyla.demirci@acibadem.medibridge.org',
+    bedCount: 364,
+    icuBeds: 56,
+    operatingTheaters: 20,
+    emergency24x7: true,
+    languagesSupported: ['Turkish', 'English', 'Somali (Via Medi-Bridge)', 'Arabic'],
+    acceptedPaymentMethods: ['International Wire (SWIFT)', 'Visa / Mastercard', 'Agency Guarantee Letter'],
+    departments: [
+      {
+        id: 'dep-101',
+        name: 'Cardiology & Cardiovascular Surgery',
+        headDoctor: 'Prof. Dr. Emre Yilmaz',
+        bedCapacity: 68,
+        floorOrWing: 'Block A · Floor 4',
+        keyProcedures: ['CABG Bypass Surgery', 'TAVI Valve Replacement', 'Coronary Angioplasty & Stenting', 'Electrophysiology']
+      },
+      {
+        id: 'dep-102',
+        name: 'Neurosurgery & Spine Center',
+        headDoctor: 'Prof. Dr. Kerem Aydin',
+        bedCapacity: 42,
+        floorOrWing: 'Block B · Floor 6',
+        keyProcedures: ['Microdiscectomy', 'Brain Tumor Resection', 'Gamma Knife Radiosurgery']
+      },
+      {
+        id: 'dep-103',
+        name: 'Medical & Surgical Oncology',
+        headDoctor: 'Dr. Selin Kaya',
+        bedCapacity: 54,
+        floorOrWing: 'Block C · Floor 2',
+        keyProcedures: ['TrueBeam Radiotherapy', 'PET-CT Staging', 'Robotic Oncologic Surgery']
+      },
+      {
+        id: 'dep-104',
+        name: 'Diagnostic Radiology & Nuclear Medicine',
+        headDoctor: 'Dr. Murat Ozkan',
+        bedCapacity: 18,
+        floorOrWing: 'Diagnostic Wing · Ground & B1',
+        keyProcedures: ['3T MRI', 'Dual-Source CT Angiography', 'PET-CT']
+      }
+    ],
+    affiliatedDoctors: [
+      {
+        id: 'hdoc-101',
+        fullName: 'Prof. Dr. Emre Yilmaz',
+        specialty: 'Cardiology & Cardiac Surgery',
+        department: 'Cardiology & Cardiovascular Surgery',
+        phone: '+90 212 304 4400',
+        email: 'emre.yilmaz@acibadem.medibridge.org',
+        licenseNumber: 'TR-MED-88412',
+        languages: ['Turkish', 'English'],
+        availability: 'Mon, Wed, Fri · 09:00 - 16:00',
+        consultationFee: 180,
+        status: 'Active'
+      },
+      {
+        id: 'hdoc-102',
+        fullName: 'Prof. Dr. Kerem Aydin',
+        specialty: 'Neurosurgery & Skull Base',
+        department: 'Neurosurgery & Spine Center',
+        phone: '+90 212 304 4412',
+        email: 'kerem.aydin@acibadem.medibridge.org',
+        licenseNumber: 'TR-MED-71024',
+        languages: ['Turkish', 'English', 'German'],
+        availability: 'Tue, Thu · 10:00 - 17:00',
+        consultationFee: 195,
+        status: 'Active'
+      }
+    ]
+  },
+  {
+    id: 'hosp-2',
+    hospitalCode: 'MB-HSP-102',
+    name: 'Apollo Indraprastha Hospital, New Delhi',
+    shortName: 'Apollo New Delhi',
+    type: 'International Referral Partner',
+    status: 'Verified Partner',
+    accreditations: ['JCI Accredited (5x)', 'NABH Accredited', 'NABL Lab Certified'],
+    establishedYear: 1996,
+    overview: 'Flagship multi-specialty tertiary care hospital in New Delhi renowned for complex organ transplants, comprehensive surgical oncology, neurosciences, and cost-effective international referral packages for East African patients.',
+    country: 'India',
+    city: 'New Delhi',
+    address: 'Sarita Vihar, Delhi Mathura Road, New Delhi 110076, India',
+    airportDistance: '24 km · ~40 min from Indira Gandhi Intl Airport (DEL)',
+    timezone: 'IST (UTC+5:30)',
+    phone: '+91 11 2692 5858',
+    emergencyPhone: '+91 11 2692 5801',
+    email: 'ips@apollohospitals.medibridge.org',
+    website: 'https://delhi.apollohospitals.com',
+    coordinatorName: 'Arjun Mehta (East Africa Referral Lead)',
+    coordinatorPhone: '+91 98 1120 4490',
+    coordinatorEmail: 'arjun.mehta@apollohospitals.medibridge.org',
+    bedCount: 710,
+    icuBeds: 166,
+    operatingTheaters: 25,
+    emergency24x7: true,
+    languagesSupported: ['English', 'Hindi', 'Arabic', 'Somali (Via Medi-Bridge)'],
+    acceptedPaymentMethods: ['International Wire (SWIFT)', 'Visa / Mastercard', 'Medical Visa Guarantee'],
+    departments: [
+      {
+        id: 'dep-201',
+        name: 'Apollo Cancer Institute (Oncology)',
+        headDoctor: 'Dr. Rajesh Sharma',
+        bedCapacity: 110,
+        floorOrWing: 'Cancer Tower · Floors 1–5',
+        keyProcedures: ['Surgical Oncology', 'Bone Marrow Transplant', 'Targeted Immunotherapy', 'IMRT / IGRT']
+      },
+      {
+        id: 'dep-202',
+        name: 'Institute of Neurosciences & Spine',
+        headDoctor: 'Prof. Dr. Hodan Duale (Visiting)',
+        bedCapacity: 78,
+        floorOrWing: 'Neuro Block · Floor 4',
+        keyProcedures: ['L4-L5 Spinal Decompression', 'Endoscopic Spine Fusion', 'Deep Brain Stimulation']
+      },
+      {
+        id: 'dep-203',
+        name: 'Liver & Kidney Transplant Unit',
+        headDoctor: 'Dr. Vikram Seth',
+        bedCapacity: 64,
+        floorOrWing: 'Transplant Wing · Floor 3',
+        keyProcedures: ['Living Donor Renal Transplant', 'Hepatobiliary Surgery', 'Dialysis Support']
+      }
+    ],
+    affiliatedDoctors: [
+      {
+        id: 'hdoc-201',
+        fullName: 'Dr. Rajesh Sharma',
+        specialty: 'Oncology & Surgical Oncology',
+        department: 'Apollo Cancer Institute (Oncology)',
+        phone: '+91 11 2692 5858',
+        email: 'r.sharma@apollohospitals.medibridge.org',
+        licenseNumber: 'IN-MCI-55291',
+        languages: ['English', 'Hindi'],
+        availability: 'Tue, Thu, Sat · 10:00 - 18:00',
+        consultationFee: 220,
+        status: 'Active'
+      }
+    ]
+  },
+  {
+    id: 'hosp-3',
+    hospitalCode: 'MB-HSP-103',
+    name: 'Aga Khan University Hospital, Nairobi',
+    shortName: 'Aga Khan Nairobi',
+    type: 'Regional Tertiary Center',
+    status: 'Verified Partner',
+    accreditations: ['JCI Accredited', 'CAP Laboratory Accredited', 'COHSASA Certified'],
+    establishedYear: 1958,
+    overview: 'East Africa’s premier academic tertiary referral hospital offering rapid regional access from Mogadishu, Hargeisa, and Djibouti without long-haul travel, specializing in renal care, urology, cardiology, and critical diagnostics.',
+    country: 'Kenya',
+    city: 'Nairobi',
+    address: '3rd Parklands Avenue, Limuru Road, P.O. Box 30270, Nairobi, Kenya',
+    airportDistance: '21 km · ~30 min from Jomo Kenyatta Intl Airport (NBO)',
+    timezone: 'EAT (UTC+3)',
+    phone: '+254 20 366 2000',
+    emergencyPhone: '+254 20 366 2020',
+    email: 'referrals@aku.medibridge.org',
+    website: 'https://hospitals.aku.edu/nairobi',
+    coordinatorName: 'Amina Hassan (Somali Patient Liaison)',
+    coordinatorPhone: '+254 722 890 314',
+    coordinatorEmail: 'amina.hassan@aku.medibridge.org',
+    bedCount: 300,
+    icuBeds: 44,
+    operatingTheaters: 12,
+    emergency24x7: true,
+    languagesSupported: ['English', 'Swahili', 'Somali', 'Arabic'],
+    acceptedPaymentMethods: ['M-Pesa', 'International Wire', 'Visa / Mastercard', 'Zaad / e-Dahab (Via Medi-Bridge)'],
+    departments: [
+      {
+        id: 'dep-301',
+        name: 'Renal Sciences, Nephrology & Urology',
+        headDoctor: 'Dr. Tariq Al-Mansoor',
+        bedCapacity: 38,
+        floorOrWing: 'Doctors Plaza & Renal Wing · Floor 2',
+        keyProcedures: ['PCNL Kidney Stone Removal', 'Laser Lithotripsy', 'Hemodialysis & Transplant Workup']
+      },
+      {
+        id: 'dep-302',
+        name: 'Heart & Vascular Center',
+        headDoctor: 'Dr. Grace Mwangi',
+        bedCapacity: 40,
+        floorOrWing: 'Heart Pavilion · Floor 3',
+        keyProcedures: ['Coronary Angiography', 'Pacemaker Implantation', 'Echocardiography']
+      },
+      {
+        id: 'dep-303',
+        name: 'Orthopedics & Trauma Surgery',
+        headDoctor: 'Dr. Samuel Ochieng',
+        bedCapacity: 36,
+        floorOrWing: 'Surgical Wing · Floor 1',
+        keyProcedures: ['ACL Arthroscopic Reconstruction', 'Total Knee & Hip Arthroplasty']
+      }
+    ],
+    affiliatedDoctors: [
+      {
+        id: 'hdoc-301',
+        fullName: 'Dr. Tariq Al-Mansoor',
+        specialty: 'Nephrology & Urology',
+        department: 'Renal Sciences, Nephrology & Urology',
+        phone: '+254 20 366 2000',
+        email: 'tariq.mansoor@aku.medibridge.org',
+        licenseNumber: 'KE-KMPDC-33109',
+        languages: ['Arabic', 'English', 'Swahili'],
+        availability: 'Mon - Fri · 09:00 - 17:00',
+        consultationFee: 140,
+        status: 'Active'
+      }
+    ]
+  },
+  {
+    id: 'hosp-4',
+    hospitalCode: 'MB-HSP-104',
+    name: 'Memorial Ankara Hospital, Ankara',
+    shortName: 'Memorial Ankara',
+    type: 'International Referral Partner',
+    status: 'Verified Partner',
+    accreditations: ['JCI Accredited', 'ISO 15189 Clinical Lab'],
+    establishedYear: 2014,
+    overview: 'High-technology multidisciplinary hospital in Turkey’s capital featuring advanced oncology tumor boards, bone marrow transplantation, cardiovascular surgery, and dedicated bilingual guest coordination.',
+    country: 'Turkey',
+    city: 'Ankara',
+    address: 'Mevlana Bulvari 1442. Cad. No:1, Balgat, Cankaya, 06520 Ankara, Turkey',
+    airportDistance: '36 km · ~35 min from Ankara Esenboga Airport (ESB)',
+    timezone: 'TRT (UTC+3)',
+    phone: '+90 312 253 6666',
+    emergencyPhone: '+90 312 253 6600',
+    email: 'ankara.intl@memorial.medibridge.org',
+    website: 'https://www.memorial.com.tr',
+    coordinatorName: 'Yusuf Kaya (International Care)',
+    coordinatorPhone: '+90 530 612 7780',
+    coordinatorEmail: 'yusuf.kaya@memorial.medibridge.org',
+    bedCount: 230,
+    icuBeds: 60,
+    operatingTheaters: 11,
+    emergency24x7: true,
+    languagesSupported: ['Turkish', 'English', 'Arabic', 'Somali (Via Medi-Bridge)'],
+    acceptedPaymentMethods: ['International Wire (SWIFT)', 'Visa / Mastercard', 'Agency Escrow'],
+    departments: [
+      {
+        id: 'dep-401',
+        name: 'Multidisciplinary Oncology & Radiation',
+        headDoctor: 'Prof. Dr. Ahmet Demir',
+        bedCapacity: 52,
+        floorOrWing: 'Oncology Wing · Floor 5',
+        keyProcedures: ['Tumor Board Evaluation', 'Immunohistochemistry', 'Breast Conserving Surgery', 'Elekta Versa HD']
+      },
+      {
+        id: 'dep-402',
+        name: 'Bone Marrow Transplant Center',
+        headDoctor: 'Dr. Elif Yildiz',
+        bedCapacity: 24,
+        floorOrWing: 'Hematology Sterile Unit · Floor 7',
+        keyProcedures: ['Autologous BMT', 'Allogeneic Stem Cell Transplant']
+      }
+    ],
+    affiliatedDoctors: [
+      {
+        id: 'hdoc-401',
+        fullName: 'Prof. Dr. Ahmet Demir',
+        specialty: 'Surgical Oncology',
+        department: 'Multidisciplinary Oncology & Radiation',
+        phone: '+90 312 253 6666',
+        email: 'ahmet.demir@memorial.medibridge.org',
+        licenseNumber: 'TR-ANK-60211',
+        languages: ['Turkish', 'English'],
+        availability: 'Mon - Fri · 09:00 - 16:30',
+        consultationFee: 190,
+        status: 'Active'
+      }
+    ]
+  },
+  {
+    id: 'hosp-5',
+    hospitalCode: 'MB-HSP-105',
+    name: 'Medi-Bridge Specialist Center, Hargeisa & Mogadishu',
+    shortName: 'Medi-Bridge Center',
+    type: 'Specialized Medical Center',
+    status: 'Active',
+    accreditations: ['NHPC Licensed', 'HIPAA / PHI Compliant Hub'],
+    establishedYear: 2021,
+    overview: 'Primary domestic stabilization, diagnostic triage, telemedicine studio, and post-operative follow-up clinic bridging Somali patients directly to international surgical boards in Turkey, India, and Kenya.',
+    country: 'Somaliland / Somalia',
+    city: 'Hargeisa & Mogadishu',
+    address: 'Km4 Medical District, Hodan, Mogadishu & Jigjiga Yar Medical Plaza, Hargeisa',
+    airportDistance: '10 min from Aden Adde Intl (MGQ) & Egal Intl (HGA)',
+    timezone: 'EAT (UTC+3)',
+    phone: '+252 61 500 8899',
+    emergencyPhone: '+252 63 400 1122',
+    email: 'clinical@medibridge.health',
+    website: 'https://www.medibridge.health',
+    coordinatorName: 'Dr. Liban Farah (Clinical Triage Director)',
+    coordinatorPhone: '+252 61 500 8899',
+    coordinatorEmail: 'liban.farah@medibridge.health',
+    bedCount: 48,
+    icuBeds: 8,
+    operatingTheaters: 3,
+    emergency24x7: true,
+    languagesSupported: ['Somali', 'Arabic', 'English', 'Amharic'],
+    acceptedPaymentMethods: ['Zaad Service', 'e-Dahab', 'Cash / Local Bank', 'Visa / Mastercard'],
+    departments: [
+      {
+        id: 'dep-501',
+        name: 'Clinical Triage & International Telemedicine',
+        headDoctor: 'Prof. Dr. Hodan Duale',
+        bedCapacity: 16,
+        floorOrWing: 'Main Triage Pavilion · Floor 1',
+        keyProcedures: ['Vitals & Stabilization', 'Bilingual Board Tele-Consults', 'Medical Visa Dossiers']
+      },
+      {
+        id: 'dep-502',
+        name: 'Orthopedics & Sports Medicine Clinic',
+        headDoctor: 'Dr. Cabdirisaaq Axmed',
+        bedCapacity: 18,
+        floorOrWing: 'Orthopedic Suite · Floor 2',
+        keyProcedures: ['ACL Evaluation', 'Fracture Fixation', 'Post-Op Rehabilitation']
+      },
+      {
+        id: 'dep-503',
+        name: 'Pre-Travel Diagnostics & Follow-Up Unit',
+        headDoctor: 'Dr. Nimco Warsame',
+        bedCapacity: 14,
+        floorOrWing: 'Diagnostics Annex · Ground Floor',
+        keyProcedures: ['ECG & Echocardiography', 'Biochemistry Panels', 'Post-Surgery Wound & Lab Monitoring']
+      }
+    ],
+    affiliatedDoctors: [
+      {
+        id: 'hdoc-501',
+        fullName: 'Prof. Dr. Hodan Duale',
+        specialty: 'Neurology & Spine Surgery',
+        department: 'Clinical Triage & International Telemedicine',
+        phone: '+252 63 400 1122',
+        email: 'hodan.duale@medibridge.health',
+        licenseNumber: 'SL-MED-10944',
+        languages: ['Somali', 'English', 'Arabic'],
+        availability: 'Sun - Thu · 08:30 - 17:00',
+        consultationFee: 150,
+        status: 'Active'
+      }
+    ]
   }
 ];
 
@@ -917,6 +1288,66 @@ export const INITIAL_AUDIT_LOGS: AuditLog[] = [
     device: 'Automated Guard',
     timestamp: '2026-11-08 10:45:30',
     status: 'Failed'
+  }
+];
+
+const TODAY_ISO_DATE = new Date().toISOString().split('T')[0];
+
+export const INITIAL_STAFF_ATTENDANCE: StaffAttendanceRecord[] = [
+  {
+    id: 'att-staff-1',
+    staffId: 'doc-1',
+    staffName: 'Dr. Emre Yilmaz',
+    staffRole: 'Cardiology & Cardiac Surgery',
+    department: 'Cardiology',
+    date: TODAY_ISO_DATE,
+    shiftName: 'Morning Clinical Shift',
+    checkInTime: `${TODAY_ISO_DATE}T08:02:00.000Z`,
+    status: 'On Shift',
+    notes: 'Cardiology triage & pre-op board review',
+    source: 'HR Manual Log'
+  },
+  {
+    id: 'att-staff-2',
+    staffId: 'doc-2',
+    userId: 'cmo-1',
+    staffName: 'Prof. Dr. Hodan Duale',
+    staffRole: 'Chief Medical Officer',
+    department: 'Neurology',
+    date: TODAY_ISO_DATE,
+    shiftName: 'Morning Clinical Shift',
+    checkInTime: `${TODAY_ISO_DATE}T07:55:00.000Z`,
+    status: 'On Shift',
+    notes: 'Clinical board supervision & MRI spine triage',
+    source: 'Profile Shift Control'
+  },
+  {
+    id: 'att-staff-3',
+    staffId: 'trn-1',
+    staffName: 'Hamse CabdiQaadir',
+    staffRole: 'Medical Interpreter (Somali/Turkish)',
+    department: 'Medical Translation',
+    date: TODAY_ISO_DATE,
+    shiftName: 'Morning Clinical Shift',
+    checkInTime: `${TODAY_ISO_DATE}T08:15:00.000Z`,
+    checkOutTime: `${TODAY_ISO_DATE}T13:30:00.000Z`,
+    totalMinutes: 315,
+    status: 'Completed',
+    notes: 'Completed live Acibadem Istanbul tele-consult translations',
+    source: 'HR Manual Log'
+  },
+  {
+    id: 'att-staff-4',
+    staffId: 'trn-2',
+    staffName: 'Nasteexo Maxamuud',
+    staffRole: 'Senior Clinical Translator (Somali/English)',
+    department: 'Medical Translation',
+    date: TODAY_ISO_DATE,
+    shiftName: 'Morning Clinical Shift',
+    checkInTime: `${TODAY_ISO_DATE}T08:40:00.000Z`,
+    status: 'Late',
+    notes: 'Arrived 25m after start due to urgent dossier intake',
+    source: 'HR Manual Log'
   }
 ];
 

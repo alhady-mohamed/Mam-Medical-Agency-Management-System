@@ -25,6 +25,10 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create, update, delete: if isSignedIn() && isValidId(doctorId);
     }
+    match /hospitals/{hospitalId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(hospitalId);
+    }
     match /translators/{translatorId} {
       allow read: if isSignedIn();
       allow create, update, delete: if isSignedIn() && isValidId(translatorId);
@@ -76,6 +80,10 @@ service cloud.firestore {
     match /jobVacancies/{vacId} {
       allow read: if isSignedIn();
       allow create, update, delete: if isSignedIn() && isValidId(vacId);
+    }
+    match /staffAttendance/{recordId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(recordId);
     }
     match /financeSettings/{settingId} {
       allow read: if isSignedIn();

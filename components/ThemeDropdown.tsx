@@ -4,7 +4,7 @@ import { useData } from '../services/dataService';
 
 interface ThemeDropdownProps {
   compact?: boolean;
-  variant?: 'default' | 'dock';
+  variant?: 'default' | 'dock' | 'toolbar';
 }
 
 export const ThemeDropdown: React.FC<ThemeDropdownProps> = ({ compact = false, variant = 'default' }) => {
@@ -53,20 +53,23 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = ({ compact = false, v
 
   const buttonClasses =
     variant === 'dock'
-      ? 'h-10 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer'
-      : 'h-10 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer';
+      ? 'h-10 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer whitespace-nowrap shrink-0'
+      : variant === 'toolbar'
+      ? 'h-8 inline-flex items-center gap-1.5 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 hover:shadow-2xs rounded-lg transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer whitespace-nowrap shrink-0'
+      : 'h-10 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer whitespace-nowrap shrink-0';
 
   return (
-    <div className="relative inline-block text-left" ref={dropdownRef}>
+    <div className="relative inline-flex items-center text-left" ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={buttonClasses}
         title={`${t('themeModeLabel') || 'Theme'}: ${currentOption.label}`}
         aria-label="Theme Mode Dropdown"
+        aria-expanded={isOpen}
       >
-        <CurrentIcon size={16} className={`${currentOption.color} shrink-0`} />
-        <ChevronDown size={13} className={`text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+        <CurrentIcon size={variant === 'toolbar' ? 15 : 16} className={`${currentOption.color} shrink-0`} />
+        <ChevronDown size={12} className={`text-slate-400 transition-transform duration-200 shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (

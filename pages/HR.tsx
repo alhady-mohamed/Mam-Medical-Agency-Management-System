@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../services/dataService';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
-import { Instructor, LeaveRequest, JobVacancy, Transaction } from '../types';
+import { Instructor, LeaveRequest, JobVacancy, Transaction, StaffAttendanceRecord } from '../types';
 import { Button, Input, Modal, Select } from '../components/ui';
 import { 
   Users, Briefcase, DollarSign, Search, 
@@ -10,7 +10,7 @@ import {
   Receipt, CreditCard, Printer, ArrowUpRight, ArrowRight, LayoutGrid, List, Wallet, X, TableProperties, FileSpreadsheet, Database, FileDown, 
   Zap, FileBadge, Upload, Camera, Calendar, CalendarDays, Eye, 
   Activity, Check, AlertCircle, Hourglass, MapPin, Building2,
-  TrendingUp, Layers, PieChart as PieChartIcon
+  TrendingUp, Layers, PieChart as PieChartIcon, Play, Square, Timer
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell 
@@ -18,18 +18,21 @@ import {
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
-type HRTab = 'Dashboard' | 'Employees' | 'Leave Management' | 'Recruitment' | 'Payroll';
+type HRTab = 'Dashboard' | 'Employees' | 'Attendance' | 'Leave Management' | 'Recruitment' | 'Payroll';
 
 const PIE_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
 const DEPT_COLORS = ['#6366f1', '#3b82f6', '#10b981', '#8b5cf6', '#f59e0b', '#06b6d4', '#ec4899'];
 
 export const HR = () => {
   const { 
-    instructors, leaveRequests, jobVacancies, canAccessTab, canPerformAction,
+    instructors, leaveRequests, jobVacancies, staffAttendance, activeUserShift,
+    canAccessTab, canPerformAction,
     addLeaveRequest, updateLeaveRequest, deleteLeaveRequest,
     addJobVacancy, updateJobVacancy, deleteJobVacancy,
+    addStaffAttendance, updateStaffAttendance, deleteStaffAttendance,
+    startUserShift, endUserShift,
     addTransaction, deleteTransaction, faculties, addInstructor, updateInstructor, deleteInstructor, transactions,
-    logAction, theme, t
+    logAction, theme, t, userProfile, currentUser, addNotification
   } = useData();
 
   const isRTL = theme?.language === 'ar';
@@ -41,7 +44,7 @@ export const HR = () => {
     return en;
   };
 
-  const allHRTabs = useMemo<HRTab[]>(() => ['Dashboard', 'Employees', 'Leave Management', 'Recruitment', 'Payroll'], []);
+  const allHRTabs = useMemo<HRTab[]>(() => ['Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Recruitment', 'Payroll'], []);
   const allowedHRTabs = useMemo(() => allHRTabs.filter(tab => canAccessTab('hr', tab)), [allHRTabs, canAccessTab]);
   const [activeTab, setActiveTab] = useState<HRTab>(() => allowedHRTabs[0] || 'Dashboard');
 
@@ -143,6 +146,44 @@ export const HR = () => {
     return status;
   };
 
+  const getAttendanceStatusLabel = (status: StaffAttendanceRecord['status']) => {
+    switch (status) {
+      case 'On Shift': return tr('On Shift', 'Shift Ku Jira', 'في الوردية', 'በፈረቃ ላይ');
+      case 'Completed': return tr('Completed', 'Dhammeeyay', 'مكتملة', 'ተጠናቋል');
+      case 'Present': return tr('Present', 'Jooga', 'حاضر', 'ተገኝቷል');
+      case 'Late': return tr('Late', 'Daahay', 'متأخر', 'ዘግይቷል');
+      case 'Absent': return tr('Absent', 'Maqan', 'غائب', 'ቀሪ');
+      case 'On Leave': return tr('On Leave', 'Fasax Ku Maqan', 'في إجازة', 'በፈቃድ ላይ');
+      default: return status;
+    }
+  };
+
+  const formatAttendanceTime = (val?: string) => {
+    if (!val) return '—';
+    const d = new Date(val);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    return val;
+  };
+
+  const formatAttendanceDuration = (rec: StaffAttendanceRecord) => {
+    let mins = rec.totalMinutes;
+    if (mins === undefined && rec.checkInTime && rec.checkOutTime) {
+      const start = new Date(rec.checkInTime).getTime();
+      const end = new Date(rec.checkOutTime).getTime();
+      if (Number.isFinite(start) && Number.isFinite(end) && end >= start) {
+        mins = Math.round((end - start) / 60000);
+      }
+    }
+    if (mins === undefined) {
+      return rec.status === 'On Shift' ? tr('In Progress', 'Wuu Socdaa', 'جارية', 'በሂደት ላይ') : '—';
+    }
+    const hrs = Math.floor(mins / 60);
+    const rem = mins % 60;
+    return hrs > 0 ? `${hrs}h ${rem}m` : `${rem}m`;
+  };
+
   // Leave Type Localization
   const getLeaveTypeLabel = (type: string) => {
     if (currentLang === 'ar') {
@@ -215,6 +256,7 @@ export const HR = () => {
     switch (tab) {
       case 'Dashboard': return t('tabHRDashboard');
       case 'Employees': return t('tabEmployees');
+      case 'Attendance': return t('tabAttendance');
       case 'Leave Management': return t('tabLeaveManagement');
       case 'Recruitment': return t('tabRecruitment');
       case 'Payroll': return t('tabPayroll');
@@ -273,6 +315,31 @@ export const HR = () => {
   const [vacancyStatusFilter, setVacancyStatusFilter] = useState<'All' | 'Open' | 'Closed' | 'Draft'>('All');
   const [vacancyTypeFilter, setVacancyTypeFilter] = useState('All');
   const [viewingVacancyDetail, setViewingVacancyDetail] = useState<JobVacancy | null>(null);
+
+  // Attendance State
+  const [attendanceSearchQuery, setAttendanceSearchQuery] = useState('');
+  const [attendanceStatusFilter, setAttendanceStatusFilter] = useState<'All' | StaffAttendanceRecord['status']>('All');
+  const [attendanceDeptFilter, setAttendanceDeptFilter] = useState('All');
+  const [attendanceDateFilter, setAttendanceDateFilter] = useState<string>('');
+  const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
+  const [editingAttendanceId, setEditingAttendanceId] = useState<string | null>(null);
+  const [attendanceFormData, setAttendanceFormData] = useState<{
+    staffId: string;
+    date: string;
+    shiftName: string;
+    checkInHHMM: string;
+    checkOutHHMM: string;
+    status: StaffAttendanceRecord['status'];
+    notes: string;
+  }>({
+    staffId: '',
+    date: new Date().toISOString().split('T')[0],
+    shiftName: 'Morning Clinical Shift',
+    checkInHHMM: '08:00',
+    checkOutHHMM: '',
+    status: 'Present',
+    notes: ''
+  });
 
   // Payroll Management State
   const [isPayrollModalOpen, setIsPayrollModalOpen] = useState(false);
@@ -447,6 +514,36 @@ export const HR = () => {
     return { total, pending, approved, rejected, totalDaysTaken };
   }, [leaveRequests]);
 
+  const filteredStaffAttendance = useMemo(() => {
+    const q = attendanceSearchQuery.toLowerCase().trim();
+    return [...staffAttendance]
+      .filter(rec => {
+        const matchesSearch =
+          !q ||
+          (rec.staffName || '').toLowerCase().includes(q) ||
+          (rec.department || '').toLowerCase().includes(q) ||
+          (rec.staffRole || '').toLowerCase().includes(q) ||
+          (rec.shiftName || '').toLowerCase().includes(q) ||
+          (rec.notes || '').toLowerCase().includes(q);
+        const matchesStatus = attendanceStatusFilter === 'All' || rec.status === attendanceStatusFilter;
+        const matchesDept = attendanceDeptFilter === 'All' || rec.department === attendanceDeptFilter;
+        const matchesDate = !attendanceDateFilter || rec.date === attendanceDateFilter;
+        return matchesSearch && matchesStatus && matchesDept && matchesDate;
+      })
+      .sort((a, b) => new Date(b.checkInTime || b.date).getTime() - new Date(a.checkInTime || a.date).getTime());
+  }, [staffAttendance, attendanceSearchQuery, attendanceStatusFilter, attendanceDeptFilter, attendanceDateFilter]);
+
+  const attendanceStats = useMemo(() => {
+    const today = new Date().toISOString().split('T')[0];
+    const totalLogs = staffAttendance.length;
+    const onShift = staffAttendance.filter(r => r.status === 'On Shift').length;
+    const completedOrPresentToday = staffAttendance.filter(
+      r => r.date === today && (r.status === 'Present' || r.status === 'Completed')
+    ).length;
+    const lateOrAbsent = staffAttendance.filter(r => r.status === 'Late' || r.status === 'Absent').length;
+    return { totalLogs, onShift, completedOrPresentToday, lateOrAbsent };
+  }, [staffAttendance]);
+
   // --- Handlers ---
   const handleLeaveSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -518,6 +615,114 @@ export const HR = () => {
     setIsStaffModalOpen(false);
     setEditingStaffId(null);
     setStaffFormData({ firstName: '', lastName: '', email: '', faculty: '', subject: '', salary: 0, status: 'Active', phone: '', program: '', avatarUrl: '' });
+  };
+
+  const toHHMM = (isoOrTime?: string) => {
+    if (!isoOrTime) return '';
+    if (/^\d{2}:\d{2}$/.test(isoOrTime)) return isoOrTime;
+    const d = new Date(isoOrTime);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+
+  const handleOpenAddAttendance = () => {
+    setEditingAttendanceId(null);
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    setAttendanceFormData({
+      staffId: instructors[0]?.id || 'current-user',
+      date: now.toISOString().split('T')[0],
+      shiftName: 'Morning Clinical Shift',
+      checkInHHMM: hhmm,
+      checkOutHHMM: '',
+      status: 'On Shift',
+      notes: ''
+    });
+    setIsAttendanceModalOpen(true);
+  };
+
+  const handleOpenEditAttendance = (rec: StaffAttendanceRecord) => {
+    setEditingAttendanceId(rec.id);
+    setAttendanceFormData({
+      staffId: rec.staffId,
+      date: rec.date,
+      shiftName: rec.shiftName || 'Morning Clinical Shift',
+      checkInHHMM: toHHMM(rec.checkInTime) || '08:00',
+      checkOutHHMM: toHHMM(rec.checkOutTime),
+      status: rec.status,
+      notes: rec.notes || ''
+    });
+    setIsAttendanceModalOpen(true);
+  };
+
+  const handleAttendanceSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const existing = editingAttendanceId ? staffAttendance.find(r => r.id === editingAttendanceId) : undefined;
+    const matchedStaff = instructors.find(i => i.id === attendanceFormData.staffId);
+    const isSelf = attendanceFormData.staffId === 'current-user';
+    const staffName = matchedStaff
+      ? getEmployeeDisplayName(matchedStaff)
+      : isSelf
+      ? userProfile.name
+      : existing?.staffName || 'Staff Member';
+    const department = matchedStaff?.faculty || existing?.department || 'Agency Operations';
+    const staffRole = matchedStaff?.subject || (isSelf ? (currentUser?.role || userProfile.role) : existing?.staffRole || 'Staff');
+
+    const dateStr = attendanceFormData.date || new Date().toISOString().split('T')[0];
+    const checkInIso = new Date(`${dateStr}T${attendanceFormData.checkInHHMM || '08:00'}:00`).toISOString();
+    const checkOutIso = attendanceFormData.checkOutHHMM
+      ? new Date(`${dateStr}T${attendanceFormData.checkOutHHMM}:00`).toISOString()
+      : undefined;
+
+    let totalMinutes: number | undefined = existing?.totalMinutes;
+    if (checkOutIso) {
+      const startMs = new Date(checkInIso).getTime();
+      const endMs = new Date(checkOutIso).getTime();
+      if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs) {
+        totalMinutes = Math.round((endMs - startMs) / 60000);
+      }
+    } else {
+      totalMinutes = undefined;
+    }
+
+    const record: StaffAttendanceRecord = {
+      id: editingAttendanceId || `att-${Date.now()}`,
+      staffId: isSelf ? (currentUser?.id || 'current-user') : attendanceFormData.staffId,
+      userId: isSelf ? currentUser?.id : existing?.userId,
+      staffName,
+      staffRole,
+      department,
+      date: dateStr,
+      shiftName: attendanceFormData.shiftName,
+      checkInTime: checkInIso,
+      checkOutTime: checkOutIso,
+      totalMinutes,
+      status: attendanceFormData.status,
+      notes: attendanceFormData.notes,
+      source: existing?.source || 'HR Manual Log'
+    };
+
+    if (editingAttendanceId) {
+      updateStaffAttendance(record);
+    } else {
+      addStaffAttendance(record);
+    }
+    setIsAttendanceModalOpen(false);
+    setEditingAttendanceId(null);
+  };
+
+  const handleQuickEndStaffShift = (rec: StaffAttendanceRecord) => {
+    const now = new Date();
+    const startMs = new Date(rec.checkInTime).getTime();
+    const totalMinutes = Number.isFinite(startMs)
+      ? Math.max(1, Math.round((now.getTime() - startMs) / 60000))
+      : undefined;
+    updateStaffAttendance({
+      ...rec,
+      checkOutTime: now.toISOString(),
+      totalMinutes,
+      status: 'Completed'
+    });
   };
 
   const runPayroll = () => {
@@ -628,6 +833,19 @@ export const HR = () => {
     if (activeTab === 'Employees') {
         headers = ['First Name', 'Last Name', 'Email', 'Faculty', 'Subject', 'Salary', 'Status'];
         rows = instructors.map(i => [i.firstName, i.lastName, i.email, i.faculty, i.subject, i.salary, i.status]);
+    } else if (activeTab === 'Attendance') {
+        headers = ['Staff Name', 'Department', 'Date', 'Shift', 'Check-In', 'Check-Out', 'Duration', 'Status', 'Notes'];
+        rows = filteredStaffAttendance.map(a => [
+          a.staffName,
+          a.department || '',
+          a.date,
+          a.shiftName || '',
+          formatAttendanceTime(a.checkInTime),
+          formatAttendanceTime(a.checkOutTime),
+          formatAttendanceDuration(a),
+          a.status,
+          a.notes || ''
+        ]);
     } else if (activeTab === 'Leave Management') {
         headers = ['Employee', 'Type', 'Start', 'End', 'Days', 'Status'];
         rows = leaveRequests.map(l => {
@@ -668,6 +886,18 @@ export const HR = () => {
     if (activeTab === 'Employees') {
         head = [[t('firstNameLabel') + ' & ' + t('lastNameLabel'), t('institutionalEmailLabel'), t('departmentLabel'), t('rolePositionLabel'), t('monthlySalaryLabel'), t('statusLabel')]];
         body = instructors.map(i => [`${i.firstName} ${i.lastName}`, i.email, getLocalizedDepartment(i.faculty), i.subject, `$${i.salary}`, getStatusLabel(i.status)]);
+    } else if (activeTab === 'Attendance') {
+        head = [[tr('Staff Member', 'Shaqaalaha', 'الموظف', 'ሰራተኛ'), t('departmentLabel'), t('colDate'), tr('Shift', 'Shift-ka', 'الوردية', 'ፈረቃ'), tr('Check-In', 'Soo-gelitaan', 'الحضور', 'መግቢያ'), tr('Check-Out', 'Bixitaan', 'الانصراف', 'መውጫ'), tr('Duration', 'Muddada', 'المدة', 'ቆይታ'), t('statusLabel')]];
+        body = filteredStaffAttendance.map(a => [
+          a.staffName,
+          getLocalizedDepartment(a.department),
+          a.date,
+          a.shiftName || '—',
+          formatAttendanceTime(a.checkInTime),
+          formatAttendanceTime(a.checkOutTime),
+          formatAttendanceDuration(a),
+          getAttendanceStatusLabel(a.status)
+        ]);
     } else if (activeTab === 'Leave Management') {
         head = [[t('colEmployee'), t('colType'), t('colDuration'), t('reasonLabel'), t('colStatus')]];
         body = leaveRequests.map(l => {
@@ -2018,6 +2248,397 @@ export const HR = () => {
                </div>
             )}
 
+         </div>
+      )}
+
+      {/* ATTENDANCE & SHIFT TRACKING TAB */}
+      {activeTab === 'Attendance' && (
+         <div className="space-y-6 animate-in slide-in-from-right-4">
+            {/* Personal Active Shift Quick Bar */}
+            <div className="bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+               <div className="flex items-center gap-3.5 min-w-0">
+                  <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
+                    activeUserShift
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/60'
+                      : 'bg-slate-100 dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
+                  }`}>
+                     <Timer size={20} />
+                  </div>
+                  <div className="min-w-0">
+                     <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-sm font-black text-slate-900 dark:text-white truncate">
+                           {userProfile.name}
+                        </h3>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                          activeUserShift
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                        }`}>
+                           {activeUserShift ? getAttendanceStatusLabel('On Shift') : tr('Off Shift', 'Shift Ma Jiro', 'خارج الوردية', 'ከፈረቃ ውጭ')}
+                        </span>
+                     </div>
+                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                        {activeUserShift
+                          ? `${activeUserShift.shiftName || 'Shift'} · ${tr('Clocked in at', 'La bilaabay', 'بدأ في', 'የገባበት')}: ${formatAttendanceTime(activeUserShift.checkInTime)}`
+                          : tr('Start your clinical or administrative shift directly from here or your header profile.', 'Halkan ama profile-ka sare ka bilow shift-gaaga si joogitaankaaga loo diiwaangeliyo.', 'ابدأ ورديتك من هنا أو من قائمة الملف الشخصي لتسجيل حضورك.', 'ከዚህ ወይም ከላይኛው መገለጫ ፈረቃዎን ይጀምሩ።')}
+                     </p>
+                  </div>
+               </div>
+               <div className="flex items-center gap-2 shrink-0">
+                  {activeUserShift ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        endUserShift();
+                        addNotification({
+                          title: tr('Shift Ended', 'Shift-ka waa la dhammeeyay', 'تم إنهاء الوردية', 'ፈረቃ ተጠናቋል'),
+                          message: `${userProfile.name} clocked out.`,
+                          type: 'info'
+                        });
+                      }}
+                      className="h-10 inline-flex items-center gap-2 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Square size={12} className="fill-current" />
+                      <span>{tr('End My Shift', 'Dhammee Shift-gayga', 'إنهاء ورديتي', 'ፈረቃዬን ጨርስ')}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        startUserShift();
+                        addNotification({
+                          title: tr('Shift Started', 'Shift-ka waa la bilaabay', 'تم بدء الوردية', 'ፈረቃ ተጀምሯል'),
+                          message: `${userProfile.name} clocked in.`,
+                          type: 'success'
+                        });
+                      }}
+                      className="h-10 inline-flex items-center gap-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Play size={13} className="fill-current" />
+                      <span>{tr('Start My Shift', 'Bilow Shift-gayga', 'بدء ورديتي', 'ፈረቃዬን ጀምር')}</span>
+                    </button>
+                  )}
+               </div>
+            </div>
+
+            {/* 4-Column Interactive KPI Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+               <div
+                  onClick={() => setAttendanceStatusFilter('All')}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer ${
+                     attendanceStatusFilter === 'All'
+                       ? 'bg-indigo-600 text-white border-indigo-500 shadow-md'
+                       : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200 dark:border-slate-700 hover:border-indigo-300'
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${attendanceStatusFilter === 'All' ? 'text-indigo-100' : 'text-slate-400'}`}>
+                        {tr('Total Attendance Logs', 'Wadarta Diiwaanka', 'إجمالي السجلات', 'ጠቅላላ መዝገቦች')}
+                     </span>
+                     <div className={`p-2 rounded-xl ${attendanceStatusFilter === 'All' ? 'bg-white/15 text-white' : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400'}`}>
+                        <UserCheck size={17} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono tabular-nums">{attendanceStats.totalLogs}</div>
+                  <p className={`text-[11px] font-semibold mt-1 ${attendanceStatusFilter === 'All' ? 'text-indigo-100' : 'text-slate-400'}`}>
+                     {tr('All recorded shifts', 'Dhammaan shift-yada diiwaangashan', 'كافة الورديات المسجلة', 'ሁሉም የተመዘገቡ ፈረቃዎች')}
+                  </p>
+               </div>
+
+               <div
+                  onClick={() => setAttendanceStatusFilter(attendanceStatusFilter === 'On Shift' ? 'All' : 'On Shift')}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer ${
+                     attendanceStatusFilter === 'On Shift'
+                       ? 'bg-emerald-600 text-white border-emerald-500 shadow-md'
+                       : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${attendanceStatusFilter === 'On Shift' ? 'text-emerald-100' : 'text-slate-400'}`}>
+                        {tr('Currently On Shift', 'Hadda Shaqada Ku Jira', 'على رأس العمل حالياً', 'አሁን በስራ ላይ')}
+                     </span>
+                     <div className={`p-2 rounded-xl ${attendanceStatusFilter === 'On Shift' ? 'bg-white/15 text-white' : 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400'}`}>
+                        <Clock size={17} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono tabular-nums">{attendanceStats.onShift}</div>
+                  <p className={`text-[11px] font-semibold mt-1 ${attendanceStatusFilter === 'On Shift' ? 'text-emerald-100' : 'text-slate-400'}`}>
+                     {tr('Active staff clocked in', 'Shaqaale firfircoon oo shift ku jira', 'موظفون نشطون في وردياتهم', 'ንቁ ሰራተኞች')}
+                  </p>
+               </div>
+
+               <div
+                  onClick={() => setAttendanceStatusFilter(attendanceStatusFilter === 'Completed' ? 'All' : 'Completed')}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer ${
+                     attendanceStatusFilter === 'Completed'
+                       ? 'bg-blue-600 text-white border-blue-500 shadow-md'
+                       : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200 dark:border-slate-700 hover:border-blue-300'
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${attendanceStatusFilter === 'Completed' ? 'text-blue-100' : 'text-slate-400'}`}>
+                        {tr('Present / Completed Today', 'Maanta Joogay / Dhammeeyay', 'حضور / مكتمل اليوم', 'ዛሬ የተገኙ / የተጠናቀቁ')}
+                     </span>
+                     <div className={`p-2 rounded-xl ${attendanceStatusFilter === 'Completed' ? 'bg-white/15 text-white' : 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'}`}>
+                        <CheckCircle2 size={17} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono tabular-nums">{attendanceStats.completedOrPresentToday}</div>
+                  <p className={`text-[11px] font-semibold mt-1 ${attendanceStatusFilter === 'Completed' ? 'text-blue-100' : 'text-slate-400'}`}>
+                     {tr('Verified today logs', 'Diiwaanka maanta ee saxda ah', 'سجلات اليوم المكتملة', 'የዛሬ የተረጋገጡ')}
+                  </p>
+               </div>
+
+               <div
+                  onClick={() => setAttendanceStatusFilter(attendanceStatusFilter === 'Late' ? 'All' : 'Late')}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer ${
+                     attendanceStatusFilter === 'Late'
+                       ? 'bg-amber-600 text-white border-amber-500 shadow-md'
+                       : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-slate-200 dark:border-slate-700 hover:border-amber-300'
+                  }`}
+               >
+                  <div className="flex items-center justify-between mb-2">
+                     <span className={`text-[10px] font-black uppercase tracking-wider ${attendanceStatusFilter === 'Late' ? 'text-amber-100' : 'text-slate-400'}`}>
+                        {tr('Late / Absent Flags', 'Daahitaan & Maqnaansho', 'تأخر / غياب', 'መዘግየት / መቅረት')}
+                     </span>
+                     <div className={`p-2 rounded-xl ${attendanceStatusFilter === 'Late' ? 'bg-white/15 text-white' : 'bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400'}`}>
+                        <AlertCircle size={17} />
+                     </div>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-black font-mono tabular-nums">{attendanceStats.lateOrAbsent}</div>
+                  <p className={`text-[11px] font-semibold mt-1 ${attendanceStatusFilter === 'Late' ? 'text-amber-100' : 'text-slate-400'}`}>
+                     {tr('Requires HR review', 'U baahan hubinta HR-ka', 'يتطلب مراجعة الموارد البشرية', 'የHR ግምገማ የሚያስፈልጋቸው')}
+                  </p>
+               </div>
+            </div>
+
+            {/* Toolbar: Search, Date Filter, Dept Filter, Export & Add Log */}
+            <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+               <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                  <div className="relative flex-1 min-w-[200px]">
+                     <Search size={16} className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400`} />
+                     <input
+                        type="text"
+                        value={attendanceSearchQuery}
+                        onChange={e => setAttendanceSearchQuery(e.target.value)}
+                        placeholder={tr('Search staff name, department, shift, or notes...', 'Raadi magaca shaqaalaha, waaxda, ama shift-ka...', 'ابحث عن الموظف أو القسم أو الوردية...', 'ሰራተኛ፣ ክፍል ወይም ፈረቃ ይፈልጉ...')}
+                        className={`w-full h-10 ${isRTL ? 'pr-10 pl-3' : 'pl-10 pr-3'} rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500/30`}
+                     />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                     <input
+                        type="date"
+                        value={attendanceDateFilter}
+                        onChange={e => setAttendanceDateFilter(e.target.value)}
+                        className="h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 font-mono tabular-nums"
+                     />
+                     {attendanceDateFilter && (
+                        <button
+                           type="button"
+                           onClick={() => setAttendanceDateFilter('')}
+                           className="h-10 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-200 cursor-pointer"
+                        >
+                           {tr('All Dates', 'Dhammaan', 'كل التواريخ', 'ሁሉም')}
+                        </button>
+                     )}
+                  </div>
+                  <select
+                     value={attendanceDeptFilter}
+                     onChange={e => setAttendanceDeptFilter(e.target.value)}
+                     className="h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                  >
+                     <option value="All">{tr('All Departments', 'Dhammaan Waaxyaha', 'جميع الأقسام', 'ሁሉም ክፍሎች')}</option>
+                     {Array.from(new Set([...faculties.map(f => f.name), 'Agency Operations'])).map(dept => (
+                        <option key={dept} value={dept}>{getLocalizedDepartment(dept)}</option>
+                     ))}
+                  </select>
+                  <select
+                     value={attendanceStatusFilter}
+                     onChange={e => setAttendanceStatusFilter(e.target.value as any)}
+                     className="h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                  >
+                     <option value="All">{tr('All Statuses', 'Dhammaan Xaaladaha', 'جميع الحالات', 'ሁሉም ሁኔታዎች')}</option>
+                     <option value="On Shift">{getAttendanceStatusLabel('On Shift')}</option>
+                     <option value="Completed">{getAttendanceStatusLabel('Completed')}</option>
+                     <option value="Present">{getAttendanceStatusLabel('Present')}</option>
+                     <option value="Late">{getAttendanceStatusLabel('Late')}</option>
+                     <option value="Absent">{getAttendanceStatusLabel('Absent')}</option>
+                     <option value="On Leave">{getAttendanceStatusLabel('On Leave')}</option>
+                  </select>
+               </div>
+
+               <div className="flex items-center gap-2 shrink-0">
+                  {canExportCurrent && (
+                     <>
+                        <button
+                           type="button"
+                           onClick={handleExportCSV}
+                           className="h-10 inline-flex items-center gap-1.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer whitespace-nowrap"
+                        >
+                           <FileSpreadsheet size={14} className="text-emerald-600" />
+                           <span>CSV</span>
+                        </button>
+                        <button
+                           type="button"
+                           onClick={handleExportPDF}
+                           className="h-10 inline-flex items-center gap-1.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer whitespace-nowrap"
+                        >
+                           <FileDown size={14} className="text-rose-600" />
+                           <span>PDF</span>
+                        </button>
+                     </>
+                  )}
+                  {canWriteCurrent && (
+                     <Button
+                        onClick={handleOpenAddAttendance}
+                        className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                     >
+                        <Plus size={15} />
+                        <span>{tr('Log Attendance', 'Diiwaangeli Joogitaan', 'تسجيل حضور', 'መገኘት መዝግብ')}</span>
+                     </Button>
+                  )}
+               </div>
+            </div>
+
+            {/* Staff Attendance Table */}
+            <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+               {filteredStaffAttendance.length > 0 ? (
+                  <div className="overflow-x-auto">
+                     <table className="w-full text-left rtl:text-right border-collapse">
+                        <thead>
+                           <tr className="border-b border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900/60 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                              <th className="py-3.5 px-4">{tr('Staff Member', 'Shaqaalaha', 'الموظف', 'ሰራተኛ')}</th>
+                              <th className="py-3.5 px-4">{tr('Date', 'Taariikhda', 'التاريخ', 'ቀን')}</th>
+                              <th className="py-3.5 px-4">{tr('Shift', 'Shift-ka', 'الوردية', 'ፈረቃ')}</th>
+                              <th className="py-3.5 px-4">{tr('Check-In', 'Soo-gelitaan', 'وقت الحضور', 'መግቢያ')}</th>
+                              <th className="py-3.5 px-4">{tr('Check-Out', 'Bixitaan', 'وقت الانصراف', 'መውጫ')}</th>
+                              <th className="py-3.5 px-4">{tr('Duration', 'Muddada', 'المدة', 'ቆይታ')}</th>
+                              <th className="py-3.5 px-4">{tr('Status', 'Xaaladda', 'الحالة', 'ሁኔታ')}</th>
+                              <th className="py-3.5 px-4 text-right rtl:text-left">{tr('Actions', 'Tallaabooyin', 'إجراءات', 'እርምጃዎች')}</th>
+                           </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70 text-xs">
+                           {filteredStaffAttendance.map(rec => {
+                              const statusBadgeStyle =
+                                rec.status === 'On Shift'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
+                                  : rec.status === 'Completed' || rec.status === 'Present'
+                                  ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800'
+                                  : rec.status === 'Late'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800'
+                                  : rec.status === 'Absent'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800'
+                                  : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:border-slate-600';
+
+                              return (
+                                 <tr key={rec.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
+                                    <td className="py-3 px-4">
+                                       <div className="flex items-center gap-3 min-w-[180px]">
+                                          <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 flex items-center justify-center font-bold text-xs shrink-0">
+                                             {(rec.staffName || 'S').split(/\s+/).map(p => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()}
+                                          </div>
+                                          <div className="min-w-0">
+                                             <p className="font-bold text-slate-900 dark:text-white truncate">{rec.staffName}</p>
+                                             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                                {getLocalizedDepartment(rec.department)}{rec.staffRole ? ` · ${rec.staffRole}` : ''}
+                                             </p>
+                                          </div>
+                                       </div>
+                                    </td>
+                                    <td className="py-3 px-4 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                                       {rec.date}
+                                    </td>
+                                    <td className="py-3 px-4">
+                                       <p className="font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">{rec.shiftName || 'Morning Clinical Shift'}</p>
+                                       {rec.notes && (
+                                          <p className="text-[11px] text-slate-400 truncate max-w-[200px]" title={rec.notes}>{rec.notes}</p>
+                                       )}
+                                    </td>
+                                    <td className="py-3 px-4 font-mono tabular-nums text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                                       {formatAttendanceTime(rec.checkInTime)}
+                                    </td>
+                                    <td className="py-3 px-4 font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                       {formatAttendanceTime(rec.checkOutTime)}
+                                    </td>
+                                    <td className="py-3 px-4 font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                                       {formatAttendanceDuration(rec)}
+                                    </td>
+                                    <td className="py-3 px-4 whitespace-nowrap">
+                                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${statusBadgeStyle}`}>
+                                          {getAttendanceStatusLabel(rec.status)}
+                                       </span>
+                                    </td>
+                                    <td className="py-3 px-4 whitespace-nowrap text-right rtl:text-left">
+                                       <div className="inline-flex items-center gap-1.5">
+                                          {rec.status === 'On Shift' && canUpdateCurrent && (
+                                             <button
+                                                type="button"
+                                                onClick={() => handleQuickEndStaffShift(rec)}
+                                                title={tr('End Shift', 'Dhammee Shift-ka', 'إنهاء الوردية', 'ፈረቃ ጨርስ')}
+                                                className="h-7 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                             >
+                                                <Square size={10} className="fill-current" />
+                                                <span>{tr('Clock Out', 'Xidh Shift', 'انصراف', 'ውጣ')}</span>
+                                             </button>
+                                          )}
+                                          {canUpdateCurrent && (
+                                             <button
+                                                type="button"
+                                                onClick={() => handleOpenEditAttendance(rec)}
+                                                className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer"
+                                                title={tr('Edit Log', 'Wax ka beddel', 'تعديل', 'አርትዕ')}
+                                             >
+                                                <Pencil size={14} />
+                                             </button>
+                                          )}
+                                          {canWriteCurrent && (
+                                             <button
+                                                type="button"
+                                                onClick={() => deleteStaffAttendance(rec.id)}
+                                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                                title={tr('Delete Log', 'Tirtir', 'حذف', 'ሰርዝ')}
+                                             >
+                                                <Trash2 size={14} />
+                                             </button>
+                                          )}
+                                       </div>
+                                    </td>
+                                 </tr>
+                              );
+                           })}
+                        </tbody>
+                     </table>
+                  </div>
+               ) : (
+                  <div className="p-12 text-center space-y-3">
+                     <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-900 text-slate-400 flex items-center justify-center mx-auto">
+                        <Clock size={22} />
+                     </div>
+                     <h4 className="text-sm font-bold text-slate-800 dark:text-white">
+                        {tr('No attendance records match your filters', 'Ma jiraan diiwaanno joogitaan oo ku habboon shaandhada', 'لا توجد سجلات حضور مطابقة', 'ምንም የመገኘት መዝገቦች አልተገኙም')}
+                     </h4>
+                     <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                        {tr('Start a shift from your profile menu or log an attendance entry for any team member.', 'Bilow shift adigoo adeegsanaya profile-kaaga ama diiwaangeli shaqaale cusub.', 'ابدأ وردية من ملفك الشخصي أو سجل حضوراً جديداً.', 'ከመገለጫዎ ፈረቃ ይጀምሩ ወይም አዲስ መዝገብ ያስገቡ።')}
+                     </p>
+                     <div className="flex items-center justify-center gap-2 pt-1">
+                        {(attendanceSearchQuery || attendanceStatusFilter !== 'All' || attendanceDeptFilter !== 'All' || attendanceDateFilter) && (
+                           <Button
+                              variant="secondary"
+                              onClick={() => {
+                                 setAttendanceSearchQuery('');
+                                 setAttendanceStatusFilter('All');
+                                 setAttendanceDeptFilter('All');
+                                 setAttendanceDateFilter('');
+                              }}
+                              className="text-xs font-bold"
+                           >
+                              {tr('Reset Filters', 'Dib u deji Shaandhada', 'إعادة ضبط الفلاتر', 'ማጣሪያ አጽዳ')}
+                           </Button>
+                        )}
+                     </div>
+                  </div>
+               )}
+            </div>
          </div>
       )}
       
@@ -3926,6 +4547,91 @@ export const HR = () => {
                </div>
             );
          })()}
+      </Modal>
+
+      {/* Log / Edit Staff Attendance Modal */}
+      <Modal
+         isOpen={isAttendanceModalOpen}
+         onClose={() => setIsAttendanceModalOpen(false)}
+         title={editingAttendanceId
+            ? tr('Update Staff Attendance Record', 'Cusboonaysii Diiwaanka Joogitaanka', 'تحديث سجل الحضور', 'የመገኘት መዝገብ አዘምን')
+            : tr('Log Staff Attendance & Shift', 'Diiwaangeli Joogitaanka & Shift-ka', 'تسجيل حضور ومناوبة موظف', 'የሰራተኛ መገኘት መዝግብ')}
+         size="md"
+      >
+         <form onSubmit={handleAttendanceSubmit} className="space-y-4">
+            <Select
+               label={tr('Staff Member', 'Shaqaalaha', 'الموظف', 'ሰራተኛ')}
+               required
+               value={attendanceFormData.staffId}
+               onChange={e => setAttendanceFormData({ ...attendanceFormData, staffId: e.target.value })}
+               options={[
+                  { value: 'current-user', label: `${userProfile.name} (${tr('Current User', 'Adiga', 'المستخدم الحالي', 'አሁን ያለው')})` },
+                  ...instructors.map(i => ({ value: i.id, label: `${getEmployeeDisplayName(i)} — ${getLocalizedDepartment(i.faculty)}` }))
+               ]}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+               <Input
+                  label={tr('Date', 'Taariikhda', 'التاريخ', 'ቀን')}
+                  type="date"
+                  required
+                  value={attendanceFormData.date}
+                  onChange={e => setAttendanceFormData({ ...attendanceFormData, date: e.target.value })}
+               />
+               <Select
+                  label={tr('Shift', 'Shift-ka', 'الوردية', 'ፈረቃ')}
+                  value={attendanceFormData.shiftName}
+                  onChange={e => setAttendanceFormData({ ...attendanceFormData, shiftName: e.target.value })}
+                  options={[
+                     { value: 'Morning Clinical Shift', label: 'Morning Clinical Shift' },
+                     { value: 'Afternoon Shift', label: 'Afternoon Shift' },
+                     { value: 'Night On-Call Shift', label: 'Night On-Call Shift' },
+                     { value: 'Tele-Consult Shift', label: 'Tele-Consult Shift' }
+                  ]}
+               />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+               <Input
+                  label={tr('Check-In Time', 'Saacadda Soo-gelitaanka', 'وقت الحضور', 'የመግቢያ ሰዓት')}
+                  type="time"
+                  required
+                  value={attendanceFormData.checkInHHMM}
+                  onChange={e => setAttendanceFormData({ ...attendanceFormData, checkInHHMM: e.target.value })}
+               />
+               <Input
+                  label={tr('Check-Out Time', 'Saacadda Bixitaanka', 'وقت الانصراف', 'የመውጫ ሰዓት')}
+                  type="time"
+                  value={attendanceFormData.checkOutHHMM}
+                  onChange={e => setAttendanceFormData({ ...attendanceFormData, checkOutHHMM: e.target.value })}
+               />
+               <Select
+                  label={tr('Status', 'Xaaladda', 'الحالة', 'ሁኔታ')}
+                  value={attendanceFormData.status}
+                  onChange={e => setAttendanceFormData({ ...attendanceFormData, status: e.target.value as StaffAttendanceRecord['status'] })}
+                  options={[
+                     { value: 'On Shift', label: getAttendanceStatusLabel('On Shift') },
+                     { value: 'Completed', label: getAttendanceStatusLabel('Completed') },
+                     { value: 'Present', label: getAttendanceStatusLabel('Present') },
+                     { value: 'Late', label: getAttendanceStatusLabel('Late') },
+                     { value: 'Absent', label: getAttendanceStatusLabel('Absent') },
+                     { value: 'On Leave', label: getAttendanceStatusLabel('On Leave') }
+                  ]}
+               />
+            </div>
+            <Input
+               label={tr('Notes / Shift Summary', 'Faahfaahin & Qoraal', 'ملاحظات الوردية', 'ማስታወሻ')}
+               value={attendanceFormData.notes}
+               onChange={e => setAttendanceFormData({ ...attendanceFormData, notes: e.target.value })}
+               placeholder={tr('Optional notes about attendance or handover...', 'Qoraal kooban oo ku saabsan shift-ka...', 'ملاحظات اختيارية...', 'አማራጭ ማስታወሻ...')}
+            />
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+               <Button type="button" variant="ghost" onClick={() => setIsAttendanceModalOpen(false)}>
+                  {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
+               </Button>
+               <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white">
+                  {editingAttendanceId ? tr('Save Changes', 'Keydi Isbeddelka', 'حفظ التغييرات', 'ለውጦችን አስቀምጥ') : tr('Save Attendance', 'Keydi Joogitaanka', 'حفظ الحضور', 'መገኘትን አስቀምጥ')}
+               </Button>
+            </div>
+         </form>
       </Modal>
 
     </div>

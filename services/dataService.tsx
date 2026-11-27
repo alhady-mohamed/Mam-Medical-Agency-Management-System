@@ -207,8 +207,8 @@ function useFirestoreSingleton<T>(docPath: string, initialData: T) {
   return { data, update, isLoaded };
 }
 
-import { Patient, MedicalDoctor, MedicalTranslator, Appointment, DiagnosticReport, Student, Instructor, Exam, AttendanceRecord, Transaction, AppTheme, UserProfile, Course, ExamResult, BehaviorRecord, Faculty, Room, Shift, Program, SchoolClass, SystemUser, AuditLog, RoleDefinition, Notification, DeletionRequest, AccountingPeriod, LeaveRequest, JobVacancy, FinanceSettings, UniversityInfo, Certificate, CertificateTemplate } from '../types';
-import { INITIAL_PATIENTS, INITIAL_DOCTORS, INITIAL_TRANSLATORS, INITIAL_APPOINTMENTS, INITIAL_DIAGNOSTIC_REPORTS, INITIAL_STUDENTS, INITIAL_INSTRUCTORS, INITIAL_EXAMS, INITIAL_ATTENDANCE, INITIAL_TRANSACTIONS, INITIAL_COURSES, INITIAL_EXAM_RESULTS, INITIAL_BEHAVIOR_RECORDS, INITIAL_FACULTIES, INITIAL_ROOMS, INITIAL_SHIFTS, INITIAL_CLASSES, COLOR_PRESETS, INITIAL_SYSTEM_USERS, INITIAL_ROLE_DEFINITIONS, INITIAL_LEAVE_REQUESTS, INITIAL_JOB_VACANCIES, INITIAL_AUDIT_LOGS, INITIAL_CERTIFICATES, INITIAL_CERTIFICATE_TEMPLATES } from '../constants';
+import { Patient, MedicalDoctor, MedicalTranslator, Appointment, DiagnosticReport, Hospital, Student, Instructor, Exam, AttendanceRecord, StaffAttendanceRecord, Transaction, AppTheme, UserProfile, Course, ExamResult, BehaviorRecord, Faculty, Room, Shift, Program, SchoolClass, SystemUser, AuditLog, RoleDefinition, Notification, DeletionRequest, AccountingPeriod, LeaveRequest, JobVacancy, FinanceSettings, UniversityInfo, Certificate, CertificateTemplate } from '../types';
+import { INITIAL_PATIENTS, INITIAL_DOCTORS, INITIAL_TRANSLATORS, INITIAL_APPOINTMENTS, INITIAL_DIAGNOSTIC_REPORTS, INITIAL_HOSPITALS, INITIAL_STUDENTS, INITIAL_INSTRUCTORS, INITIAL_EXAMS, INITIAL_ATTENDANCE, INITIAL_STAFF_ATTENDANCE, INITIAL_TRANSACTIONS, INITIAL_COURSES, INITIAL_EXAM_RESULTS, INITIAL_BEHAVIOR_RECORDS, INITIAL_FACULTIES, INITIAL_ROOMS, INITIAL_SHIFTS, INITIAL_CLASSES, COLOR_PRESETS, INITIAL_SYSTEM_USERS, INITIAL_ROLE_DEFINITIONS, INITIAL_LEAVE_REQUESTS, INITIAL_JOB_VACANCIES, INITIAL_AUDIT_LOGS, INITIAL_CERTIFICATES, INITIAL_CERTIFICATE_TEMPLATES } from '../constants';
 
 // Translation Dictionary
 const TRANSLATIONS = {
@@ -217,6 +217,7 @@ const TRANSLATIONS = {
     patients: 'Patients & Triage',
     appointments: 'Clinical Care & Follow-Up',
     'doctors-translators': 'Doctors & Translators',
+    hospitals: 'Hospitals & Medical Centers',
     diagnostics: 'Diagnostic & Lab Results',
     students: 'Patients',
     instructors: 'Doctors & Staff',
@@ -865,6 +866,7 @@ const TRANSLATIONS = {
     hrSubtitle: 'Manage personnel, recruitment, and compensation',
     tabHRDashboard: 'Dashboard',
     tabEmployees: 'Employees',
+    tabAttendance: 'Attendance',
     tabLeaveManagement: 'Leave Management',
     tabRecruitment: 'Recruitment',
     tabPayroll: 'Payroll',
@@ -1270,6 +1272,7 @@ const TRANSLATIONS = {
     patients: 'Bukaannada & Triage',
     appointments: 'Daryeelka, Daweynta & Dabagalka',
     'doctors-translators': 'Dhakhaatiirta & Turjubaannada',
+    hospitals: 'Cisbitaallada & Xarumaha',
     diagnostics: 'Jawaabaha Baadhitaanada',
     students: 'Bukaannada',
     instructors: 'Dhakhaatiirta & Shaqaalaha',
@@ -1918,6 +1921,7 @@ const TRANSLATIONS = {
     hrSubtitle: 'Maamul dhakhaatiirta, turjubaannada, hawl-wadeennada, iyo mushaaraadka',
     tabHRDashboard: 'Warbixinta Guud',
     tabEmployees: 'Shaqaalaha & Dhakhaatiirta',
+    tabAttendance: 'Joogitaanka Shaqaalaha',
     tabLeaveManagement: 'Fasaxyada',
     tabRecruitment: 'Shaqooyinka Bannaan',
     tabPayroll: 'Mushaaraadka',
@@ -2322,6 +2326,7 @@ const TRANSLATIONS = {
     patients: 'المرضى والفرز الطبي',
     appointments: 'المواعيد والاستشارات',
     'doctors-translators': 'الأطباء والمترجمون',
+    hospitals: 'المستشفيات والمراكز الطبية',
     diagnostics: 'نتائج الفحوصات والمختبر',
     clinical: 'العيادات والرعاية الطبية',
     students: 'المرضى',
@@ -2971,6 +2976,7 @@ const TRANSLATIONS = {
     hrSubtitle: 'إدارة الكادر الوظيفي والتوظيف ومسيرات الرواتب',
     tabHRDashboard: 'لوحة التحكم',
     tabEmployees: 'سجل الموظفين',
+    tabAttendance: 'حضور الموظفين',
     tabLeaveManagement: 'إدارة الإجازات',
     tabRecruitment: 'التوظيف والوظائف',
     tabPayroll: 'مسير الرواتب',
@@ -3375,6 +3381,7 @@ const TRANSLATIONS = {
     patients: 'ታካሚዎች እና ልየታ',
     appointments: 'ቀጠሮዎች እና ምክክር',
     'doctors-translators': 'ዶክተሮች እና አስተርጓሚዎች',
+    hospitals: 'ሆስፒታሎች እና የህክምና ማዕከላት',
     diagnostics: 'የላብራቶሪ እና ምርመራ ውጤቶች',
     clinical: 'ክሊኒካል አገልግሎት',
     students: 'ታካሚዎች',
@@ -3788,6 +3795,7 @@ const TRANSLATIONS = {
     hrSubtitle: 'የሰራተኞችን፣ ቅጥርንና ደመወዝን ያስተዳድሩ',
     tabHRDashboard: 'ዳሽቦርድ',
     tabEmployees: 'ሰራተኞች',
+    tabAttendance: 'የሰራተኞች መገኘት',
     tabLeaveManagement: 'የፈቃድ አስተዳደር',
     tabRecruitment: 'ቅጥር',
     tabPayroll: 'ደመወዝ',
@@ -4192,6 +4200,7 @@ const TRANSLATIONS = {
 interface DataContextType {
   patients: Patient[];
   doctors: MedicalDoctor[];
+  hospitals: Hospital[];
   translators: MedicalTranslator[];
   appointments: Appointment[];
   diagnosticReports: DiagnosticReport[];
@@ -4215,6 +4224,8 @@ interface DataContextType {
   deletionRequests: DeletionRequest[];
   leaveRequests: LeaveRequest[];
   jobVacancies: JobVacancy[];
+  staffAttendance: StaffAttendanceRecord[];
+  activeUserShift: StaffAttendanceRecord | null;
   certificates: Certificate[];
   certificateTemplates: CertificateTemplate[];
   financeSettings: FinanceSettings;
@@ -4256,6 +4267,10 @@ interface DataContextType {
   addDoctor: (d: MedicalDoctor) => void;
   updateDoctor: (d: MedicalDoctor) => void;
   deleteDoctor: (id: string) => void;
+
+  addHospital: (h: Hospital) => void;
+  updateHospital: (h: Hospital) => void;
+  deleteHospital: (id: string) => void;
 
   addTranslator: (tr: MedicalTranslator) => void;
   updateTranslator: (tr: MedicalTranslator) => void;
@@ -4345,6 +4360,11 @@ interface DataContextType {
   addJobVacancy: (jv: JobVacancy) => void;
   updateJobVacancy: (jv: JobVacancy) => void;
   deleteJobVacancy: (id: string) => void;
+  addStaffAttendance: (sa: StaffAttendanceRecord) => void;
+  updateStaffAttendance: (sa: StaffAttendanceRecord) => void;
+  deleteStaffAttendance: (id: string) => void;
+  startUserShift: (shiftName?: string, notes?: string) => StaffAttendanceRecord | null;
+  endUserShift: (notes?: string) => StaffAttendanceRecord | null;
 
   // Credentials & Certificates Actions
   addCertificate: (cert: Certificate) => void;
@@ -4446,6 +4466,7 @@ const DataContext = createContext<DataContextType | undefined>(undefined);
 export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { data: patients, add: addpatientsDb, update: updatepatientsDb, remove: removepatientsDb, isLoaded: patientsLoaded } = useFirestoreSync<Patient>('patients', INITIAL_PATIENTS, true);
   const { data: doctors, add: adddoctorsDb, update: updatedoctorsDb, remove: removedoctorsDb, isLoaded: doctorsLoaded } = useFirestoreSync<MedicalDoctor>('doctors', INITIAL_DOCTORS, true);
+  const { data: hospitals, add: addhospitalsDb, update: updatehospitalsDb, remove: removehospitalsDb, isLoaded: hospitalsLoaded } = useFirestoreSync<Hospital>('hospitals', INITIAL_HOSPITALS, true);
   const { data: translators, add: addtranslatorsDb, update: updatetranslatorsDb, remove: removetranslatorsDb, isLoaded: translatorsLoaded } = useFirestoreSync<MedicalTranslator>('translators', INITIAL_TRANSLATORS, true);
   const { data: appointments, add: addappointmentsDb, update: updateappointmentsDb, remove: removeappointmentsDb, isLoaded: appointmentsLoaded } = useFirestoreSync<Appointment>('appointments', INITIAL_APPOINTMENTS, true);
   const { data: diagnosticReports, add: adddiagnosticReportsDb, update: updatediagnosticReportsDb, remove: removediagnosticReportsDb, isLoaded: diagnosticsLoaded } = useFirestoreSync<DiagnosticReport>('diagnosticReports', INITIAL_DIAGNOSTIC_REPORTS, true);
@@ -4534,6 +4555,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const tracked = [
       { name: 'Bukaannada', loaded: patientsLoaded },
       { name: 'Dhakhaatiirta', loaded: doctorsLoaded },
+      { name: 'Cisbitaallada', loaded: hospitalsLoaded },
       { name: 'Turjubaannada', loaded: translatorsLoaded },
       { name: 'Ballamaha', loaded: appointmentsLoaded },
       { name: 'Baadhitaanada', loaded: diagnosticsLoaded },
@@ -4559,7 +4581,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setDbSyncStage('Dhammaan Nidaamyada Caafimaadka Waa Diyaar · Medi-Bridge Active');
       setIsDatabaseReady(true);
     }
-  }, [patientsLoaded, doctorsLoaded, translatorsLoaded, appointmentsLoaded, diagnosticsLoaded, systemUsersLoaded, universityLoaded, systemPrefsLoaded]);
+  }, [patientsLoaded, doctorsLoaded, hospitalsLoaded, translatorsLoaded, appointmentsLoaded, diagnosticsLoaded, systemUsersLoaded, universityLoaded, systemPrefsLoaded]);
 
   // If slow internet detected, update status, and guarantee fallback if offline
   useEffect(() => {
@@ -4593,6 +4615,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const { data: leaveRequests, add: addleaveRequestsDb, update: updateleaveRequestsDb, remove: removeleaveRequestsDb, setData: setLeaveRequests } = useFirestoreSync<any>('leaveRequests', INITIAL_LEAVE_REQUESTS);
 
   const { data: jobVacancies, add: addjobVacanciesDb, update: updatejobVacanciesDb, remove: removejobVacanciesDb, setData: setJobVacancies } = useFirestoreSync<any>('jobVacancies', INITIAL_JOB_VACANCIES);
+  const { data: staffAttendance, add: addstaffAttendanceDb, update: updatestaffAttendanceDb, remove: removestaffAttendanceDb } = useFirestoreSync<StaffAttendanceRecord>('staffAttendance', INITIAL_STAFF_ATTENDANCE, true);
   const { data: deletionRequests, add: adddeletionRequestsDb, update: updatedeletionRequestsDb, remove: removedeletionRequestsDb, setData: setDeletionRequests } = useFirestoreSync<any>('deletionRequests', []);
   const { data: certificates, add: addCertificateDb, update: updateCertificateDb, remove: removeCertificateDb, setData: setCertificates } = useFirestoreSync<Certificate>('certificates', INITIAL_CERTIFICATES, false, true);
   const { data: certificateTemplates, add: addCertificateTemplateDb, update: updateCertificateTemplateDb, remove: removeCertificateTemplateDb, setData: setCertificateTemplates } = useFirestoreSync<CertificateTemplate>('certificateTemplates', INITIAL_CERTIFICATE_TEMPLATES, false, true);
@@ -5283,9 +5306,13 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const addDoctor = (d: MedicalDoctor) => { adddoctorsDb(d); logAction('CREATE', 'Doctor', `Added specialist ${d.fullName} (${d.specialty})`, 'Doctors & Translators -> Specialists'); };
-  const updateDoctor = (d: MedicalDoctor) => { updatedoctorsDb(d); logAction('UPDATE', 'Doctor', `Updated specialist ${d.fullName}`, 'Doctors & Translators -> Specialists'); };
+  const addDoctor = (d: MedicalDoctor) => { adddoctorsDb(d); logAction('CREATE', 'Doctor', `Added specialist ${d.fullName || `${d.firstName || ''} ${d.lastName || ''}`.trim()} (${d.specialty})`, 'Doctors & Translators -> Specialists'); };
+  const updateDoctor = (d: MedicalDoctor) => { updatedoctorsDb(d); logAction('UPDATE', 'Doctor', `Updated specialist ${d.fullName || `${d.firstName || ''} ${d.lastName || ''}`.trim()}`, 'Doctors & Translators -> Specialists'); };
   const deleteDoctor = (id: string) => { removedoctorsDb(id); logAction('DELETE', 'Doctor', `Removed specialist ID: ${id}`, 'Doctors & Translators -> Specialists'); };
+
+  const addHospital = (h: Hospital) => { addhospitalsDb(h); logAction('CREATE', 'Hospital', `Registered hospital ${h.name} (${h.city}, ${h.country})`, 'Hospitals -> Network'); };
+  const updateHospital = (h: Hospital) => { updatehospitalsDb(h); logAction('UPDATE', 'Hospital', `Updated hospital profile ${h.name}`, 'Hospitals -> Network'); };
+  const deleteHospital = (id: string) => { removehospitalsDb(id); logAction('DELETE', 'Hospital', `Removed hospital ID: ${id}`, 'Hospitals -> Network'); };
 
   const addTranslator = (tr: MedicalTranslator) => { addtranslatorsDb(tr); logAction('CREATE', 'Translator', `Added medical interpreter ${tr.fullName}`, 'Doctors & Translators -> Interpreters'); };
   const updateTranslator = (tr: MedicalTranslator) => { updatetranslatorsDb(tr); logAction('UPDATE', 'Translator', `Updated interpreter ${tr.fullName}`, 'Doctors & Translators -> Interpreters'); };
@@ -5422,6 +5449,99 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const addJobVacancy = (jv: JobVacancy) => { addjobVacanciesDb(jv); logAction('CREATE', 'JobVacancy', `Posted: ${jv.title}`, 'HR -> Recruitment'); };
   const updateJobVacancy = (jv: JobVacancy) => { updatejobVacanciesDb(jv); logAction('UPDATE', 'JobVacancy', `Updated: ${jv.title}`, 'HR -> Recruitment'); };
   const deleteJobVacancy = (id: string) => { removejobVacanciesDb(id); logAction('DELETE', 'JobVacancy', `Removed vacancy ${id}`, 'HR -> Recruitment'); };
+
+  const addStaffAttendance = (sa: StaffAttendanceRecord) => {
+    addstaffAttendanceDb(sa);
+    logAction('CREATE', 'StaffAttendance', `Logged attendance for ${sa.staffName} (${sa.status})`, 'HR -> Attendance');
+  };
+
+  const updateStaffAttendance = (sa: StaffAttendanceRecord) => {
+    updatestaffAttendanceDb(sa);
+    logAction('UPDATE', 'StaffAttendance', `Updated attendance for ${sa.staffName} (${sa.status})`, 'HR -> Attendance');
+  };
+
+  const deleteStaffAttendance = (id: string) => {
+    const rec = staffAttendance.find(r => r.id === id);
+    removestaffAttendanceDb(id);
+    logAction('DELETE', 'StaffAttendance', `Removed attendance log for ${rec?.staffName || id}`, 'HR -> Attendance');
+  };
+
+  const activeUserShift = useMemo<StaffAttendanceRecord | null>(() => {
+    if (!currentUser && !userProfile?.name) return null;
+    const normalizedProfileName = (userProfile?.name || '').trim().toLowerCase();
+    const normalizedUserFullName = (currentUser?.fullName || '').trim().toLowerCase();
+    return (
+      staffAttendance.find(r => {
+        if (r.status !== 'On Shift' || r.checkOutTime) return false;
+        if (currentUser?.id && r.userId && r.userId === currentUser.id) return true;
+        const rName = (r.staffName || '').trim().toLowerCase();
+        return Boolean(rName && (rName === normalizedProfileName || (normalizedUserFullName && rName === normalizedUserFullName)));
+      }) || null
+    );
+  }, [staffAttendance, currentUser, userProfile.name]);
+
+  const startUserShift = (shiftName?: string, notes?: string): StaffAttendanceRecord | null => {
+    if (activeUserShift) return activeUserShift;
+    const now = new Date();
+    const dateStr = now.toISOString().split('T')[0];
+    const hour = now.getHours();
+    const inferredShift =
+      shiftName ||
+      (hour < 13 ? 'Morning Clinical Shift' : hour < 20 ? 'Afternoon Shift' : 'Night On-Call Shift');
+
+    const normalizedEmail = (userProfile?.email || currentUser?.email || '').trim().toLowerCase();
+    const normalizedName = (userProfile?.name || currentUser?.fullName || '').trim().toLowerCase();
+    const matchedStaff = instructors.find(
+      inst =>
+        (normalizedEmail && (inst.email || '').trim().toLowerCase() === normalizedEmail) ||
+        normalizedName.includes(`${inst.firstName} ${inst.lastName}`.trim().toLowerCase())
+    );
+
+    const newShift: StaffAttendanceRecord = {
+      id: `shift-${Date.now()}`,
+      staffId: matchedStaff?.id || currentUser?.id || 'staff-session',
+      userId: currentUser?.id,
+      staffName: userProfile.name || currentUser?.fullName || 'Staff Member',
+      staffRole: currentUser?.role || userProfile.role || 'Staff',
+      department: matchedStaff?.faculty || 'Agency Operations',
+      date: dateStr,
+      shiftName: inferredShift,
+      checkInTime: now.toISOString(),
+      status: 'On Shift',
+      notes: notes || 'Started shift from header profile menu',
+      source: 'Profile Shift Control'
+    };
+
+    addstaffAttendanceDb(newShift);
+    logAction('CREATE', 'StaffAttendance', `${newShift.staffName} started ${inferredShift}`, 'Profile -> Shift Control');
+    return newShift;
+  };
+
+  const endUserShift = (notes?: string): StaffAttendanceRecord | null => {
+    if (!activeUserShift) return null;
+    const now = new Date();
+    const startMs = new Date(activeUserShift.checkInTime).getTime();
+    const elapsedMinutes = Number.isFinite(startMs)
+      ? Math.max(1, Math.round((now.getTime() - startMs) / 60000))
+      : undefined;
+
+    const updatedShift: StaffAttendanceRecord = {
+      ...activeUserShift,
+      checkOutTime: now.toISOString(),
+      totalMinutes: elapsedMinutes,
+      status: 'Completed',
+      notes: notes || activeUserShift.notes || 'Shift ended via header profile menu'
+    };
+
+    updatestaffAttendanceDb(updatedShift);
+    logAction(
+      'UPDATE',
+      'StaffAttendance',
+      `${updatedShift.staffName} ended shift (${elapsedMinutes ?? 0} mins logged)`,
+      'Profile -> Shift Control'
+    );
+    return updatedShift;
+  };
 
   // Credentials & Certificates Actions
   const addCertificate = (cert: Certificate) => {
@@ -5603,14 +5723,15 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   return (
     <DataContext.Provider value={{
-      patients, doctors, translators, appointments, diagnosticReports,
+      patients, doctors, hospitals, translators, appointments, diagnosticReports,
       students, instructors, courses, exams, examResults, attendance, behaviorRecords, transactions, accountingPeriods, faculties, rooms, shifts, classes, systemUsers, roleDefinitions, auditLogs: normalizedAuditLogs, notifications, deletionRequests, 
-      leaveRequests, jobVacancies, certificates, financeSettings, isLandingPageEnabled, setLandingPageEnabled: setIsLandingPageEnabled,
+      leaveRequests, jobVacancies, staffAttendance, activeUserShift, certificates, financeSettings, isLandingPageEnabled, setLandingPageEnabled: setIsLandingPageEnabled,
       universityInfo, setUniversityInfo,
       theme, userProfile, currentUser, isAuthenticated, isDatabaseReady, dbSyncProgress, dbSyncStage, dbSlowConnection,
       login, logout, canAccessTab, canAccessPage, canPerformAction, getTabPermissions, hasPower, logAction, t,
       addPatient, updatePatient, deletePatient,
       addDoctor, updateDoctor, deleteDoctor,
+      addHospital, updateHospital, deleteHospital,
       addTranslator, updateTranslator, deleteTranslator,
       addAppointment, updateAppointment, deleteAppointment,
       addDiagnosticReport, updateDiagnosticReport, deleteDiagnosticReport,
@@ -5632,6 +5753,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       requestDeletion, approveDeletionRequest, rejectDeletionRequest,
       addLeaveRequest, updateLeaveRequest, deleteLeaveRequest,
       addJobVacancy, updateJobVacancy, deleteJobVacancy,
+      addStaffAttendance, updateStaffAttendance, deleteStaffAttendance, startUserShift, endUserShift,
       addCertificate, updateCertificate, deleteCertificate, revokeCertificate,
       certificateTemplates, addCertificateTemplate, updateCertificateTemplate, deleteCertificateTemplate,
       setThemeMode, setPrimaryColor, setSystemLanguage, updateUserProfile

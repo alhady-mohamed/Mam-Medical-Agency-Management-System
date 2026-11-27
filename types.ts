@@ -56,7 +56,7 @@ export interface Notification {
 
 export interface DeletionRequest {
   id: string;
-  entityType: 'Patient' | 'Doctor' | 'Translator' | 'Appointment' | 'DiagnosticReport' | 'Student' | 'Instructor' | 'Finance' | 'Course' | 'Class' | 'Room' | 'Shift' | 'Exam' | 'Attendance' | 'ExamResult' | 'Faculty' | 'LeaveRequest' | 'JobVacancy' | 'Certificate';
+  entityType: 'Patient' | 'Doctor' | 'Translator' | 'Appointment' | 'DiagnosticReport' | 'Student' | 'Instructor' | 'Finance' | 'Course' | 'Class' | 'Room' | 'Shift' | 'Exam' | 'Attendance' | 'StaffAttendance' | 'ExamResult' | 'Faculty' | 'LeaveRequest' | 'JobVacancy' | 'Certificate';
   entityName: string;
   entityId: string;
   requestedBy: string;
@@ -324,6 +324,61 @@ export interface MedicalDoctor {
   digitalStampCode?: string;
 }
 
+export interface HospitalDepartment {
+  id: string;
+  name: string;
+  headDoctor?: string;
+  bedCapacity?: number;
+  floorOrWing?: string;
+  keyProcedures?: string[];
+}
+
+export interface HospitalDoctorRosterItem {
+  id: string;
+  fullName: string;
+  specialty: string;
+  department: string;
+  phone?: string;
+  email?: string;
+  licenseNumber?: string;
+  languages?: string[];
+  availability?: string;
+  consultationFee?: number;
+  status?: 'Active' | 'On Leave' | 'In Surgery / Busy';
+}
+
+export interface Hospital {
+  id: string;
+  hospitalCode: string;
+  name: string;
+  shortName?: string;
+  type: 'International Referral Partner' | 'Regional Tertiary Center' | 'Specialized Medical Center';
+  status: 'Verified Partner' | 'Active' | 'Pending Accreditation';
+  accreditations: string[];
+  establishedYear?: number;
+  overview: string;
+  country: string;
+  city: string;
+  address: string;
+  airportDistance?: string;
+  timezone?: string;
+  phone: string;
+  emergencyPhone?: string;
+  email: string;
+  website?: string;
+  coordinatorName?: string;
+  coordinatorPhone?: string;
+  coordinatorEmail?: string;
+  bedCount: number;
+  icuBeds?: number;
+  operatingTheaters?: number;
+  emergency24x7: boolean;
+  languagesSupported: string[];
+  acceptedPaymentMethods?: string[];
+  departments: HospitalDepartment[];
+  affiliatedDoctors?: HospitalDoctorRosterItem[];
+}
+
 export interface MedicalTranslator {
   id: string;
   translatorCode: string; // e.g., "MB-TRN-201"
@@ -536,6 +591,23 @@ export interface AttendanceRecord {
   date: string;
   studentId: string;
   status: 'Present' | 'Absent' | 'Late' | 'Excused';
+}
+
+export interface StaffAttendanceRecord {
+  id: string;
+  staffId: string;
+  userId?: string;
+  staffName: string;
+  staffRole?: string;
+  department?: string;
+  date: string;
+  shiftName?: string;
+  checkInTime: string;
+  checkOutTime?: string;
+  totalMinutes?: number;
+  status: 'On Shift' | 'Present' | 'Late' | 'Absent' | 'On Leave' | 'Completed';
+  notes?: string;
+  source?: 'Profile Shift Control' | 'HR Manual Log';
 }
 
 export interface BehaviorRecord {

@@ -3,7 +3,7 @@ import { usePWAInstall } from '../hooks/usePWAInstall';
 import { Download, Smartphone, X, CheckCircle2, Share, PlusSquare } from 'lucide-react';
 
 interface PWAInstallButtonProps {
-  variant?: 'compact' | 'full' | 'subtle';
+  variant?: 'compact' | 'full' | 'subtle' | 'toolbar';
   className?: string;
   lang?: string;
 }
@@ -71,6 +71,21 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
   // Chromium / Android / Edge / Desktop flow
   if (isInstallable) {
+    if (variant === 'toolbar') {
+      return (
+        <button
+          type="button"
+          onClick={handleInstallClick}
+          disabled={isInstalling}
+          title={curr.desktopPwa}
+          className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold bg-primary text-white shadow-2xs hover:opacity-90 active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 ${className}`}
+        >
+          <Download size={14} className={isInstalling ? 'animate-bounce shrink-0' : 'shrink-0'} />
+          <span>{curr.installShort}</span>
+        </button>
+      );
+    }
+
     if (variant === 'compact') {
       return (
         <button
@@ -102,10 +117,15 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     return (
       <>
         <button
+          type="button"
           onClick={() => setShowIOSGuide(true)}
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer ${className}`}
+          className={
+            variant === 'toolbar'
+              ? `h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-white dark:hover:bg-slate-800 hover:shadow-2xs transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0 ${className}`
+              : `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer ${className}`
+          }
         >
-          <Smartphone size={14} />
+          <Smartphone size={14} className="shrink-0" />
           <span>{curr.installIOS}</span>
         </button>
 
