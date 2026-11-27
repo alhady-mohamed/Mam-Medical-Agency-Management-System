@@ -1096,22 +1096,25 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
               {/* Center Elevated Heroic Focal Card */}
               <motion.div
                 variants={cardItem}
-                className="md:-my-5 rounded-2xl bg-slate-900 dark:bg-slate-950 text-white border border-slate-800 dark:border-emerald-500/30 shadow-2xl p-8 sm:p-10 flex flex-col justify-between gap-7 relative overflow-hidden"
+                className="md:-my-4 rounded-2xl bg-slate-900 dark:bg-slate-950 text-white border border-slate-800 dark:border-emerald-500/30 shadow-2xl p-7 sm:p-8 lg:p-9 flex flex-col justify-between gap-6 relative overflow-hidden"
               >
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full opacity-20 blur-2xl"
                   style={{ backgroundColor: accentColor }}
                 />
-                <div className="relative space-y-4">
-                  <div className="flex items-center justify-between">
+                <div className="relative space-y-3">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-emerald-400">02.</span>
-                    <Globe2 size={18} className="text-emerald-400" />
+                    <Globe2 size={18} className="text-emerald-400 shrink-0" />
                   </div>
-                  <h3 className="font-display text-xl sm:text-2xl font-extrabold text-white leading-snug">
+                  <h3
+                    className="font-display text-[36px] leading-[38px] font-bold not-italic text-left ml-[6px] tracking-[-0.02em] text-white"
+                    style={{ textWrap: 'balance' }}
+                  >
                     {brandName}
                   </h3>
-                  <p className="text-sm text-slate-300 leading-relaxed">
+                  <p className="text-sm text-slate-300 leading-relaxed text-justify">
                     {tr(
                       'Bridging Hargeisa, Mogadishu, and Addis Ababa directly to accredited hospitals in Nairobi, Istanbul, and Dubai—with certified medical interpreters accompanying patients every step of the way.',
                       'Waxaan isku xirnaa Hargeysa, Muqdisho, iyo Addis Ababa iyo isbitaallada la aqoonsan yahay ee Nayroobi, Istanbuul, iyo Dubai, iyadoo turjubaanno shahaado haysta ay garab taagan yihiin bukaanka.',
