@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Building2,
   Search,
@@ -25,7 +26,9 @@ import {
   List,
   Layers,
   UserCheck,
-  Activity
+  Activity,
+  Upload,
+  Image as ImageIcon
 } from 'lucide-react';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { useData } from '../services/dataService';
@@ -33,6 +36,76 @@ import { Hospital, HospitalDepartment, HospitalDoctorRosterItem, MedicalDoctor }
 
 const getDocDisplayName = (d: MedicalDoctor) =>
   d.fullName || `${d.title ? `${d.title} ` : ''}${d.firstName || ''} ${d.lastName || ''}`.trim() || 'Specialist Doctor';
+
+const LOGO_PALETTES = [
+  'from-sky-600 to-blue-700 ring-sky-500/20',
+  'from-emerald-600 to-teal-700 ring-emerald-500/20',
+  'from-indigo-600 to-blue-800 ring-indigo-500/20',
+  'from-cyan-600 to-sky-700 ring-cyan-500/20',
+  'from-slate-700 to-slate-900 ring-slate-500/20'
+];
+
+const getHospitalMonogram = (hosp: Hospital) => {
+  const source = (hosp.shortName || hosp.name || 'H')
+    .replace(/^(Hospital|Cisbitaalka|Dr\.?)\s+/i, '')
+    .trim();
+  const words = source
+    .split(/[\s,-]+/)
+    .filter(w => w.length > 1 && !['of', 'and', 'the', 'for'].includes(w.toLowerCase()));
+  if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  return source.slice(0, 2).toUpperCase();
+};
+
+const HospitalLogo: React.FC<{ hospital: Hospital; size?: 'sm' | 'md' | 'lg' }> = ({ hospital, size = 'sm' }) => {
+  const [imgError, setImgError] = useState(false);
+  useEffect(() => {
+    setImgError(false);
+  }, [hospital.logoUrl]);
+  const hash = (hospital.hospitalCode || hospital.id || hospital.name)
+    .split('')
+    .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const palette = LOGO_PALETTES[hash % LOGO_PALETTES.length];
+  const monogram = getHospitalMonogram(hospital);
+
+  const dims =
+    size === 'lg'
+      ? 'w-12 h-12 sm:w-14 sm:h-14 rounded-xl text-sm'
+      : size === 'md'
+        ? 'w-11 h-11 rounded-xl text-xs'
+        : 'w-10 h-10 rounded-xl text-[11px]';
+
+  if (hospital.logoUrl && !imgError) {
+    return (
+      <div className={`${dims} bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden flex items-center justify-center shrink-0 p-1 shadow-2xs`}>
+        <img
+          src={hospital.logoUrl}
+          alt={`${hospital.name} logo`}
+          referrerPolicy="no-referrer"
+          onError={() => setImgError(true)}
+          className="w-full h-full object-contain"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`${dims} bg-gradient-to-br ${palette} text-white font-display font-extrabold tracking-tight flex flex-col items-center justify-center shrink-0 ring-2 shadow-xs relative overflow-hidden`}
+      aria-hidden="true"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="w-3 h-3 text-white/85 mb-0.5"
+        fill="currentColor"
+      >
+        <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z" />
+      </svg>
+      <span className="leading-none tracking-wider font-mono text-[9px] font-bold opacity-95">
+        {monogram}
+      </span>
+    </div>
+  );
+};
 
 export const Hospitals: React.FC = () => {
   const {
@@ -67,11 +140,6 @@ export const Hospitals: React.FC = () => {
         id: 'Hospital Network',
         label: tr('Hospital Network Directory', 'Shabakadda Cisbitaallada', 'شبكة المستشفيات المعتمدة', 'የሆስፒታሎች ኔትወርክ'),
         icon: Building2
-      },
-      {
-        id: 'Partner Registration',
-        label: tr('Register / Edit Hospital', 'Diiwaan-geli Cisbitaal', 'تسجيل / تعديل مستشفى', 'ሆስፒታል መመዝገቢያ'),
-        icon: Plus
       }
     ];
     return tabs.filter(tab => canAccessTab('hospitals', tab.id));
@@ -114,12 +182,16 @@ export const Hospitals: React.FC = () => {
     consultationFee: 160
   });
 
-  // Create / Edit Hospital Form State
+  // Create / Edit Hospital Popup Modal State
+  const [isHospitalFormOpen, setIsHospitalFormOpen] = useState(false);
   const [editingHospital, setEditingHospital] = useState<Hospital | null>(null);
+  const [logoUploadError, setLogoUploadError] = useState<string | null>(null);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
   const [hospitalForm, setHospitalForm] = useState({
     hospitalCode: '',
     name: '',
     shortName: '',
+    logoUrl: '',
     type: 'International Referral Partner' as Hospital['type'],
     status: 'Verified Partner' as Hospital['status'],
     accreditations: 'JCI Accredited, ISO 9001:2015',
@@ -224,6 +296,23 @@ export const Hospitals: React.FC = () => {
     [hospitals, viewingHospitalId]
   );
 
+  useEffect(() => {
+    if (!viewingHospitalId && !isHospitalFormOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (isHospitalFormOpen) {
+          setIsHospitalFormOpen(false);
+          setEditingHospital(null);
+          setLogoUploadError(null);
+        } else if (viewingHospitalId) {
+          setViewingHospitalId(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [viewingHospitalId, isHospitalFormOpen]);
+
   const uniqueCountries = useMemo(() => {
     const set = new Set(hospitals.map(h => h.country).filter(Boolean));
     return ['All', ...Array.from(set)];
@@ -280,13 +369,85 @@ export const Hospitals: React.FC = () => {
     setShowAddDocForm(false);
   };
 
+  const closeHospitalFormModal = () => {
+    setIsHospitalFormOpen(false);
+    setEditingHospital(null);
+    setLogoUploadError(null);
+  };
+
+  const processLogoFile = (file: File) => {
+    setLogoUploadError(null);
+    if (!file.type.startsWith('image/')) {
+      setLogoUploadError(
+        isSo
+          ? 'Fadlan dooro fayl sawir ah (PNG, JPG, SVG, WEBP).'
+          : 'Please select a valid image file (PNG, JPG, SVG, or WEBP).'
+      );
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setLogoUploadError(
+        isSo
+          ? 'Cabirka sawirku wuxuu ka weyn yahay 5MB. Fadlan dooro mid yar.'
+          : 'Image file exceeds 5MB limit. Please choose a smaller logo.'
+      );
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!result) return;
+
+      if (file.type === 'image/svg+xml' && result.length < 180000) {
+        setHospitalForm(prev => ({ ...prev, logoUrl: result }));
+        return;
+      }
+
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 256;
+        const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+        const width = Math.max(1, Math.round((img.width || maxDim) * scale));
+        const height = Math.max(1, Math.round((img.height || maxDim) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setHospitalForm(prev => ({ ...prev, logoUrl: result }));
+          return;
+        }
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL('image/png');
+        setHospitalForm(prev => ({ ...prev, logoUrl: compressed }));
+      };
+      img.onerror = () => {
+        setHospitalForm(prev => ({ ...prev, logoUrl: result }));
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleLogoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      processLogoFile(file);
+    }
+    e.target.value = '';
+  };
+
   const openNewHospitalForm = () => {
     const nextCode = `MB-HSP-${101 + hospitals.length}`;
     setEditingHospital(null);
+    setLogoUploadError(null);
     setHospitalForm({
       hospitalCode: nextCode,
       name: '',
       shortName: '',
+      logoUrl: '',
       type: 'International Referral Partner',
       status: 'Verified Partner',
       accreditations: 'JCI Accredited, ISO 9001:2015',
@@ -312,15 +473,18 @@ export const Hospitals: React.FC = () => {
       acceptedPaymentMethods: 'International Wire (SWIFT), Visa / Mastercard'
     });
     setFormDepartments([]);
-    setActiveTab('Partner Registration');
+    setActiveTab('Hospital Network');
+    setIsHospitalFormOpen(true);
   };
 
   const openEditHospitalForm = (hosp: Hospital) => {
     setEditingHospital(hosp);
+    setLogoUploadError(null);
     setHospitalForm({
       hospitalCode: hosp.hospitalCode,
       name: hosp.name,
       shortName: hosp.shortName || '',
+      logoUrl: hosp.logoUrl || '',
       type: hosp.type,
       status: hosp.status,
       accreditations: (hosp.accreditations || []).join(', '),
@@ -347,7 +511,8 @@ export const Hospitals: React.FC = () => {
     });
     setFormDepartments(hosp.departments || []);
     setViewingHospitalId(null);
-    setActiveTab('Partner Registration');
+    setActiveTab('Hospital Network');
+    setIsHospitalFormOpen(true);
   };
 
   const handleAddDepartmentToForm = () => {
@@ -355,9 +520,9 @@ export const Hospitals: React.FC = () => {
     const newDept: HospitalDepartment = {
       id: `dep-${Date.now()}`,
       name: deptDraft.name.trim(),
-      headDoctor: deptDraft.headDoctor.trim() || undefined,
-      bedCapacity: Number(deptDraft.bedCapacity) || undefined,
-      floorOrWing: deptDraft.floorOrWing.trim() || undefined,
+      ...(deptDraft.headDoctor.trim() ? { headDoctor: deptDraft.headDoctor.trim() } : {}),
+      ...(Number(deptDraft.bedCapacity) > 0 ? { bedCapacity: Number(deptDraft.bedCapacity) } : {}),
+      ...(deptDraft.floorOrWing.trim() ? { floorOrWing: deptDraft.floorOrWing.trim() } : {}),
       keyProcedures: deptDraft.keyProcedures
         .split(',')
         .map(s => s.trim())
@@ -376,23 +541,24 @@ export const Hospitals: React.FC = () => {
       hospitalCode: hospitalForm.hospitalCode.trim() || `MB-HSP-${101 + hospitals.length}`,
       name: hospitalForm.name.trim(),
       shortName: hospitalForm.shortName.trim() || hospitalForm.name.trim().split(',')[0],
+      logoUrl: hospitalForm.logoUrl.trim(),
       type: hospitalForm.type,
       status: hospitalForm.status,
       accreditations: hospitalForm.accreditations.split(',').map(s => s.trim()).filter(Boolean),
-      establishedYear: Number(hospitalForm.establishedYear) || undefined,
+      ...(Number(hospitalForm.establishedYear) > 0 ? { establishedYear: Number(hospitalForm.establishedYear) } : {}),
       overview: hospitalForm.overview.trim(),
       country: hospitalForm.country.trim(),
       city: hospitalForm.city.trim(),
       address: hospitalForm.address.trim(),
-      airportDistance: hospitalForm.airportDistance.trim() || undefined,
-      timezone: hospitalForm.timezone.trim() || undefined,
+      airportDistance: hospitalForm.airportDistance.trim(),
+      timezone: hospitalForm.timezone.trim(),
       phone: hospitalForm.phone.trim(),
-      emergencyPhone: hospitalForm.emergencyPhone.trim() || undefined,
+      emergencyPhone: hospitalForm.emergencyPhone.trim(),
       email: hospitalForm.email.trim(),
-      website: hospitalForm.website.trim() || undefined,
-      coordinatorName: hospitalForm.coordinatorName.trim() || undefined,
-      coordinatorPhone: hospitalForm.coordinatorPhone.trim() || undefined,
-      coordinatorEmail: hospitalForm.coordinatorEmail.trim() || undefined,
+      website: hospitalForm.website.trim(),
+      coordinatorName: hospitalForm.coordinatorName.trim(),
+      coordinatorPhone: hospitalForm.coordinatorPhone.trim(),
+      coordinatorEmail: hospitalForm.coordinatorEmail.trim(),
       bedCount: Number(hospitalForm.bedCount) || 0,
       icuBeds: Number(hospitalForm.icuBeds) || 0,
       operatingTheaters: Number(hospitalForm.operatingTheaters) || 0,
@@ -419,7 +585,7 @@ export const Hospitals: React.FC = () => {
       });
     }
 
-    setEditingHospital(null);
+    closeHospitalFormModal();
     setActiveTab('Hospital Network');
   };
 
@@ -429,9 +595,9 @@ export const Hospitals: React.FC = () => {
     const dept: HospitalDepartment = {
       id: `dep-${Date.now()}`,
       name: newDeptForm.name.trim(),
-      headDoctor: newDeptForm.headDoctor.trim() || undefined,
-      bedCapacity: Number(newDeptForm.bedCapacity) || undefined,
-      floorOrWing: newDeptForm.floorOrWing.trim() || undefined,
+      ...(newDeptForm.headDoctor.trim() ? { headDoctor: newDeptForm.headDoctor.trim() } : {}),
+      ...(Number(newDeptForm.bedCapacity) > 0 ? { bedCapacity: Number(newDeptForm.bedCapacity) } : {}),
+      ...(newDeptForm.floorOrWing.trim() ? { floorOrWing: newDeptForm.floorOrWing.trim() } : {}),
       keyProcedures: newDeptForm.keyProcedures.split(',').map(s => s.trim()).filter(Boolean)
     };
     updateHospital({
@@ -546,12 +712,8 @@ export const Hospitals: React.FC = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => {
-                  if (tab.id === 'Partner Registration' && !editingHospital) {
-                    openNewHospitalForm();
-                  } else {
-                    if (tab.id !== 'Partner Registration') setEditingHospital(null);
-                    setActiveTab(tab.id);
-                  }
+                  closeHospitalFormModal();
+                  setActiveTab(tab.id);
                 }}
                 style={isActive ? { backgroundColor: theme.primaryColor || '#0284c7', boxShadow: `0 4px 14px ${(theme.primaryColor || '#0284c7')}40` } : {}}
                 className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${
@@ -739,8 +901,8 @@ export const Hospitals: React.FC = () => {
               </button>
             </div>
           ) : viewMode === 'grid' ? (
-            /* GRID VIEW */
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            /* GRID VIEW (Compact Cards with Top Hospital Logo) */
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {filteredHospitals.map(hosp => {
                 const hospDoctors = getHospitalDoctors(hosp);
                 const hospPatients = getHospitalPatients(hosp);
@@ -748,109 +910,107 @@ export const Hospitals: React.FC = () => {
                   <div
                     key={hosp.id}
                     onClick={() => openHospitalProfile(hosp)}
-                    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-sky-500/60 transition-colors cursor-pointer flex flex-col justify-between overflow-hidden group"
+                    className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-sky-500/60 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between overflow-hidden group"
                   >
-                    <div className="p-5 space-y-4">
-                      {/* Clean Unboxed Header Metadata */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            <span className="font-mono font-bold text-sky-600 dark:text-sky-400 tabular-nums">
-                              {hosp.hospitalCode}
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span className="truncate">{hosp.city}, {hosp.country}</span>
-                          </div>
-                          <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mt-1 leading-snug group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors" style={{ textWrap: 'balance' }}>
-                            {hosp.name}
-                          </h3>
-                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            {hosp.type}
+                    <div className="p-4 space-y-2.5">
+                      {/* Top Row: Hospital Logo + Title + Verification Status */}
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
+                          <HospitalLogo hospital={hosp} size="sm" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 leading-none">
+                              <span className="font-mono font-bold text-sky-600 dark:text-sky-400 tabular-nums shrink-0">
+                                {hosp.hospitalCode}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="truncate">{hosp.city}, {hosp.country}</span>
+                            </div>
+                            <h3 className="text-[15px] font-bold text-slate-900 dark:text-white mt-1 leading-snug line-clamp-1 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors" title={hosp.name}>
+                              {hosp.name}
+                            </h3>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                              {hosp.type}
+                            </div>
                           </div>
                         </div>
-                        <span className={`inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 ${
+
+                        <span className={`inline-flex items-center gap-1 text-[10px] font-semibold shrink-0 pt-0.5 ${
                           hosp.status === 'Verified Partner'
                             ? 'text-emerald-600 dark:text-emerald-400'
                             : hosp.status === 'Active'
                               ? 'text-sky-600 dark:text-sky-400'
                               : 'text-amber-600 dark:text-amber-400'
                         }`}>
-                          <CheckCircle2 size={13} />
+                          <CheckCircle2 size={12} />
                           <span>{hosp.status === 'Verified Partner' ? (isSo ? 'La Xaqiijiyay' : 'Verified') : hosp.status}</span>
                         </span>
                       </div>
 
-                      <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
-                        {hosp.overview}
-                      </p>
-
-                      {/* Contact & Location Summary */}
-                      <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <MapPin size={13} className="text-slate-400 shrink-0" />
+                      {/* Compact Contact, Address & Departments */}
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1 text-[11.5px] text-slate-600 dark:text-slate-300">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <MapPin size={12} className="text-slate-400 shrink-0" />
                           <span className="truncate">{hosp.address}</span>
                         </div>
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Phone size={13} className="text-slate-400 shrink-0" />
-                          <span className="font-mono tabular-nums truncate">{hosp.phone}</span>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="inline-flex items-center gap-1.5 min-w-0 shrink-0">
+                            <Phone size={12} className="text-slate-400 shrink-0" />
+                            <span className="font-mono tabular-nums">{hosp.phone}</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 min-w-0 flex-1">
+                            <Mail size={12} className="text-slate-400 shrink-0" />
+                            <span className="truncate">{hosp.email}</span>
+                          </span>
                         </div>
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Mail size={13} className="text-slate-400 shrink-0" />
-                          <span className="truncate">{hosp.email}</span>
-                        </div>
-                      </div>
-
-                      {/* Departments Summary */}
-                      <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
-                        <div className="text-[11px] font-semibold text-slate-400 mb-1">
-                          {tr('Key Departments', 'Qaybaha Muhiimka Ah', 'الأقسام الرئيسية', 'ዋና ክፍሎች')}
-                        </div>
-                        <div className="text-xs font-medium text-slate-700 dark:text-slate-200 line-clamp-1">
-                          {(hosp.departments || []).map(d => d.name).join(' · ') || (isSo ? 'Qaybo kala duwan' : 'Multi-Specialty')}
+                        <div className="flex items-center gap-1.5 min-w-0 text-slate-500 dark:text-slate-400">
+                          <Layers size={12} className="text-slate-400 shrink-0" />
+                          <span className="truncate font-medium text-slate-700 dark:text-slate-300">
+                            {(hosp.departments || []).map(d => d.name).join(' · ') || (isSo ? 'Qaybo kala duwan' : 'Multi-Specialty')}
+                          </span>
                         </div>
                       </div>
                     </div>
 
-                    {/* Metrics & Actions Footer */}
+                    {/* Compact Metrics & Actions Footer */}
                     <div>
-                      <div className="px-5 py-3 bg-slate-50/70 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 grid grid-cols-4 gap-2 text-center">
+                      <div className="px-4 py-2 bg-slate-50/70 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 grid grid-cols-4 gap-2 text-center">
                         <div>
-                          <div className="font-mono text-sm font-bold text-slate-900 dark:text-white tabular-nums">
+                          <div className="font-mono text-xs font-bold text-slate-900 dark:text-white tabular-nums">
                             {hosp.departments?.length || 0}
                           </div>
-                          <div className="text-[11px] text-slate-500">{isSo ? 'Qaybo' : 'Depts'}</div>
+                          <div className="text-[10px] text-slate-500">{isSo ? 'Qaybo' : 'Depts'}</div>
                         </div>
                         <div>
-                          <div className="font-mono text-sm font-bold text-sky-600 dark:text-sky-400 tabular-nums">
+                          <div className="font-mono text-xs font-bold text-sky-600 dark:text-sky-400 tabular-nums">
                             {hospDoctors.length}
                           </div>
-                          <div className="text-[11px] text-slate-500">{isSo ? 'Dhakhaatiir' : 'Doctors'}</div>
+                          <div className="text-[10px] text-slate-500">{isSo ? 'Dhakhaatiir' : 'Doctors'}</div>
                         </div>
                         <div>
-                          <div className="font-mono text-sm font-bold text-slate-900 dark:text-white tabular-nums">
+                          <div className="font-mono text-xs font-bold text-slate-900 dark:text-white tabular-nums">
                             {hosp.bedCount}
                           </div>
-                          <div className="text-[11px] text-slate-500">{isSo ? 'Sariiro' : 'Beds'}</div>
+                          <div className="text-[10px] text-slate-500">{isSo ? 'Sariiro' : 'Beds'}</div>
                         </div>
                         <div>
-                          <div className="font-mono text-sm font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                          <div className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                             {hospPatients.length}
                           </div>
-                          <div className="text-[11px] text-slate-500">{isSo ? 'Bukaanno' : 'Cases'}</div>
+                          <div className="text-[10px] text-slate-500">{isSo ? 'Bukaanno' : 'Cases'}</div>
                         </div>
                       </div>
 
                       <div
-                        className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2"
+                        className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2"
                         onClick={e => e.stopPropagation()}
                       >
                         <button
                           type="button"
                           onClick={() => openHospitalProfile(hosp)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-600/10 text-sky-600 hover:bg-sky-600 hover:text-white dark:bg-sky-500/15 dark:text-sky-400 dark:hover:bg-sky-600 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-sky-600/10 text-sky-600 hover:bg-sky-600 hover:text-white dark:bg-sky-500/15 dark:text-sky-400 dark:hover:bg-sky-600 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                         >
-                          <Eye size={14} />
-                          <span>{tr('Open Hospital Profile', 'Eeg Profile-ka Cisbitaalka', 'عرض ملف المستشفى', 'የሆስፒታል መገለጫ ክፈት')}</span>
+                          <Eye size={13} />
+                          <span>{tr('Open Profile', 'Eeg Profile-ka', 'عرض الملف', 'መገለጫ ክፈት')}</span>
                         </button>
 
                         <div className="flex items-center gap-1">
@@ -859,9 +1019,9 @@ export const Hospitals: React.FC = () => {
                               type="button"
                               onClick={() => openEditHospitalForm(hosp)}
                               title={isSo ? 'Wax ka beddel' : 'Edit Hospital'}
-                              className="p-2 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                             >
-                              <Edit3 size={15} />
+                              <Edit3 size={14} />
                             </button>
                           )}
                           {perms.write && (
@@ -869,9 +1029,9 @@ export const Hospitals: React.FC = () => {
                               type="button"
                               onClick={() => deleteHospital(hosp.id)}
                               title={isSo ? 'Tirtir' : 'Delete Hospital'}
-                              className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                             >
-                              <Trash2 size={15} />
+                              <Trash2 size={14} />
                             </button>
                           )}
                         </div>
@@ -882,69 +1042,79 @@ export const Hospitals: React.FC = () => {
               })}
             </div>
           ) : (
-            /* TABLE VIEW */
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            /* TABLE VIEW (Compact & Streamlined) */
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      <th className="py-3.5 px-4 whitespace-nowrap">{isSo ? 'Cisbitaalka & Koodhka' : 'Hospital & Code'}</th>
-                      <th className="py-3.5 px-4 whitespace-nowrap">{isSo ? 'Goobta & Dalka' : 'Location'}</th>
-                      <th className="py-3.5 px-4 whitespace-nowrap">{isSo ? 'Xiriirka' : 'Contact'}</th>
-                      <th className="py-3.5 px-4 text-right whitespace-nowrap">{isSo ? 'Qaybaha' : 'Depts'}</th>
-                      <th className="py-3.5 px-4 text-right whitespace-nowrap">{isSo ? 'Dhakhaatiirta' : 'Doctors'}</th>
-                      <th className="py-3.5 px-4 text-right whitespace-nowrap">{isSo ? 'Sariiraha' : 'Beds'}</th>
-                      <th className="py-3.5 px-4 text-right whitespace-nowrap">{isSo ? 'Ficil' : 'Actions'}</th>
+                      <th className="py-2.5 px-4 whitespace-nowrap">{isSo ? 'Cisbitaalka' : 'Hospital'}</th>
+                      <th className="py-2.5 px-3.5 whitespace-nowrap">{isSo ? 'Goobta' : 'Location'}</th>
+                      <th className="py-2.5 px-3.5 whitespace-nowrap">{isSo ? 'Telefoon' : 'Phone'}</th>
+                      <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{isSo ? 'Qaybaha' : 'Depts'}</th>
+                      <th className="py-2.5 px-3.5 text-right whitespace-nowrap">{isSo ? 'Dhakhaatiir' : 'Doctors'}</th>
+                      <th className="py-2.5 px-4 text-right whitespace-nowrap">{isSo ? 'Ficil' : 'Actions'}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                     {filteredHospitals.map(hosp => {
                       const hospDoctors = getHospitalDoctors(hosp);
                       return (
                         <tr
                           key={hosp.id}
                           onClick={() => openHospitalProfile(hosp)}
-                          className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
+                          className="hover:bg-slate-50/90 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group"
                         >
-                          <td className="py-3.5 px-4">
-                            <div className="font-mono text-xs font-bold text-sky-600 dark:text-sky-400 tabular-nums">
-                              {hosp.hospitalCode}
+                          <td className="py-2.5 px-4">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <HospitalLogo hospital={hosp} size="sm" />
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm truncate max-w-[220px] sm:max-w-[280px] group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
+                                  {hosp.shortName || hosp.name}
+                                </div>
+                                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                  <span className="font-mono font-semibold text-sky-600 dark:text-sky-400 tabular-nums">{hosp.hospitalCode}</span>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                    <span>{hosp.status}</span>
+                                  </span>
+                                </div>
+                              </div>
                             </div>
-                            <div className="font-bold text-slate-900 dark:text-white">{hosp.name}</div>
-                            <div className="text-xs text-slate-500">{hosp.type}</div>
                           </td>
-                          <td className="py-3.5 px-4">
-                            <div className="font-semibold text-slate-800 dark:text-slate-200">{hosp.city}, {hosp.country}</div>
-                            <div className="text-xs text-slate-500 max-w-[220px] truncate">{hosp.address}</div>
+                          <td className="py-2.5 px-3.5 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+                              <MapPin size={13} className="text-slate-400 shrink-0" />
+                              <span>{hosp.city}, {hosp.country}</span>
+                            </span>
                           </td>
-                          <td className="py-3.5 px-4">
-                            <div className="font-mono text-xs text-slate-800 dark:text-slate-200 tabular-nums">{hosp.phone}</div>
-                            <div className="text-xs text-slate-500 truncate max-w-[200px]">{hosp.email}</div>
+                          <td className="py-2.5 px-3.5 whitespace-nowrap font-mono text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                            {hosp.phone}
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
+                          <td className="py-2.5 px-3.5 text-right font-mono text-xs font-bold text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap">
                             {hosp.departments?.length || 0}
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono font-semibold text-sky-600 dark:text-sky-400 tabular-nums">
+                          <td className="py-2.5 px-3.5 text-right font-mono text-xs font-bold text-sky-600 dark:text-sky-400 tabular-nums whitespace-nowrap">
                             {hospDoctors.length}
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
-                            {hosp.bedCount}
-                          </td>
-                          <td className="py-3.5 px-4 text-right" onClick={e => e.stopPropagation()}>
-                            <div className="inline-flex items-center gap-1.5">
+                          <td className="py-2.5 px-4 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
+                            <div className="inline-flex items-center gap-1">
                               <button
                                 type="button"
                                 onClick={() => openHospitalProfile(hosp)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-600/10 text-sky-600 hover:bg-sky-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                                title={isSo ? 'Eeg Profile-ka' : 'View Profile'}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600/10 text-sky-600 dark:text-sky-400 hover:bg-sky-600 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
                               >
                                 <Eye size={13} />
-                                <span>{isSo ? 'Profile' : 'Profile'}</span>
+                                <span>{isSo ? 'Eeg' : 'View'}</span>
                               </button>
                               {perms.update && (
                                 <button
                                   type="button"
                                   onClick={() => openEditHospitalForm(hosp)}
-                                  className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 cursor-pointer"
+                                  title={isSo ? 'Wax ka beddel' : 'Edit Hospital'}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                                 >
                                   <Edit3 size={14} />
                                 </button>
@@ -953,7 +1123,8 @@ export const Hospitals: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => deleteHospital(hosp.id)}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer"
+                                  title={isSo ? 'Tirtir' : 'Delete Hospital'}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                                 >
                                   <Trash2 size={14} />
                                 </button>
@@ -971,723 +1142,1053 @@ export const Hospitals: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: REGISTER / EDIT PARTNER HOSPITAL */}
-      {activeTab === 'Partner Registration' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-7">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b border-slate-200 dark:border-slate-800">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                {editingHospital
-                  ? tr(`Edit Hospital: ${editingHospital.name}`, `Wax ka beddel: ${editingHospital.name}`, `تعديل: ${editingHospital.name}`, `አርትዕ: ${editingHospital.name}`)
-                  : tr('Register New Partner Hospital', 'Diiwaan-geli Cisbitaal Cusub', 'تسجيل مستشفى شريك جديد', 'አዲስ ሆስፒታል ይመዝግቡ')}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {tr(
-                  'Enter complete institutional contact details, physical location, capacity metrics, and clinical departments.',
-                  'Buuxi xogta cisbitaalka: magaca, xiriirka, goobta, awoodda sariiraha, iyo qaybaha caafimaadka.',
-                  'أدخل بيانات التواصل والموقع الجغرافي والسعة الاستيعابية والأقسام السريرية.',
-                  'የሆስፒታሉን አድራሻ፣ የመገናኛ መረጃ፣ አቅም እና የህክምና ክፍሎችን ያስገቡ።'
-                )}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingHospital(null);
-                setActiveTab('Hospital Network');
-              }}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+      {/* POPUP MODAL: REGISTER / EDIT PARTNER HOSPITAL (Portaled above Header & Sidebar) */}
+      {isHospitalFormOpen && typeof document !== 'undefined' && createPortal((() => {
+        const previewHospital: Hospital = {
+          id: editingHospital?.id || 'preview',
+          hospitalCode: hospitalForm.hospitalCode || 'MB-HSP-NEW',
+          name: hospitalForm.name || tr('New Partner Hospital', 'Cisbitaal Cusub', 'مستشفى شريك جديد', 'አዲስ ሆስፒታል'),
+          shortName: hospitalForm.shortName || undefined,
+          logoUrl: hospitalForm.logoUrl || undefined,
+          type: hospitalForm.type,
+          status: hospitalForm.status,
+          country: hospitalForm.country || 'International',
+          city: hospitalForm.city || '',
+          address: hospitalForm.address || '',
+          phone: hospitalForm.phone || '',
+          email: hospitalForm.email || '',
+          overview: hospitalForm.overview || '',
+          bedCount: Number(hospitalForm.bedCount) || 0,
+          emergency24x7: Boolean(hospitalForm.emergency24x7),
+          accreditations: [],
+          languagesSupported: [],
+          departments: formDepartments,
+          affiliatedDoctors: []
+        };
+
+        return (
+          <div
+            dir={isAr ? 'rtl' : 'ltr'}
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingHospital ? `Edit ${editingHospital.name}` : 'Register Partner Hospital'}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-2 sm:p-5 overflow-hidden animate-in fade-in duration-150"
+            onClick={closeHospitalFormModal}
+          >
+            <div
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[92vh] shadow-2xl flex flex-col overflow-hidden relative"
+              onClick={e => e.stopPropagation()}
             >
-              {isSo ? 'Ku Noqo Shabakadda' : 'Back to Directory'}
-            </button>
-          </div>
+              {/* Sticky Executive Modal Header */}
+              <div className="shrink-0 bg-slate-900 dark:bg-slate-950 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 relative overflow-hidden">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-sky-500/15 blur-3xl"
+                />
+                <div className="relative flex items-start sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1 pr-10 sm:pr-0">
+                    <HospitalLogo hospital={previewHospital} size="md" />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                        <span className="font-mono font-bold text-sky-300 tabular-nums">
+                          {hospitalForm.hospitalCode || 'MB-HSP-NEW'}
+                        </span>
+                        <span aria-hidden="true" className="text-slate-600">·</span>
+                        <span className="text-slate-300">
+                          {editingHospital
+                            ? tr('Update Hospital Dossier', 'Cusboonaysii Xogta Cisbitaalka', 'تحديث ملف المستشفى', 'የሆስፒታል መረጃ አድስ')
+                            : tr('Partner Hospital Registry', 'Diiwaangelinta Cisbitaalka Cusub', 'تسجيل مستشفى شريك', 'አዲስ ሆስፒታል መዝገብ')}
+                        </span>
+                      </div>
+                      <h2 className="text-base sm:text-xl font-bold text-white mt-0.5 truncate">
+                        {editingHospital
+                          ? tr(`Edit: ${editingHospital.name}`, `Wax ka beddel: ${editingHospital.name}`, `تعديل: ${editingHospital.name}`, `አርትዕ: ${editingHospital.name}`)
+                          : tr('Register New Partner Hospital', 'Diiwaan-geli Cisbitaal Cusub', 'تسجيل مستشفى شريك جديد', 'አዲስ ሆስፒታል ይመዝግቡ')}
+                      </h2>
+                    </div>
+                  </div>
 
-          <form onSubmit={handleSaveHospital} className="space-y-6">
-            {/* Section 1: Identity */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="lg:col-span-2">
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Magaca Buuxa ee Cisbitaalka *' : 'Hospital Full Name *'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={hospitalForm.name}
-                  onChange={e => setHospitalForm({ ...hospitalForm, name: e.target.value })}
-                  placeholder="e.g., Acibadem Maslak Hospital, Istanbul"
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Koodhka Cisbitaalka' : 'Hospital Code'}
-                </label>
-                <input
-                  type="text"
-                  value={hospitalForm.hospitalCode}
-                  onChange={e => setHospitalForm({ ...hospitalForm, hospitalCode: e.target.value })}
-                  placeholder="MB-HSP-106"
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Nooca Cisbitaalka' : 'Hospital Classification'}
-                </label>
-                <select
-                  value={hospitalForm.type}
-                  onChange={e => setHospitalForm({ ...hospitalForm, type: e.target.value as Hospital['type'] })}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                >
-                  <option value="International Referral Partner">International Referral Partner</option>
-                  <option value="Regional Tertiary Center">Regional Tertiary Center</option>
-                  <option value="Specialized Medical Center">Specialized Medical Center</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Xaaladda Xaqiijinta' : 'Accreditation Status'}
-                </label>
-                <select
-                  value={hospitalForm.status}
-                  onChange={e => setHospitalForm({ ...hospitalForm, status: e.target.value as Hospital['status'] })}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                >
-                  <option value="Verified Partner">Verified Partner</option>
-                  <option value="Active">Active</option>
-                  <option value="Pending Accreditation">Pending Accreditation</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Shahaadooyinka (JCI, ISO)' : 'Accreditations (comma-separated)'}
-                </label>
-                <input
-                  type="text"
-                  value={hospitalForm.accreditations}
-                  onChange={e => setHospitalForm({ ...hospitalForm, accreditations: e.target.value })}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Sanadka la aasaasay' : 'Established Year'}
-                </label>
-                <input
-                  type="number"
-                  value={hospitalForm.establishedYear}
-                  onChange={e => setHospitalForm({ ...hospitalForm, establishedYear: Number(e.target.value) })}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                {isSo ? 'Faahfaahinta Guud ee Cisbitaalka' : 'Clinical Overview & Capabilities'}
-              </label>
-              <textarea
-                rows={3}
-                value={hospitalForm.overview}
-                onChange={e => setHospitalForm({ ...hospitalForm, overview: e.target.value })}
-                placeholder={isSo ? 'Sharaxaad kooban oo ku saabsan adeegyada iyo tayada cisbitaalka...' : 'Describe surgical capabilities, accreditation highlights, and patient referral workflow...'}
-                className="w-full p-3.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-              />
-            </div>
-
-            {/* Section 2: Location & Contact */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Dalka *' : 'Country *'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={hospitalForm.country}
-                  onChange={e => setHospitalForm({ ...hospitalForm, country: e.target.value })}
-                  placeholder="Turkey / India / Kenya / Somaliland"
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Magaalada *' : 'City *'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={hospitalForm.city}
-                  onChange={e => setHospitalForm({ ...hospitalForm, city: e.target.value })}
-                  placeholder="Istanbul / New Delhi / Nairobi"
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Ciwaanka Rasmiga Ah (Address) *' : 'Full Street Address *'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={hospitalForm.address}
-                  onChange={e => setHospitalForm({ ...hospitalForm, address: e.target.value })}
-                  placeholder="Street, district, postal code..."
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Telefoonka Guud *' : 'Main Phone *'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={hospitalForm.phone}
-                  onChange={e => setHospitalForm({ ...hospitalForm, phone: e.target.value })}
-                  placeholder="+90 212 304 4400"
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Telefoonka Degdegga (24/7)' : 'Emergency Hotline'}
-                </label>
-                <input
-                  type="text"
-                  value={hospitalForm.emergencyPhone}
-                  onChange={e => setHospitalForm({ ...hospitalForm, emergencyPhone: e.target.value })}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Email-ka Gudbinta *' : 'Official Referral Email *'}
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={hospitalForm.email}
-                  onChange={e => setHospitalForm({ ...hospitalForm, email: e.target.value })}
-                  placeholder="referrals@hospital.org"
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Website-ka' : 'Official Website'}
-                </label>
-                <input
-                  type="text"
-                  value={hospitalForm.website}
-                  onChange={e => setHospitalForm({ ...hospitalForm, website: e.target.value })}
-                  placeholder="https://..."
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-            </div>
-
-            {/* Section 3: Referral Coordinator & Capacity */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Isku-duwaha Cisbitaalka (Coordinator)' : 'International Desk Coordinator'}
-                </label>
-                <input
-                  type="text"
-                  value={hospitalForm.coordinatorName}
-                  onChange={e => setHospitalForm({ ...hospitalForm, coordinatorName: e.target.value })}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Telefoonka Isku-duwaha' : 'Coordinator Phone'}
-                </label>
-                <input
-                  type="text"
-                  value={hospitalForm.coordinatorPhone}
-                  onChange={e => setHospitalForm({ ...hospitalForm, coordinatorPhone: e.target.value })}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Fogaanta Garoonka Diyaaradaha' : 'Airport Transfer Distance'}
-                </label>
-                <input
-                  type="text"
-                  value={hospitalForm.airportDistance}
-                  onChange={e => setHospitalForm({ ...hospitalForm, airportDistance: e.target.value })}
-                  placeholder="e.g., 30 min from Airport"
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 items-end">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Tirada Sariiraha' : 'Total Beds'}
-                </label>
-                <input
-                  type="number"
-                  value={hospitalForm.bedCount}
-                  onChange={e => setHospitalForm({ ...hospitalForm, bedCount: Number(e.target.value) })}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Sariiraha ICU' : 'ICU Beds'}
-                </label>
-                <input
-                  type="number"
-                  value={hospitalForm.icuBeds}
-                  onChange={e => setHospitalForm({ ...hospitalForm, icuBeds: Number(e.target.value) })}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Qolalka Qalliinka' : 'Operating Theaters'}
-                </label>
-                <input
-                  type="number"
-                  value={hospitalForm.operatingTheaters}
-                  onChange={e => setHospitalForm({ ...hospitalForm, operatingTheaters: Number(e.target.value) })}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <label className="flex items-center gap-2.5 min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
-                <input
-                  type="checkbox"
-                  checked={hospitalForm.emergency24x7}
-                  onChange={e => setHospitalForm({ ...hospitalForm, emergency24x7: e.target.checked })}
-                  className="rounded border-slate-300 text-sky-600"
-                />
-                <span>{isSo ? 'Gargaar Degdeg 24/7' : '24/7 Emergency Unit'}</span>
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Luuqadaha La Helo (Languages)' : 'Languages Supported (comma-separated)'}
-                </label>
-                <input
-                  type="text"
-                  value={hospitalForm.languagesSupported}
-                  onChange={e => setHospitalForm({ ...hospitalForm, languagesSupported: e.target.value })}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  {isSo ? 'Hababka Lacag-bixinta' : 'Accepted Payment Methods'}
-                </label>
-                <input
-                  type="text"
-                  value={hospitalForm.acceptedPaymentMethods}
-                  onChange={e => setHospitalForm({ ...hospitalForm, acceptedPaymentMethods: e.target.value })}
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-            </div>
-
-            {/* Section 4: Clinical Departments Builder */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  {tr('Hospital Clinical Departments', 'Qaybaha Caafimaadka ee Cisbitaalka', 'الأقسام السريرية في المستشفى', 'የሆስፒታሉ የህክምና ክፍሎች')}
-                </h3>
-                <span className="text-xs text-slate-500 tabular-nums">{formDepartments.length} {isSo ? 'qaybood' : 'departments'}</span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-2.5 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 items-end">
-                <div className="md:col-span-2">
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Magaca Qaybta' : 'Department Name'}</label>
-                  <input
-                    type="text"
-                    value={deptDraft.name}
-                    onChange={e => setDeptDraft({ ...deptDraft, name: e.target.value })}
-                    placeholder="e.g., Cardiology & Cath Lab"
-                    className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                  />
+                  <button
+                    type="button"
+                    onClick={closeHospitalFormModal}
+                    aria-label={isSo ? 'Xir' : 'Close'}
+                    title={isSo ? 'Xir (Esc)' : 'Close (Esc)'}
+                    className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
+                  >
+                    <X size={17} />
+                  </button>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Madaxa Qaybta' : 'Department Head'}</label>
-                  <input
-                    type="text"
-                    value={deptDraft.headDoctor}
-                    onChange={e => setDeptDraft({ ...deptDraft, headDoctor: e.target.value })}
-                    placeholder="Dr. Name"
-                    className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Dabaqa / Qaybta' : 'Floor / Wing'}</label>
-                  <input
-                    type="text"
-                    value={deptDraft.floorOrWing}
-                    onChange={e => setDeptDraft({ ...deptDraft, floorOrWing: e.target.value })}
-                    placeholder="Block A · Floor 3"
-                    className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAddDepartmentToForm}
-                  className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-slate-900 dark:bg-sky-600 text-white text-xs font-semibold hover:opacity-90 cursor-pointer"
-                >
-                  + {isSo ? 'Ku Dar Qayb' : 'Add Dept'}
-                </button>
               </div>
 
-              {formDepartments.length > 0 && (
-                <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
-                  {formDepartments.map(dep => (
-                    <div key={dep.id} className="p-3 flex items-center justify-between gap-3 text-xs">
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-900 dark:text-white">{dep.name}</div>
-                        <div className="text-slate-500 dark:text-slate-400">
-                          {[dep.headDoctor, dep.floorOrWing, dep.bedCapacity ? `${dep.bedCapacity} beds` : ''].filter(Boolean).join(' · ') || 'Clinical Unit'}
+              {/* Scrollable Form Content */}
+              <form
+                id="hospital-registry-form"
+                onSubmit={handleSaveHospital}
+                className="flex-1 min-h-0 flex flex-col overflow-hidden"
+              >
+                <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-7 space-y-5 bg-slate-50/70 dark:bg-slate-950/40">
+                  {/* Card 1: Hospital Logo & Institutional Identity */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-5">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                        <Building2 size={15} />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('1. Hospital Logo & Institutional Identity', '1. Logada & Aqoonsiga Cisbitaalka', '1. شعار المستشفى والهوية المؤسسية', '1. የሆስፒታል ሎጎ እና መለያ')}
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {isSo
+                            ? 'Soo geli logada rasmiga ah ee cisbitaalka iyo magaca, koodhka iyo shahaadooyinka.'
+                            : 'Upload the official hospital crest/logo and define institutional classification.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Logo Uploader Dropzone */}
+                    <div
+                      onDragOver={e => e.preventDefault()}
+                      onDrop={e => {
+                        e.preventDefault();
+                        const file = e.dataTransfer.files?.[0];
+                        if (file) processLogoFile(file);
+                      }}
+                      className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/40 p-4 transition-colors hover:border-sky-400 dark:hover:border-sky-600"
+                    >
+                      <input
+                        ref={logoInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                        onChange={handleLogoFileChange}
+                        className="hidden"
+                      />
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                        <div className="flex items-center gap-3.5 shrink-0">
+                          <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-1.5 shadow-xs overflow-hidden">
+                            {hospitalForm.logoUrl ? (
+                              <img
+                                src={hospitalForm.logoUrl}
+                                alt="Hospital logo preview"
+                                className="w-full h-full object-contain"
+                              />
+                            ) : (
+                              <HospitalLogo hospital={previewHospital} size="lg" />
+                            )}
+                          </div>
+                          <div className="sm:hidden">
+                            <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                              {isSo ? 'Logada Cisbitaalka' : 'Hospital Logo'}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              PNG, JPG, SVG, WEBP
+                            </p>
+                          </div>
                         </div>
+
+                        <div className="flex-1 min-w-0 w-full space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="hidden sm:block">
+                              <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                                {tr('Official Hospital Logo', 'Logada Rasmiga Ah ee Cisbitaalka', 'الشعار الرسمي للمستشفى', 'የሆስፒታል ኦፊሴላዊ ሎጎ')}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {isSo
+                                  ? 'Soo geli sawir (PNG, JPG, SVG, WEBP — ugu badnaan 5MB) ama geli URL.'
+                                  : 'Drag & drop or upload PNG, JPG, SVG, WEBP (max 5MB), or paste an image URL.'}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => logoInputRef.current?.click()}
+                                className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                              >
+                                <Upload size={14} />
+                                <span>{isSo ? 'Soo Geli Logo' : 'Upload Logo'}</span>
+                              </button>
+                              {hospitalForm.logoUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHospitalForm(prev => ({ ...prev, logoUrl: '' }));
+                                    setLogoUploadError(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                  <Trash2 size={13} />
+                                  <span>{isSo ? 'Ka Saar' : 'Remove'}</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="relative">
+                            <ImageIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                            <input
+                              type="text"
+                              value={hospitalForm.logoUrl.startsWith('data:') ? '' : hospitalForm.logoUrl}
+                              onChange={e => {
+                                setLogoUploadError(null);
+                                setHospitalForm(prev => ({ ...prev, logoUrl: e.target.value }));
+                              }}
+                              placeholder={
+                                hospitalForm.logoUrl.startsWith('data:')
+                                  ? (isSo ? 'Sawirka logada waa la soo geliyay ✓' : 'Uploaded logo image ready ✓ (paste URL to replace)')
+                                  : (isSo ? 'Ama halkan ku dheji URL-ka logada (https://...)' : 'Optional: paste external logo URL (https://...)')
+                              }
+                              className="w-full min-h-[36px] pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                            />
+                          </div>
+
+                          {logoUploadError && (
+                            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                              {logoUploadError}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      <div className="lg:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Magaca Buuxa ee Cisbitaalka *' : 'Hospital Full Name *'}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={hospitalForm.name}
+                          onChange={e => setHospitalForm({ ...hospitalForm, name: e.target.value })}
+                          placeholder="e.g., Acibadem Maslak Hospital, Istanbul"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Magaca Gaaban' : 'Short Name'}
+                        </label>
+                        <input
+                          type="text"
+                          value={hospitalForm.shortName}
+                          onChange={e => setHospitalForm({ ...hospitalForm, shortName: e.target.value })}
+                          placeholder="e.g., Acibadem Maslak"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Koodhka Cisbitaalka' : 'Hospital Code'}
+                        </label>
+                        <input
+                          type="text"
+                          value={hospitalForm.hospitalCode}
+                          onChange={e => setHospitalForm({ ...hospitalForm, hospitalCode: e.target.value })}
+                          placeholder="MB-HSP-106"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Nooca Cisbitaalka' : 'Hospital Classification'}
+                        </label>
+                        <select
+                          value={hospitalForm.type}
+                          onChange={e => setHospitalForm({ ...hospitalForm, type: e.target.value as Hospital['type'] })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        >
+                          <option value="International Referral Partner">International Referral Partner</option>
+                          <option value="Regional Tertiary Center">Regional Tertiary Center</option>
+                          <option value="Specialized Medical Center">Specialized Medical Center</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Xaaladda Xaqiijinta' : 'Accreditation Status'}
+                        </label>
+                        <select
+                          value={hospitalForm.status}
+                          onChange={e => setHospitalForm({ ...hospitalForm, status: e.target.value as Hospital['status'] })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        >
+                          <option value="Verified Partner">Verified Partner</option>
+                          <option value="Active">Active</option>
+                          <option value="Pending Accreditation">Pending Accreditation</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Shahaadooyinka (JCI, ISO)' : 'Accreditations'}
+                        </label>
+                        <input
+                          type="text"
+                          value={hospitalForm.accreditations}
+                          onChange={e => setHospitalForm({ ...hospitalForm, accreditations: e.target.value })}
+                          placeholder="JCI, ISO 9001"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Sanadka la aasaasay' : 'Established Year'}
+                        </label>
+                        <input
+                          type="number"
+                          value={hospitalForm.establishedYear}
+                          onChange={e => setHospitalForm({ ...hospitalForm, establishedYear: Number(e.target.value) })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                        {isSo ? 'Faahfaahinta Guud ee Cisbitaalka' : 'Clinical Overview & Capabilities'}
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={hospitalForm.overview}
+                        onChange={e => setHospitalForm({ ...hospitalForm, overview: e.target.value })}
+                        placeholder={isSo ? 'Sharaxaad kooban oo ku saabsan adeegyada iyo tayada cisbitaalka...' : 'Describe surgical capabilities, accreditation highlights, and patient referral workflow...'}
+                        className="w-full p-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      />
+                    </div>
+                  </section>
+
+                  {/* Card 2: Location & Official Contacts */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <MapPin size={15} />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('2. Physical Location & Contact Desks', '2. Goobta & Xiriirka Rasmiga Ah', '2. الموقع الجغرافي وبيانات التواصل', '2. አድራሻ እና የመገናኛ መረጃ')}
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {isSo
+                            ? 'Cinwaanka buuxa, telefoonka degdegga, email-ka gudbinta iyo isku-duwaha.'
+                            : 'Address, emergency hotlines, referral desk email, and international coordinator.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Dalka *' : 'Country *'}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={hospitalForm.country}
+                          onChange={e => setHospitalForm({ ...hospitalForm, country: e.target.value })}
+                          placeholder="Turkey / India / Kenya"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Magaalada *' : 'City *'}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={hospitalForm.city}
+                          onChange={e => setHospitalForm({ ...hospitalForm, city: e.target.value })}
+                          placeholder="Istanbul / New Delhi"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Ciwaanka Rasmiga Ah (Address) *' : 'Full Street Address *'}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={hospitalForm.address}
+                          onChange={e => setHospitalForm({ ...hospitalForm, address: e.target.value })}
+                          placeholder="Street, district, postal code..."
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Telefoonka Guud *' : 'Main Phone *'}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={hospitalForm.phone}
+                          onChange={e => setHospitalForm({ ...hospitalForm, phone: e.target.value })}
+                          placeholder="+90 212 304 4400"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Telefoonka Degdegga (24/7)' : 'Emergency Hotline'}
+                        </label>
+                        <input
+                          type="text"
+                          value={hospitalForm.emergencyPhone}
+                          onChange={e => setHospitalForm({ ...hospitalForm, emergencyPhone: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Email-ka Gudbinta *' : 'Official Referral Email *'}
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          value={hospitalForm.email}
+                          onChange={e => setHospitalForm({ ...hospitalForm, email: e.target.value })}
+                          placeholder="referrals@hospital.org"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Website-ka' : 'Official Website'}
+                        </label>
+                        <input
+                          type="text"
+                          value={hospitalForm.website}
+                          onChange={e => setHospitalForm({ ...hospitalForm, website: e.target.value })}
+                          placeholder="https://..."
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Isku-duwaha Cisbitaalka' : 'Intl Desk Coordinator'}
+                        </label>
+                        <input
+                          type="text"
+                          value={hospitalForm.coordinatorName}
+                          onChange={e => setHospitalForm({ ...hospitalForm, coordinatorName: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Telefoonka Isku-duwaha' : 'Coordinator Phone'}
+                        </label>
+                        <input
+                          type="text"
+                          value={hospitalForm.coordinatorPhone}
+                          onChange={e => setHospitalForm({ ...hospitalForm, coordinatorPhone: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Fogaanta Garoonka' : 'Airport Distance'}
+                        </label>
+                        <input
+                          type="text"
+                          value={hospitalForm.airportDistance}
+                          onChange={e => setHospitalForm({ ...hospitalForm, airportDistance: e.target.value })}
+                          placeholder="e.g., 30 min transfer"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Aagga Saacadda' : 'Timezone'}
+                        </label>
+                        <input
+                          type="text"
+                          value={hospitalForm.timezone}
+                          onChange={e => setHospitalForm({ ...hospitalForm, timezone: e.target.value })}
+                          placeholder="EAT (UTC+3)"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Card 3: Capacity, Languages & Billing */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <BedDouble size={15} />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('3. Clinical Capacity, Languages & Payments', '3. Awoodda Sariiraha, Luuqadaha & Lacag-bixinta', '3. السعة السريرية واللغات والدفع', '3. የአልጋ አቅም፣ ቋንቋዎች እና ክፍያ')}
+                        </h3>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 items-end">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Tirada Sariiraha' : 'Total Beds'}
+                        </label>
+                        <input
+                          type="number"
+                          value={hospitalForm.bedCount}
+                          onChange={e => setHospitalForm({ ...hospitalForm, bedCount: Number(e.target.value) })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Sariiraha ICU' : 'ICU Beds'}
+                        </label>
+                        <input
+                          type="number"
+                          value={hospitalForm.icuBeds}
+                          onChange={e => setHospitalForm({ ...hospitalForm, icuBeds: Number(e.target.value) })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Qolalka Qalliinka' : 'Operating Theaters'}
+                        </label>
+                        <input
+                          type="number"
+                          value={hospitalForm.operatingTheaters}
+                          onChange={e => setHospitalForm({ ...hospitalForm, operatingTheaters: Number(e.target.value) })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <label className="flex items-center gap-2.5 min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        <input
+                          type="checkbox"
+                          checked={hospitalForm.emergency24x7}
+                          onChange={e => setHospitalForm({ ...hospitalForm, emergency24x7: e.target.checked })}
+                          className="rounded border-slate-300 text-sky-600"
+                        />
+                        <span className="truncate">{isSo ? 'Gargaar Degdeg 24/7' : '24/7 Emergency Unit'}</span>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Luuqadaha La Helo (Languages)' : 'Languages Supported (comma-separated)'}
+                        </label>
+                        <input
+                          type="text"
+                          value={hospitalForm.languagesSupported}
+                          onChange={e => setHospitalForm({ ...hospitalForm, languagesSupported: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Hababka Lacag-bixinta' : 'Accepted Payment Methods'}
+                        </label>
+                        <input
+                          type="text"
+                          value={hospitalForm.acceptedPaymentMethods}
+                          onChange={e => setHospitalForm({ ...hospitalForm, acceptedPaymentMethods: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Card 4: Clinical Departments Builder */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3.5">
+                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                          <Layers size={15} />
+                        </div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('4. Clinical Departments', '4. Qaybaha Caafimaadka', '4. الأقسام السريرية', '4. የህክምና ክፍሎች')}
+                        </h3>
+                      </div>
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 tabular-nums">
+                        {formDepartments.length} {isSo ? 'qaybood' : 'departments'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 items-end">
+                      <div className="lg:col-span-2">
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Magaca Qaybta' : 'Department Name'}</label>
+                        <input
+                          type="text"
+                          value={deptDraft.name}
+                          onChange={e => setDeptDraft({ ...deptDraft, name: e.target.value })}
+                          placeholder="e.g., Cardiology & Cath Lab"
+                          className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Madaxa Qaybta' : 'Department Head'}</label>
+                        <input
+                          type="text"
+                          value={deptDraft.headDoctor}
+                          onChange={e => setDeptDraft({ ...deptDraft, headDoctor: e.target.value })}
+                          placeholder="Dr. Name"
+                          className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Dabaqa / Qaybta' : 'Floor / Wing'}</label>
+                        <input
+                          type="text"
+                          value={deptDraft.floorOrWing}
+                          onChange={e => setDeptDraft({ ...deptDraft, floorOrWing: e.target.value })}
+                          placeholder="Block A · Floor 3"
+                          className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Sariiraha' : 'Beds'}</label>
+                        <input
+                          type="number"
+                          value={deptDraft.bedCapacity}
+                          onChange={e => setDeptDraft({ ...deptDraft, bedCapacity: Number(e.target.value) })}
+                          className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                        />
                       </div>
                       <button
                         type="button"
-                        onClick={() => setFormDepartments(prev => prev.filter(d => d.id !== dep.id))}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
+                        onClick={handleAddDepartmentToForm}
+                        className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-slate-900 dark:bg-sky-600 text-white text-xs font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap"
                       >
-                        <Trash2 size={14} />
+                        + {isSo ? 'Ku Dar Qayb' : 'Add Dept'}
                       </button>
                     </div>
-                  ))}
+
+                    {formDepartments.length > 0 && (
+                      <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                        {formDepartments.map(dep => (
+                          <div key={dep.id} className="p-3 bg-white dark:bg-slate-900 flex items-center justify-between gap-3 text-xs">
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 dark:text-white truncate">{dep.name}</div>
+                              <div className="text-slate-500 dark:text-slate-400 truncate">
+                                {[dep.headDoctor, dep.floorOrWing, dep.bedCapacity ? `${dep.bedCapacity} beds` : ''].filter(Boolean).join(' · ') || 'Clinical Unit'}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setFormDepartments(prev => prev.filter(d => d.id !== dep.id))}
+                              aria-label={isSo ? 'Tirtir qaybta' : 'Remove department'}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer shrink-0"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
                 </div>
-              )}
-            </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingHospital(null);
-                  setActiveTab('Hospital Network');
-                }}
-                className="min-h-[42px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 cursor-pointer"
-              >
-                {isSo ? 'Jooji' : 'Cancel'}
-              </button>
-              <button
-                type="submit"
-                className="min-h-[42px] px-6 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white cursor-pointer"
-              >
-                {editingHospital
-                  ? (isSo ? 'Keydi Isbeddelka Cisbitaalka' : 'Save Hospital Changes')
-                  : (isSo ? 'Diiwaan-geli Cisbitaalka' : 'Register Partner Hospital')}
-              </button>
+                {/* Sticky Modal Footer */}
+                <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                  <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">
+                    {isSo ? '* Meelaha xiddigta leh waa khasab' : '* Required institutional fields'}
+                  </span>
+                  <div className="flex items-center justify-end gap-2.5 w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={closeHospitalFormModal}
+                      className="min-h-[42px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                    >
+                      {isSo ? 'Jooji' : 'Cancel'}
+                    </button>
+                    <button
+                      type="submit"
+                      className="min-h-[42px] px-6 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {editingHospital
+                        ? (isSo ? 'Keydi Isbeddelka Cisbitaalka' : 'Save Hospital Changes')
+                        : (isSo ? 'Diiwaan-geli Cisbitaalka' : 'Register Partner Hospital')}
+                    </button>
+                  </div>
+                </div>
+              </form>
             </div>
-          </form>
-        </div>
-      )}
+          </div>
+        );
+      })(), document.body)}
 
-      {/* HOSPITAL PROFILE WINDOW / FULL DOSSIER MODAL */}
-      {viewingHospital && (() => {
+      {/* HOSPITAL PROFILE WINDOW / FULL DOSSIER MODAL (Portaled above Header & Sidebar) */}
+      {viewingHospital && typeof document !== 'undefined' && createPortal((() => {
         const hospDoctors = getHospitalDoctors(viewingHospital);
         const hospPatients = getHospitalPatients(viewingHospital);
 
         return (
           <div
-            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
+            dir={isAr ? 'rtl' : 'ltr'}
+            role="dialog"
+            aria-modal="true"
+            aria-label={viewingHospital.name}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-2 sm:p-5 overflow-hidden animate-in fade-in duration-150"
             onClick={() => setViewingHospitalId(null)}
           >
             <div
-              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-5xl w-full max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col relative"
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-5xl w-full max-h-[90vh] shadow-2xl flex flex-col overflow-hidden relative"
               onClick={e => e.stopPropagation()}
             >
-              {/* Top Executive Hospital Banner */}
-              <div className="bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white p-5 sm:p-6 rounded-t-2xl border-b border-slate-800">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pr-10 sm:pr-0">
-                  <div className="flex items-start sm:items-center gap-4 min-w-0">
-                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-300 shrink-0">
-                      <Building2 size={28} />
-                    </div>
+              {/* Sticky Executive Hospital Header */}
+              <div className="shrink-0 bg-slate-900 dark:bg-slate-950 text-white px-5 pt-5 pb-3.5 sm:px-7 sm:pt-6 sm:pb-4 border-b border-slate-800 relative overflow-hidden">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-500/15 blur-3xl"
+                />
+
+                <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1 pr-10 sm:pr-0">
+                    <HospitalLogo hospital={viewingHospital} size="lg" />
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-300">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-300">
                         <span className="font-mono font-bold text-sky-300 tabular-nums">{viewingHospital.hospitalCode}</span>
-                        <span aria-hidden="true">·</span>
+                        <span aria-hidden="true" className="text-slate-600">·</span>
                         <span>{viewingHospital.type}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-emerald-300 font-semibold">{viewingHospital.status}</span>
+                        <span aria-hidden="true" className="text-slate-600">·</span>
+                        <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
+                          <CheckCircle2 size={12} />
+                          <span>{viewingHospital.status}</span>
+                        </span>
                         {viewingHospital.emergency24x7 && (
                           <>
-                            <span aria-hidden="true">·</span>
+                            <span aria-hidden="true" className="text-slate-600">·</span>
                             <span className="text-amber-300 font-semibold">24/7 Emergency</span>
                           </>
                         )}
                       </div>
-                      <h2 className="text-xl sm:text-2xl font-black text-white mt-1 leading-snug" style={{ textWrap: 'balance' }}>
+
+                      <h2 className="text-lg sm:text-2xl font-bold text-white mt-1 leading-snug tracking-tight" style={{ textWrap: 'balance' }}>
                         {viewingHospital.name}
                       </h2>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300 mt-1.5">
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin size={13} className="text-sky-400" />
+
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-400 mt-1">
+                        <span className="inline-flex items-center gap-1 text-slate-300">
+                          <MapPin size={12} className="text-sky-400 shrink-0" />
                           <span>{viewingHospital.city}, {viewingHospital.country}</span>
                         </span>
                         {viewingHospital.establishedYear && (
-                          <span>Est. {viewingHospital.establishedYear}</span>
+                          <>
+                            <span aria-hidden="true" className="text-slate-600">·</span>
+                            <span className="tabular-nums">Est. {viewingHospital.establishedYear}</span>
+                          </>
                         )}
                         {viewingHospital.accreditations?.length > 0 && (
-                          <span>{viewingHospital.accreditations.join(' · ')}</span>
+                          <>
+                            <span aria-hidden="true" className="text-slate-600">·</span>
+                            <span className="text-slate-300">{viewingHospital.accreditations.join(' · ')}</span>
+                          </>
                         )}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  {/* Single Primary Action Cluster (No Duplicate Buttons) */}
+                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-start">
                     {perms.update && (
                       <button
                         type="button"
                         onClick={() => openEditHospitalForm(viewingHospital)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <Edit3 size={14} />
-                        <span>{isSo ? 'Wax ka beddel' : 'Edit'}</span>
+                        <span>{isSo ? 'Wax ka beddel' : 'Edit Hospital'}</span>
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => setViewingHospitalId(null)}
-                      className="absolute top-4 right-4 sm:relative sm:top-0 sm:right-0 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
-                      title={isSo ? 'Xir' : 'Close'}
+                      aria-label={isSo ? 'Xir' : 'Close'}
+                      title={isSo ? 'Xir (Esc)' : 'Close (Esc)'}
+                      className="absolute top-0 right-0 sm:relative w-9 h-9 inline-flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
                     >
-                      <X size={18} />
+                      <X size={17} />
                     </button>
                   </div>
                 </div>
 
-                {/* Profile Internal Section Switcher */}
-                <div className="mt-5 flex flex-nowrap items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                {/* Section Navigation Tabs */}
+                <div role="tablist" className="relative mt-4 pt-3 border-t border-slate-800/90 flex flex-nowrap items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                   {[
-                    { id: 'overview' as const, label: tr('Overview, Contact & Location', 'Xogta Guud, Xiriirka & Goobta', 'نظرة عامة والتواصل والموقع', 'አጠቃላይ እና አድራሻ') },
-                    { id: 'departments' as const, label: `${tr('Departments', 'Qaybaha Cisbitaalka', 'الأقسام الطبية', 'ክፍሎች')} (${viewingHospital.departments?.length || 0})` },
-                    { id: 'doctors' as const, label: `${tr('Doctors Operating Here', 'Dhakhaatiirta Ka Hawl Gala', 'الأطباء العاملون', 'ሐኪሞች')} (${hospDoctors.length})` },
-                    { id: 'referrals' as const, label: `${tr('Referred Patients', 'Bukaannada La Gudbiyay', 'المرضى المحولون', 'ታካሚዎች')} (${hospPatients.length})` }
+                    { id: 'overview' as const, icon: Building2, label: tr('Overview & Contact', 'Xogta Guud & Xiriirka', 'نظرة عامة والتواصل', 'አጠቃላይ እና አድራሻ') },
+                    { id: 'departments' as const, icon: Layers, label: `${tr('Departments', 'Qaybaha Cisbitaalka', 'الأقسام الطبية', 'ክፍሎች')} (${viewingHospital.departments?.length || 0})` },
+                    { id: 'doctors' as const, icon: Stethoscope, label: `${tr('Doctors Operating Here', 'Dhakhaatiirta Ka Hawl Gala', 'الأطباء العاملون', 'ሐኪሞች')} (${hospDoctors.length})` },
+                    { id: 'referrals' as const, icon: Users, label: `${tr('Referred Patients', 'Bukaannada La Gudbiyay', 'المرضى المحولون', 'ታካሚዎች')} (${hospPatients.length})` }
                   ].map(tab => {
                     const active = profileTab === tab.id;
+                    const TabIcon = tab.icon;
                     return (
                       <button
                         key={tab.id}
+                        role="tab"
+                        aria-selected={active}
                         type="button"
                         onClick={() => setProfileTab(tab.id)}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums ${
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums ${
                           active
-                            ? 'bg-sky-500 text-white'
-                            : 'bg-white/10 text-slate-300 hover:bg-white/15 hover:text-white'
+                            ? 'bg-sky-600 text-white shadow-sm'
+                            : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
                         }`}
                       >
-                        {tab.label}
+                        <TabIcon size={13} className="shrink-0" />
+                        <span>{tab.label}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Profile Window Body */}
-              <div className="p-5 sm:p-6 space-y-6 flex-1">
+              {/* Scrollable Profile Window Body */}
+              <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-6 bg-white dark:bg-slate-900">
                 {profileTab === 'overview' && (
                   <div className="space-y-6">
-                    {/* Capacity Metrics Row */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                      <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-                        <div className="text-slate-500 dark:text-slate-400 font-semibold">{isSo ? 'Wadarta Sariiraha' : 'Total Beds'}</div>
-                        <div className="text-2xl font-bold text-slate-900 dark:text-white font-mono mt-1 tabular-nums">
-                          {viewingHospital.bedCount}
+                    {/* Capacity Metrics Strip */}
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+                            {isSo ? 'Wadarta Sariiraha' : 'Total Beds'}
+                          </div>
+                          <div className="text-2xl font-bold text-slate-900 dark:text-white font-mono mt-1 tabular-nums">
+                            {viewingHospital.bedCount}
+                          </div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
+                          <BedDouble size={18} />
                         </div>
                       </div>
-                      <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-                        <div className="text-slate-500 dark:text-slate-400 font-semibold">{isSo ? 'Sariiraha ICU' : 'ICU Capacity'}</div>
-                        <div className="text-2xl font-bold text-sky-600 dark:text-sky-400 font-mono mt-1 tabular-nums">
-                          {viewingHospital.icuBeds ?? 0}
+
+                      <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+                            {isSo ? 'Sariiraha ICU' : 'ICU Capacity'}
+                          </div>
+                          <div className="text-2xl font-bold text-sky-600 dark:text-sky-400 font-mono mt-1 tabular-nums">
+                            {viewingHospital.icuBeds ?? 0}
+                          </div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0">
+                          <Activity size={18} />
                         </div>
                       </div>
-                      <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-                        <div className="text-slate-500 dark:text-slate-400 font-semibold">{isSo ? 'Qolalka Qalliinka' : 'Operating Theaters'}</div>
-                        <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 font-mono mt-1 tabular-nums">
-                          {viewingHospital.operatingTheaters ?? 0}
+
+                      <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+                            {isSo ? 'Qolalka Qalliinka' : 'Operating Theaters'}
+                          </div>
+                          <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 font-mono mt-1 tabular-nums">
+                            {viewingHospital.operatingTheaters ?? 0}
+                          </div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0">
+                          <HeartPulse size={18} />
                         </div>
                       </div>
-                      <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-                        <div className="text-slate-500 dark:text-slate-400 font-semibold">{isSo ? 'Dhakhaatiirta' : 'Active Specialists'}</div>
-                        <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 font-mono mt-1 tabular-nums">
-                          {hospDoctors.length}
+
+                      <button
+                        type="button"
+                        onClick={() => setProfileTab('doctors')}
+                        className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 transition-colors flex items-center justify-between gap-3 text-left cursor-pointer group"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                            {isSo ? 'Dhakhaatiirta' : 'Active Specialists'}
+                          </div>
+                          <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 font-mono mt-1 tabular-nums">
+                            {hospDoctors.length}
+                          </div>
                         </div>
-                      </div>
+                        <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                          <Stethoscope size={18} />
+                        </div>
+                      </button>
                     </div>
 
-                    {/* Overview */}
-                    <div>
+                    {/* Institutional Overview */}
+                    <div className="pb-5 border-b border-slate-200 dark:border-slate-800">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
                         {tr('Institutional Profile & Clinical Scope', 'Faahfaahinta Cisbitaalka', 'نبذة عن المستشفى', 'የሆስፒታል መግለጫ')}
                       </h3>
-                      <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                      <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed max-w-4xl">
                         {viewingHospital.overview || 'Accredited partner medical institution providing specialized diagnostic, surgical, and inpatient care.'}
                       </p>
                     </div>
 
                     {/* Contact Information & Physical Location Split */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
                       {/* Contact Information */}
-                      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3.5">
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                          <Phone size={15} className="text-sky-600 dark:text-sky-400" />
-                          <span>{tr('Contact Information & Referral Desk', 'Xogta Xiriirka Cisbitaalka', 'بيانات التواصل ومكتب التحويل', 'የመገናኛ መረጃ')}</span>
-                        </h3>
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between space-y-4">
+                        <div className="space-y-3">
+                          <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                            <Phone size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                            <span>{tr('Contact Information & Referral Desk', 'Xogta Xiriirka Cisbitaalka', 'بيانات التواصل ومكتب التحويل', 'የመገናኛ መረጃ')}</span>
+                          </h3>
 
-                        <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm">
-                          <div className="py-2.5 flex items-center justify-between gap-2">
-                            <span className="text-slate-500 dark:text-slate-400">{isSo ? 'Telefoonka Guud' : 'Main Switchboard'}</span>
-                            <div className="flex items-center gap-2">
-                              <a href={`tel:${viewingHospital.phone}`} className="font-mono font-semibold text-sky-600 dark:text-sky-400 hover:underline tabular-nums">
-                                {viewingHospital.phone}
-                              </a>
-                              <button
-                                type="button"
-                                onClick={() => handleCopy(viewingHospital.phone)}
-                                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-                                title="Copy phone"
-                              >
-                                {copiedValue === viewingHospital.phone ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
-                              </button>
+                          <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm">
+                            <div className="py-2.5 flex items-center justify-between gap-3">
+                              <span className="text-slate-500 dark:text-slate-400 shrink-0">{isSo ? 'Telefoonka Guud' : 'Main Switchboard'}</span>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <a href={`tel:${viewingHospital.phone}`} className="font-mono font-semibold text-sky-600 dark:text-sky-400 hover:underline tabular-nums truncate">
+                                  {viewingHospital.phone}
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopy(viewingHospital.phone)}
+                                  className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                                  title={isSo ? 'Koobiyee telefoonka' : 'Copy phone'}
+                                >
+                                  {copiedValue === viewingHospital.phone ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
+                                </button>
+                              </div>
                             </div>
+
+                            {viewingHospital.emergencyPhone && (
+                              <div className="py-2.5 flex items-center justify-between gap-3">
+                                <span className="text-slate-500 dark:text-slate-400 shrink-0">{isSo ? 'Khadka Degdegga (24/7)' : '24/7 Emergency Hotline'}</span>
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <a href={`tel:${viewingHospital.emergencyPhone}`} className="font-mono font-semibold text-rose-600 dark:text-rose-400 hover:underline tabular-nums truncate">
+                                    {viewingHospital.emergencyPhone}
+                                  </a>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopy(viewingHospital.emergencyPhone || '')}
+                                    className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                                    title={isSo ? 'Koobiyee khadka degdegga' : 'Copy emergency phone'}
+                                  >
+                                    {copiedValue === viewingHospital.emergencyPhone ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="py-2.5 flex items-center justify-between gap-3">
+                              <span className="text-slate-500 dark:text-slate-400 shrink-0">{isSo ? 'Email-ka Rasmiga' : 'Official Email'}</span>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <a href={`mailto:${viewingHospital.email}`} className="font-semibold text-sky-600 dark:text-sky-400 hover:underline truncate">
+                                  {viewingHospital.email}
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopy(viewingHospital.email)}
+                                  className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                                  title={isSo ? 'Koobiyee email-ka' : 'Copy email'}
+                                >
+                                  {copiedValue === viewingHospital.email ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
+                                </button>
+                              </div>
+                            </div>
+
+                            {viewingHospital.website && (
+                              <div className="py-2.5 flex items-center justify-between gap-3">
+                                <span className="text-slate-500 dark:text-slate-400 shrink-0">Website</span>
+                                <a
+                                  href={viewingHospital.website.startsWith('http') ? viewingHospital.website : `https://${viewingHospital.website}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 font-semibold text-sky-600 dark:text-sky-400 hover:underline truncate"
+                                >
+                                  <Globe size={13} className="shrink-0" />
+                                  <span className="truncate">{viewingHospital.website}</span>
+                                </a>
+                              </div>
+                            )}
                           </div>
+                        </div>
 
-                          {viewingHospital.emergencyPhone && (
-                            <div className="py-2.5 flex items-center justify-between gap-2">
-                              <span className="text-slate-500 dark:text-slate-400">{isSo ? 'Khadka Degdegga (24/7)' : '24/7 Emergency Hotline'}</span>
-                              <a href={`tel:${viewingHospital.emergencyPhone}`} className="font-mono font-semibold text-rose-600 dark:text-rose-400 hover:underline tabular-nums">
-                                {viewingHospital.emergencyPhone}
-                              </a>
+                        {viewingHospital.coordinatorName && (
+                          <div className="pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-start gap-3">
+                            <div className="p-2 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0">
+                              <UserCheck size={16} />
                             </div>
-                          )}
-
-                          <div className="py-2.5 flex items-center justify-between gap-2">
-                            <span className="text-slate-500 dark:text-slate-400">{isSo ? 'Email-ka Rasmiga' : 'Official Email'}</span>
-                            <div className="flex items-center gap-2 min-w-0">
-                              <a href={`mailto:${viewingHospital.email}`} className="font-semibold text-sky-600 dark:text-sky-400 hover:underline truncate">
-                                {viewingHospital.email}
-                              </a>
-                              <button
-                                type="button"
-                                onClick={() => handleCopy(viewingHospital.email)}
-                                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer shrink-0"
-                                title="Copy email"
-                              >
-                                {copiedValue === viewingHospital.email ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
-                              </button>
-                            </div>
-                          </div>
-
-                          {viewingHospital.website && (
-                            <div className="py-2.5 flex items-center justify-between gap-2">
-                              <span className="text-slate-500 dark:text-slate-400">{isSo ? 'Website' : 'Website'}</span>
-                              <a
-                                href={viewingHospital.website.startsWith('http') ? viewingHospital.website : `https://${viewingHospital.website}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 font-semibold text-sky-600 dark:text-sky-400 hover:underline truncate"
-                              >
-                                <Globe size={13} />
-                                <span className="truncate">{viewingHospital.website}</span>
-                              </a>
-                            </div>
-                          )}
-
-                          {viewingHospital.coordinatorName && (
-                            <div className="pt-3 space-y-1">
-                              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                                 {isSo ? 'Isku-duwaha Qaabilaadda Bukaanka' : 'International Desk Coordinator'}
                               </div>
-                              <div className="font-bold text-slate-900 dark:text-white">{viewingHospital.coordinatorName}</div>
-                              <div className="text-xs text-slate-600 dark:text-slate-300 flex flex-wrap gap-x-3 gap-y-1">
+                              <div className="text-sm font-bold text-slate-900 dark:text-white">{viewingHospital.coordinatorName}</div>
+                              <div className="text-xs text-slate-600 dark:text-slate-300 flex flex-wrap gap-x-3 gap-y-0.5">
                                 {viewingHospital.coordinatorPhone && <span className="font-mono tabular-nums">{viewingHospital.coordinatorPhone}</span>}
                                 {viewingHospital.coordinatorEmail && <span>{viewingHospital.coordinatorEmail}</span>}
                               </div>
                             </div>
-                          )}
-                        </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* Location & Logistics */}
-                      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3.5">
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                          <MapPin size={15} className="text-sky-600 dark:text-sky-400" />
-                          <span>{tr('Location & Logistics', 'Goobta & Ciwaanka Cisbitaalka', 'الموقع الجغرافي واللوجستيات', 'አድራሻ እና ቦታ')}</span>
-                        </h3>
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between space-y-4">
+                        <div className="space-y-3">
+                          <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                            <MapPin size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                            <span>{tr('Location & Logistics', 'Goobta & Ciwaanka Cisbitaalka', 'الموقع الجغرافي واللوجستيات', 'አድራሻ እና ቦታ')}</span>
+                          </h3>
 
-                        <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm">
-                          <div className="py-2.5 flex items-center justify-between gap-2">
-                            <span className="text-slate-500 dark:text-slate-400">{isSo ? 'Magaalada & Dalka' : 'City & Country'}</span>
-                            <span className="font-bold text-slate-900 dark:text-white">{viewingHospital.city}, {viewingHospital.country}</span>
-                          </div>
-
-                          <div className="py-2.5 space-y-1">
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500 dark:text-slate-400">{isSo ? 'Ciwaanka Buuxa' : 'Full Street Address'}</span>
-                              <button
-                                type="button"
-                                onClick={() => handleCopy(viewingHospital.address)}
-                                className="inline-flex items-center gap-1 text-xs text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
-                              >
-                                {copiedValue === viewingHospital.address ? <Check size={12} /> : <Copy size={12} />}
-                                <span>{copiedValue === viewingHospital.address ? (isSo ? 'La Koobiyeeyay' : 'Copied') : (isSo ? 'Koobiyee' : 'Copy')}</span>
-                              </button>
+                          <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm">
+                            <div className="py-2.5 space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-500 dark:text-slate-400">{isSo ? 'Ciwaanka Buuxa' : 'Full Street Address'}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopy(viewingHospital.address)}
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer shrink-0"
+                                >
+                                  {copiedValue === viewingHospital.address ? <Check size={12} /> : <Copy size={12} />}
+                                  <span>{copiedValue === viewingHospital.address ? (isSo ? 'La Koobiyeeyay' : 'Copied') : (isSo ? 'Koobiyee' : 'Copy')}</span>
+                                </button>
+                              </div>
+                              <p className="font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
+                                {viewingHospital.address}
+                              </p>
                             </div>
-                            <p className="font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
-                              {viewingHospital.address}
-                            </p>
-                          </div>
 
-                          {viewingHospital.airportDistance && (
-                            <div className="py-2.5 flex items-start justify-between gap-3">
-                              <span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5 shrink-0">
-                                <Plane size={13} />
-                                <span>{isSo ? 'Garoonka' : 'Airport Access'}</span>
-                              </span>
-                              <span className="font-medium text-slate-800 dark:text-slate-200 text-right">{viewingHospital.airportDistance}</span>
-                            </div>
-                          )}
+                            {viewingHospital.airportDistance && (
+                              <div className="py-2.5 flex items-start justify-between gap-3">
+                                <span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5 shrink-0">
+                                  <Plane size={13} />
+                                  <span>{isSo ? 'Garoonka' : 'Airport Access'}</span>
+                                </span>
+                                <span className="font-medium text-slate-800 dark:text-slate-200 text-right">{viewingHospital.airportDistance}</span>
+                              </div>
+                            )}
 
-                          {viewingHospital.timezone && (
-                            <div className="py-2.5 flex items-center justify-between gap-2">
-                              <span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5">
-                                <Clock size={13} />
-                                <span>{isSo ? 'Saacadda' : 'Timezone'}</span>
-                              </span>
-                              <span className="font-mono text-slate-800 dark:text-slate-200">{viewingHospital.timezone}</span>
-                            </div>
-                          )}
-
-                          <div className="pt-3 space-y-2 text-xs">
-                            <div>
-                              <span className="font-semibold text-slate-500 dark:text-slate-400">{isSo ? 'Luuqadaha: ' : 'Languages: '}</span>
-                              <span className="text-slate-800 dark:text-slate-200">{(viewingHospital.languagesSupported || []).join(' · ')}</span>
-                            </div>
-                            {viewingHospital.acceptedPaymentMethods && viewingHospital.acceptedPaymentMethods.length > 0 && (
-                              <div>
-                                <span className="font-semibold text-slate-500 dark:text-slate-400">{isSo ? 'Lacag-bixinta: ' : 'Payments: '}</span>
-                                <span className="text-slate-800 dark:text-slate-200">{viewingHospital.acceptedPaymentMethods.join(' · ')}</span>
+                            {viewingHospital.timezone && (
+                              <div className="py-2.5 flex items-center justify-between gap-3">
+                                <span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5 shrink-0">
+                                  <Clock size={13} />
+                                  <span>{isSo ? 'Saacadda' : 'Timezone'}</span>
+                                </span>
+                                <span className="font-mono text-slate-800 dark:text-slate-200 tabular-nums">{viewingHospital.timezone}</span>
                               </div>
                             )}
                           </div>
+                        </div>
+
+                        <div className="pt-3.5 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs">
+                          <div>
+                            <span className="font-semibold text-slate-500 dark:text-slate-400">{isSo ? 'Luuqadaha: ' : 'Languages: '}</span>
+                            <span className="text-slate-800 dark:text-slate-200">{(viewingHospital.languagesSupported || []).join(' · ')}</span>
+                          </div>
+                          {viewingHospital.acceptedPaymentMethods && viewingHospital.acceptedPaymentMethods.length > 0 && (
+                            <div>
+                              <span className="font-semibold text-slate-500 dark:text-slate-400">{isSo ? 'Lacag-bixinta: ' : 'Payments: '}</span>
+                              <span className="text-slate-800 dark:text-slate-200">{viewingHospital.acceptedPaymentMethods.join(' · ')}</span>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1705,11 +2206,11 @@ export const Hospitals: React.FC = () => {
                           {tr('Active medical units, department chairs, ward locations, and procedures available.', 'Waaxyaha firfircoon, madaxda qaybaha, iyo qalliinnada/baadhitaanada la qabto.', 'الأقسام الطبية ورؤساء الأقسام والإجراءات المتوفرة.', 'ንቁ የህክምና ክፍሎች እና የሚሰጡ አገልግሎቶች።')}
                         </p>
                       </div>
-                      {perms.update && (
+                      {perms.update && !showAddDeptForm && (
                         <button
                           type="button"
-                          onClick={() => setShowAddDeptForm(v => !v)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer"
+                          onClick={() => setShowAddDeptForm(true)}
+                          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                         >
                           <Plus size={14} />
                           <span>{isSo ? 'Ku Dar Qayb Cusub' : 'Add Department'}</span>
@@ -1718,42 +2219,53 @@ export const Hospitals: React.FC = () => {
                     </div>
 
                     {showAddDeptForm && (
-                      <form onSubmit={handleAddDepartmentInsideProfile} className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-                        <div className="lg:col-span-2">
-                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Magaca Qaybta *' : 'Department Name *'}</label>
-                          <input
-                            type="text"
-                            required
-                            value={newDeptForm.name}
-                            onChange={e => setNewDeptForm({ ...newDeptForm, name: e.target.value })}
-                            placeholder="e.g., Pediatric Cardiology"
-                            className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                          />
+                      <form onSubmit={handleAddDepartmentInsideProfile} className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                          <div className="lg:col-span-2">
+                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Magaca Qaybta *' : 'Department Name *'}</label>
+                            <input
+                              type="text"
+                              required
+                              value={newDeptForm.name}
+                              onChange={e => setNewDeptForm({ ...newDeptForm, name: e.target.value })}
+                              placeholder="e.g., Pediatric Cardiology"
+                              className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Madaxa Qaybta' : 'Head Doctor'}</label>
+                            <input
+                              type="text"
+                              value={newDeptForm.headDoctor}
+                              onChange={e => setNewDeptForm({ ...newDeptForm, headDoctor: e.target.value })}
+                              className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Dabaqa / Qaybta' : 'Floor / Wing'}</label>
+                            <input
+                              type="text"
+                              value={newDeptForm.floorOrWing}
+                              onChange={e => setNewDeptForm({ ...newDeptForm, floorOrWing: e.target.value })}
+                              className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                            />
+                          </div>
                         </div>
-                        <div>
-                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Madaxa Qaybta' : 'Head Doctor'}</label>
-                          <input
-                            type="text"
-                            value={newDeptForm.headDoctor}
-                            onChange={e => setNewDeptForm({ ...newDeptForm, headDoctor: e.target.value })}
-                            className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                          />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowAddDeptForm(false)}
+                            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                          >
+                            {isSo ? 'Jooji' : 'Cancel'}
+                          </button>
+                          <button
+                            type="submit"
+                            className="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer"
+                          >
+                            {isSo ? 'Keydi Qaybta' : 'Save Department'}
+                          </button>
                         </div>
-                        <div>
-                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Dabaqa / Qaybta' : 'Floor / Wing'}</label>
-                          <input
-                            type="text"
-                            value={newDeptForm.floorOrWing}
-                            onChange={e => setNewDeptForm({ ...newDeptForm, floorOrWing: e.target.value })}
-                            className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                          />
-                        </div>
-                        <button
-                          type="submit"
-                          className="min-h-[38px] px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer"
-                        >
-                          {isSo ? 'Keydi' : 'Save'}
-                        </button>
                       </form>
                     )}
 
@@ -1764,16 +2276,16 @@ export const Hospitals: React.FC = () => {
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {viewingHospital.departments.map(dep => (
-                          <div key={dep.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5">
+                          <div key={dep.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5 hover:border-sky-500/40 transition-colors">
                             <div className="flex items-start justify-between gap-2">
-                              <div>
+                              <div className="min-w-0">
                                 <h4 className="text-sm font-bold text-slate-900 dark:text-white">{dep.name}</h4>
                                 <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                                   {[dep.headDoctor, dep.floorOrWing].filter(Boolean).join(' · ') || 'Clinical Unit'}
                                 </div>
                               </div>
                               {dep.bedCapacity !== undefined && (
-                                <span className="font-mono text-xs font-semibold text-sky-600 dark:text-sky-400 tabular-nums whitespace-nowrap">
+                                <span className="font-mono text-xs font-semibold text-sky-600 dark:text-sky-400 tabular-nums whitespace-nowrap shrink-0">
                                   {dep.bedCapacity} {isSo ? 'sariir' : 'beds'}
                                 </span>
                               )}
@@ -1802,11 +2314,11 @@ export const Hospitals: React.FC = () => {
                           {tr('Verified specialists affiliated with this facility for consultations, surgery, and second-opinion reviews.', 'Dhakhaatiirta takhasuska leh ee ka hawl gala cisbitaalkan.', 'الأطباء الاستشاريون المعتمدون في هذا المستشفى.', 'በዚህ ሆስፒታል ውስጥ ያሉ ስፔሻሊስት ሐኪሞች።')}
                         </p>
                       </div>
-                      {(perms.write || perms.update) && (
+                      {(perms.write || perms.update) && !showAddDocForm && (
                         <button
                           type="button"
-                          onClick={() => setShowAddDocForm(v => !v)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer"
+                          onClick={() => setShowAddDocForm(true)}
+                          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                         >
                           <Plus size={14} />
                           <span>{isSo ? 'Ku Dar Dhakhtar Cusub' : 'Add Specialist Doctor'}</span>
@@ -1918,60 +2430,82 @@ export const Hospitals: React.FC = () => {
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {hospDoctors.map(doc => (
-                          <div key={doc.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <div className="text-sm font-bold text-slate-900 dark:text-white truncate">{doc.fullName}</div>
-                                <div className="text-xs font-semibold text-sky-600 dark:text-sky-400">{doc.specialty}</div>
-                                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{doc.department}</div>
-                              </div>
-                              <div className="text-right shrink-0">
-                                <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 block">
-                                  {doc.status || 'Active'}
-                                </span>
-                                {doc.consultationFee !== undefined && (
-                                  <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-200 tabular-nums">
-                                    ${doc.consultationFee}
+                        {hospDoctors.map(doc => {
+                          const initials = doc.fullName
+                            .replace(/^(Prof\.|Dr\.)\s*/gi, '')
+                            .split(/\s+/)
+                            .filter(Boolean)
+                            .slice(0, 2)
+                            .map(w => w[0]?.toUpperCase())
+                            .join('') || 'DR';
+                          return (
+                            <div key={doc.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3 hover:border-sky-500/40 transition-colors">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="flex items-start gap-3 min-w-0">
+                                  <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300 font-bold text-xs flex items-center justify-center shrink-0">
+                                    {initials}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="text-sm font-bold text-slate-900 dark:text-white truncate">{doc.fullName}</div>
+                                    <div className="text-xs font-semibold text-sky-600 dark:text-sky-400">{doc.specialty}</div>
+                                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{doc.department}</div>
+                                  </div>
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <span className={`text-xs font-semibold block ${
+                                    doc.status === 'On Leave'
+                                      ? 'text-amber-600 dark:text-amber-400'
+                                      : doc.status === 'In Surgery / Busy'
+                                        ? 'text-indigo-600 dark:text-indigo-400'
+                                        : 'text-emerald-600 dark:text-emerald-400'
+                                  }`}>
+                                    {doc.status || 'Active'}
                                   </span>
-                                )}
+                                  {doc.consultationFee !== undefined && (
+                                    <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                                      ${doc.consultationFee}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                            </div>
 
-                            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1 text-xs text-slate-600 dark:text-slate-300">
-                              {doc.licenseNumber && (
-                                <div>
-                                  <span className="text-slate-400">{isSo ? 'Shatiga: ' : 'License: '}</span>
-                                  <span className="font-mono">{doc.licenseNumber}</span>
-                                </div>
-                              )}
-                              {doc.availability && (
-                                <div>
-                                  <span className="text-slate-400">{isSo ? 'Waqtiga: ' : 'Schedule: '}</span>
-                                  <span>{doc.availability}</span>
-                                </div>
-                              )}
-                              {doc.languages && doc.languages.length > 0 && (
-                                <div>
-                                  <span className="text-slate-400">{isSo ? 'Luuqadaha: ' : 'Languages: '}</span>
-                                  <span>{doc.languages.join(' · ')}</span>
-                                </div>
-                              )}
-                              <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1">
-                                {doc.phone && (
-                                  <a href={`tel:${doc.phone}`} className="font-mono text-sky-600 dark:text-sky-400 hover:underline tabular-nums">
-                                    {doc.phone}
-                                  </a>
+                              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                                {doc.licenseNumber && (
+                                  <div>
+                                    <span className="text-slate-400">{isSo ? 'Shatiga: ' : 'License: '}</span>
+                                    <span className="font-mono tabular-nums">{doc.licenseNumber}</span>
+                                  </div>
                                 )}
-                                {doc.email && (
-                                  <a href={`mailto:${doc.email}`} className="text-sky-600 dark:text-sky-400 hover:underline truncate">
-                                    {doc.email}
-                                  </a>
+                                {doc.availability && (
+                                  <div>
+                                    <span className="text-slate-400">{isSo ? 'Waqtiga: ' : 'Schedule: '}</span>
+                                    <span>{doc.availability}</span>
+                                  </div>
+                                )}
+                                {doc.languages && doc.languages.length > 0 && (
+                                  <div>
+                                    <span className="text-slate-400">{isSo ? 'Luuqadaha: ' : 'Languages: '}</span>
+                                    <span>{doc.languages.join(' · ')}</span>
+                                  </div>
+                                )}
+                                {(doc.phone || doc.email) && (
+                                  <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1">
+                                    {doc.phone && (
+                                      <a href={`tel:${doc.phone}`} className="font-mono text-sky-600 dark:text-sky-400 hover:underline tabular-nums">
+                                        {doc.phone}
+                                      </a>
+                                    )}
+                                    {doc.email && (
+                                      <a href={`mailto:${doc.email}`} className="text-sky-600 dark:text-sky-400 hover:underline truncate">
+                                        {doc.email}
+                                      </a>
+                                    )}
+                                  </div>
                                 )}
                               </div>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1994,26 +2528,26 @@ export const Hospitals: React.FC = () => {
                       </div>
                     ) : (
                       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                        <table className="w-full text-left text-xs sm:text-sm">
-                          <thead className="bg-slate-50 dark:bg-slate-800/70 text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                        <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                          <thead className="bg-slate-50 dark:bg-slate-800/70 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                             <tr>
-                              <th className="px-4 py-3">{isSo ? 'Koodhka' : 'Patient ID'}</th>
-                              <th className="px-4 py-3">{isSo ? 'Magaca Bukaanka' : 'Patient Name'}</th>
-                              <th className="px-4 py-3">{isSo ? 'Xaaladda Caafimaad' : 'Condition / Specialty'}</th>
-                              <th className="px-4 py-3">{isSo ? 'Heerka Kiiska' : 'Case Status'}</th>
+                              <th className="px-4 py-3 whitespace-nowrap">{isSo ? 'Koodhka' : 'Patient ID'}</th>
+                              <th className="px-4 py-3 whitespace-nowrap">{isSo ? 'Magaca Bukaanka' : 'Patient Name'}</th>
+                              <th className="px-4 py-3 whitespace-nowrap">{isSo ? 'Xaaladda Caafimaad' : 'Condition / Specialty'}</th>
+                              <th className="px-4 py-3 whitespace-nowrap">{isSo ? 'Heerka Kiiska' : 'Case Status'}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                             {hospPatients.map(pat => (
-                              <tr key={pat.id}>
+                              <tr key={pat.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                                 <td className="px-4 py-3 font-mono text-xs font-bold text-sky-600 dark:text-sky-400 tabular-nums whitespace-nowrap">
-                                  {pat.patientCode}
+                                  {pat.patientCode || pat.patientId}
                                 </td>
                                 <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
                                   {pat.fullName || `${pat.firstName || ''} ${pat.lastName || ''}`.trim()}
                                 </td>
                                 <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                                  <div>{pat.primaryCondition || pat.chiefComplaint}</div>
+                                  <div>{pat.primaryCondition || pat.chiefComplaint || pat.primaryDiagnosis}</div>
                                   <div className="text-xs text-slate-400">{pat.specialtyRequired || pat.requiredSpecialty}</div>
                                 </td>
                                 <td className="px-4 py-3 font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
@@ -2028,24 +2562,10 @@ export const Hospitals: React.FC = () => {
                   </div>
                 )}
               </div>
-
-              {/* Profile Modal Footer */}
-              <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <span className="font-mono text-slate-500 dark:text-slate-400">
-                  {viewingHospital.hospitalCode} · {viewingHospital.city}, {viewingHospital.country}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setViewingHospitalId(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors cursor-pointer"
-                >
-                  {isSo ? 'Xir Daaqadda' : 'Close Profile'}
-                </button>
-              </div>
             </div>
           </div>
         );
-      })()}
+      })(), document.body)}
     </div>
   );
 };

@@ -352,6 +352,7 @@ export interface Hospital {
   hospitalCode: string;
   name: string;
   shortName?: string;
+  logoUrl?: string;
   type: 'International Referral Partner' | 'Regional Tertiary Center' | 'Specialized Medical Center';
   status: 'Verified Partner' | 'Active' | 'Pending Accreditation';
   accreditations: string[];

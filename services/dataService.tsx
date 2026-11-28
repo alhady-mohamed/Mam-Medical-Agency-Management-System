@@ -29,6 +29,24 @@ function setCachedData<T>(key: string, data: T[]): void {
   } catch {}
 }
 
+function sanitizeForFirestore<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((v) => v !== undefined)
+      .map((v) => sanitizeForFirestore(v)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    const cleaned: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (v !== undefined) {
+        cleaned[k] = sanitizeForFirestore(v);
+      }
+    }
+    return cleaned as T;
+  }
+  return value;
+}
+
 function useFirestoreSync<T extends { id?: string }>(
   collectionName: string, 
   initialData: T[] = [],
@@ -67,7 +85,7 @@ function useFirestoreSync<T extends { id?: string }>(
             let count = 0;
             initialData.forEach((item: any) => {
               if (item?.id) {
-                batch.set(doc(db, collectionName, item.id), item);
+                batch.set(doc(db, collectionName, item.id), sanitizeForFirestore(item));
                 count++;
               }
             });
@@ -77,7 +95,7 @@ function useFirestoreSync<T extends { id?: string }>(
           } catch {
             initialData.forEach((item: any) => {
               if (item?.id) {
-                setDoc(doc(db, collectionName, item.id), item).catch(() => {});
+                setDoc(doc(db, collectionName, item.id), sanitizeForFirestore(item)).catch(() => {});
               }
             });
           }
@@ -107,26 +125,28 @@ function useFirestoreSync<T extends { id?: string }>(
 
   const add = (item: T) => {
     if ((item as any)?.id) {
+      const cleanItem = sanitizeForFirestore(item);
       setData(prev => {
-        const next = [...prev.filter(x => (x as any).id !== (item as any).id), item];
+        const next = [...prev.filter(x => (x as any).id !== (cleanItem as any).id), cleanItem];
         setCachedData(collectionName, next);
         return next;
       });
       if (!localOnly) {
-        setDoc(doc(db, collectionName, (item as any).id), item).catch(e => console.warn('Add doc notice:', e));
+        setDoc(doc(db, collectionName, (cleanItem as any).id), cleanItem).catch(e => console.warn('Add doc notice:', e));
       }
     }
   };
 
   const update = (item: T) => {
     if ((item as any)?.id) {
+      const cleanItem = sanitizeForFirestore(item);
       setData(prev => {
-        const next = prev.map(x => (x as any).id === (item as any).id ? { ...x, ...item } : x);
+        const next = prev.map(x => (x as any).id === (cleanItem as any).id ? { ...x, ...cleanItem } : x);
         setCachedData(collectionName, next);
         return next;
       });
       if (!localOnly) {
-        setDoc(doc(db, collectionName, (item as any).id), item, { merge: true }).catch(e => console.warn('Update doc notice:', e));
+        setDoc(doc(db, collectionName, (cleanItem as any).id), cleanItem, { merge: true }).catch(e => console.warn('Update doc notice:', e));
       }
     }
   };
@@ -183,7 +203,7 @@ function useFirestoreSingleton<T>(docPath: string, initialData: T) {
         setCachedSingleton(docPath, val);
       } else if (!seededRef.current && !(snapshot as any).metadata?.fromCache) {
         seededRef.current = true;
-        setDoc(docRef, initialData as any).catch(() => {});
+        setDoc(docRef, sanitizeForFirestore(initialData) as any).catch(() => {});
         setData(initialData);
         setCachedSingleton(docPath, initialData);
       }
@@ -198,7 +218,7 @@ function useFirestoreSingleton<T>(docPath: string, initialData: T) {
   }, [docPath]);
 
   const update = (newData: Partial<T>) => {
-    const updated = { ...data, ...newData };
+    const updated = sanitizeForFirestore({ ...data, ...newData });
     setData(updated as T);
     setCachedSingleton(docPath, updated as T);
     setDoc(doc(db, docPath), updated, { merge: true }).catch(e => console.warn('Singleton update notice:', e));

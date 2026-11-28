@@ -124,7 +124,9 @@ export const Finance = () => {
   
   // Search by Person States
   const [personSearchQuery, setPersonSearchQuery] = useState('');
-  const [selectedPerson, setSelectedPerson] = useState<{id: string, name: string, type: 'Student' | 'Staff', subtext: string, raw: any} | null>(null);
+  const [personRoleFilter, setPersonRoleFilter] = useState<'All' | 'Patient' | 'Doctor' | 'Interpreter' | 'Staff'>('All');
+  const [personLedgerTypeFilter, setPersonLedgerTypeFilter] = useState<'All' | 'Income' | 'Payroll' | 'Expense'>('All');
+  const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
 
   // Reporting Center States
   const [reportTimeframe, setReportTimeframe] = useState<string>('Monthly');
@@ -156,7 +158,7 @@ export const Finance = () => {
 
   const [formData, setFormData] = useState<Partial<Transaction>>(initialFormData);
 
-  // Auto-Update Category when Type changes
+  // Auto-Update Category when Type changes (only if current category doesn't belong to the new type)
   useEffect(() => {
     const defaults: Record<string, string> = {
       Income: 'Consultation & Referral',
@@ -164,7 +166,12 @@ export const Finance = () => {
       Payroll: 'Salary'
     };
     if (formData.type && defaults[formData.type]) {
-      setFormData(prev => ({ ...prev, category: defaults[prev.type as string] }));
+      const validCats = CATEGORY_MAP[formData.type as keyof typeof CATEGORY_MAP]?.map(c => c.value) || [];
+      setFormData(prev => (
+        prev.category && validCats.includes(prev.category)
+          ? prev
+          : { ...prev, category: defaults[prev.type as string] }
+      ));
     }
   }, [formData.type]);
 
@@ -399,51 +406,152 @@ export const Finance = () => {
     };
   }, [activeTransactions, globalStats]);
 
-  // Unified Person Search Data (Patients, Specialist Doctors, Medical Interpreters)
+  // Unified Person Search Data (Patients, Specialist Doctors, Medical Interpreters, Agency Staff)
   const allPeople = useMemo(() => {
     const ptList = patients.map(p => ({
       id: p.id,
-      name: p.fullName || `${p.firstName || ''} ${p.lastName || ''}`.trim(),
+      code: p.patientCode || p.id,
+      name: p.fullName || `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Patient',
       type: 'Student' as const,
-      subtext: `${p.patientId} • ${p.requiredSpecialty || p.specialtyRequired || 'General'}`,
+      roleCategory: 'Patient' as const,
+      subtext: `${p.patientCode || p.id} • ${p.requiredSpecialty || p.specialtyRequired || p.primaryCondition || 'General Consultation'}`,
+      specialtyOrInfo: p.requiredSpecialty || p.specialtyRequired || p.primaryCondition || 'General Care',
+      contact: p.phone || p.email || '',
+      status: p.caseStatus || 'Active',
+      avatarUrl: p.avatarUrl,
       raw: p
     }));
     const docList = doctors.map(d => ({
       id: d.id,
-      name: d.fullName || `Dr. ${d.firstName || ''} ${d.lastName || ''}`.trim(),
+      code: d.doctorCode || d.id,
+      name: d.fullName || `${d.title ? `${d.title} ` : 'Dr. '}${d.firstName || ''} ${d.lastName || ''}`.trim(),
       type: 'Staff' as const,
-      subtext: `${d.doctorId} • ${d.specialty}`,
+      roleCategory: 'Doctor' as const,
+      subtext: `${d.doctorCode || d.id} • ${d.specialty}`,
+      specialtyOrInfo: d.specialty || 'Specialist Physician',
+      contact: d.phone || d.email || '',
+      status: d.status || 'Active',
+      avatarUrl: d.avatarUrl,
       raw: d
     }));
-    const trList = translators.map(tr => ({
-      id: tr.id,
-      name: tr.fullName,
+    const trList = translators.map(trItem => ({
+      id: trItem.id,
+      code: trItem.translatorCode || trItem.id,
+      name: trItem.fullName || `${trItem.firstName || ''} ${trItem.lastName || ''}`.trim() || 'Interpreter',
       type: 'Staff' as const,
-      subtext: `${tr.translatorId} • ${(tr.languagePairs || []).join(', ')}`,
-      raw: tr
+      roleCategory: 'Interpreter' as const,
+      subtext: `${trItem.translatorCode || trItem.id} • ${(trItem.languagePairs || []).join(', ') || 'Medical Interpreting'}`,
+      specialtyOrInfo: (trItem.languagePairs || []).join(', ') || 'Medical Interpreter',
+      contact: trItem.phone || trItem.email || '',
+      status: trItem.status || 'Available',
+      avatarUrl: trItem.avatarUrl,
+      raw: trItem
     }));
-    return [...ptList, ...docList, ...trList];
-  }, [patients, doctors, translators]);
+    const existingNames = new Set([...ptList, ...docList, ...trList].map(p => p.name.toLowerCase()));
+    const staffList = systemUsers
+      .filter(u => !existingNames.has((u.fullName || '').toLowerCase()))
+      .map(u => ({
+        id: u.id,
+        code: u.username || u.id,
+        name: u.fullName || u.username,
+        type: 'Staff' as const,
+        roleCategory: 'Staff' as const,
+        subtext: `${u.username || u.id} • ${u.role}`,
+        specialtyOrInfo: u.role || 'Agency Staff',
+        contact: u.email || '',
+        status: u.status || 'Active',
+        avatarUrl: u.avatarUrl,
+        raw: u
+      }));
+    return [...ptList, ...docList, ...trList, ...staffList];
+  }, [patients, doctors, translators, systemUsers]);
+
+  const selectedPerson = useMemo(
+    () => allPeople.find(p => p.id === selectedPersonId) || null,
+    [allPeople, selectedPersonId]
+  );
+
+  // Per-person financial summary cache for scannable directory cards
+  const personSummaryMap = useMemo(() => {
+    const map: Record<string, { count: number; totalBilled: number; totalPaid: number; balance: number; lastDate: string }> = {};
+    const byName = new Map<string, typeof allPeople[number]>();
+    allPeople.forEach(p => {
+      map[p.id] = { count: 0, totalBilled: 0, totalPaid: 0, balance: 0, lastDate: '' };
+      byName.set(p.name.toLowerCase(), p);
+    });
+
+    activeTransactions.forEach(tItem => {
+      const target =
+        (tItem.personId && map[tItem.personId] ? allPeople.find(p => p.id === tItem.personId) : undefined) ||
+        (tItem.relatedName ? byName.get(tItem.relatedName.toLowerCase()) : undefined);
+      if (!target) return;
+      const entry = map[target.id];
+      entry.count += 1;
+      if (!entry.lastDate || tItem.date > entry.lastDate) entry.lastDate = tItem.date;
+      if (target.roleCategory === 'Patient' && tItem.type === 'Income') {
+        entry.totalBilled += Number(tItem.totalAmount) || Number(tItem.amount) || 0;
+        entry.totalPaid += Number(tItem.amount) || 0;
+        entry.balance += Number(tItem.balance) || 0;
+      } else if (target.roleCategory !== 'Patient' && tItem.type === 'Payroll') {
+        entry.totalPaid += Number(tItem.amount) || 0;
+      } else {
+        entry.totalPaid += Number(tItem.amount) || 0;
+      }
+    });
+    return map;
+  }, [allPeople, activeTransactions]);
 
   const filteredPeople = useMemo(() => {
-    if (!personSearchQuery) return [];
-    const term = personSearchQuery.toLowerCase();
-    return allPeople.filter(p => p.name.toLowerCase().includes(term) || p.subtext.toLowerCase().includes(term));
-  }, [allPeople, personSearchQuery]);
+    const term = personSearchQuery.trim().toLowerCase();
+    return allPeople.filter(p => {
+      if (personRoleFilter !== 'All' && p.roleCategory !== personRoleFilter) return false;
+      if (!term) return true;
+      return (
+        p.name.toLowerCase().includes(term) ||
+        p.code.toLowerCase().includes(term) ||
+        p.subtext.toLowerCase().includes(term) ||
+        p.contact.toLowerCase().includes(term)
+      );
+    });
+  }, [allPeople, personSearchQuery, personRoleFilter]);
 
   const personFinancials = useMemo(() => {
     if (!selectedPerson) return null;
-    const personTrx = transactions.filter(t => t.personId === selectedPerson.id || t.relatedName?.toLowerCase() === selectedPerson.name.toLowerCase()).sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    let totalBilled = 0; let totalPaid = 0; let balance = 0;
+    const personTrx = activeTransactions
+      .filter(t => t.personId === selectedPerson.id || t.relatedName?.toLowerCase() === selectedPerson.name.toLowerCase())
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    let totalBilled = 0;
+    let totalPaid = 0;
+    let balance = 0;
+    let pendingAmount = 0;
     personTrx.forEach(t => {
-      if (selectedPerson.type === 'Student' && t.type === 'Income') {
-        totalBilled += (t.totalAmount || 0); totalPaid += t.amount; balance += (t.balance || 0);
-      } else if (selectedPerson.type === 'Staff' && t.type === 'Payroll') {
-        totalPaid += t.amount;
+      if (selectedPerson.roleCategory === 'Patient' && t.type === 'Income') {
+        totalBilled += Number(t.totalAmount) || Number(t.amount) || 0;
+        totalPaid += Number(t.amount) || 0;
+        balance += Number(t.balance) || 0;
+      } else {
+        totalPaid += Number(t.amount) || 0;
+        if (t.status === 'Pending') pendingAmount += Number(t.amount) || 0;
       }
     });
-    return { history: personTrx, totalBilled, totalPaid, balance };
-  }, [selectedPerson, transactions]);
+    const avgAmount = personTrx.length > 0 ? Math.round(totalPaid / personTrx.length) : 0;
+    const lastDate = personTrx[0]?.date || '—';
+    const filteredHistory = personLedgerTypeFilter === 'All'
+      ? personTrx
+      : personTrx.filter(t => t.type === personLedgerTypeFilter);
+
+    return {
+      history: personTrx,
+      filteredHistory,
+      totalBilled,
+      totalPaid,
+      balance,
+      pendingAmount,
+      avgAmount,
+      lastDate
+    };
+  }, [selectedPerson, activeTransactions, personLedgerTypeFilter]);
 
   // Payment List Filter
   const filteredLedger = useMemo(() => {
@@ -673,27 +781,78 @@ export const Finance = () => {
     const doc = new jsPDF(); const primary = [30, 64, 175] as [number, number, number];
     doc.setFillColor(primary[0], primary[1], primary[2]); doc.rect(0, 0, 210, 40, 'F');
     doc.setTextColor(255, 255, 255); doc.setFontSize(22); doc.text("STATEMENT OF ACCOUNT", 14, 20); doc.setFontSize(10); doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 30); doc.text(financeSettings.schoolName.toUpperCase(), 140, 20, { align: 'right' });
-    doc.setTextColor(0, 0, 0); doc.setFontSize(14); doc.setFont('helvetica', 'bold'); doc.text(selectedPerson.name, 14, 55); doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.text(`${selectedPerson.type} ID: ${selectedPerson.subtext}`, 14, 62);
+    doc.setTextColor(0, 0, 0); doc.setFontSize(14); doc.setFont('helvetica', 'bold'); doc.text(selectedPerson.name, 14, 55); doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.text(`${selectedPerson.roleCategory} • ${selectedPerson.subtext}`, 14, 62);
     doc.setDrawColor(200);
     doc.setFillColor(245, 245, 245);
     doc.rect(130, 50, 65, 25, 'FD');
     doc.setFontSize(9);
-    doc.text("Total Paid:", 135, 58);
+    doc.text(selectedPerson.roleCategory === 'Patient' ? "Total Paid:" : "Total Disbursed:", 135, 58);
     doc.text(`${financeSettings.currencySymbol}${personFinancials.totalPaid.toLocaleString()}`, 190, 58, { align: 'right' });
-    if (selectedPerson.type === 'Student') { 
-      doc.text("Outstanding Balance:", 135, 68); 
-      doc.setTextColor(220, 0, 0); 
-      doc.text(`${financeSettings.currencySymbol}${personFinancials.balance.toLocaleString()}`, 190, 68, { align: 'right' }); 
+    if (selectedPerson.roleCategory === 'Patient') {
+      doc.text("Outstanding Balance:", 135, 68);
+      doc.setTextColor(220, 0, 0);
+      doc.text(`${financeSettings.currencySymbol}${personFinancials.balance.toLocaleString()}`, 190, 68, { align: 'right' });
     }
     doc.setTextColor(0);
-    autoTable(doc, { 
-      startY: 85, 
-      head: [['Date', 'Description', 'Category', 'Amount', 'Status']], 
-      body: personFinancials.history.map(t => [t.date, t.description, t.category, `${financeSettings.currencySymbol}${t.amount.toLocaleString()}`, t.status || '-']), 
-      theme: 'grid', 
-      headStyles: { fillColor: primary } 
+    autoTable(doc, {
+      startY: 85,
+      head: [['Date', 'Description', 'Category', 'Amount', 'Status']],
+      body: personFinancials.history.map(t => [t.date, t.description, t.category, `${financeSettings.currencySymbol}${t.amount.toLocaleString()}`, t.status || '-']),
+      theme: 'grid',
+      headStyles: { fillColor: primary }
     });
     doc.save(`Statement_${selectedPerson.name.replace(/\s+/g, '_')}.pdf`);
+  };
+
+  const exportPersonCSV = () => {
+    if (!selectedPerson || !personFinancials) return;
+    const headers = ['Date', 'Reference', 'Type', 'Category', 'Description', 'Method', 'Status', 'Amount'];
+    const rows = personFinancials.history.map(tItem => [
+      tItem.date,
+      tItem.reference || tItem.id,
+      tItem.type,
+      tItem.category,
+      `"${(tItem.description || '').replace(/"/g, '""')}"`,
+      tItem.paymentMethod || 'Cash',
+      tItem.status || 'Settled',
+      tItem.amount
+    ]);
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `Account_Ledger_${selectedPerson.name.replace(/\s+/g, '_')}.csv`;
+    link.click();
+  };
+
+  const openTransactionModalForPerson = (person: typeof allPeople[number]) => {
+    const txType: Transaction['type'] = person.roleCategory === 'Patient' ? 'Income' : 'Payroll';
+    const defaultCategory = person.roleCategory === 'Patient'
+      ? 'Consultation & Referral'
+      : person.roleCategory === 'Interpreter'
+        ? 'Stipend'
+        : 'Salary';
+    const suggestedAmount = person.roleCategory === 'Patient'
+      ? (person.raw?.totalBilled || 450)
+      : person.roleCategory === 'Doctor'
+        ? ((person.raw?.consultationFee || 180) * 10)
+        : person.roleCategory === 'Interpreter'
+          ? 650
+          : 1800;
+
+    setDraftId('REC-' + Math.random().toString(36).substr(2, 6).toUpperCase());
+    setFormData({
+      ...initialFormData,
+      type: txType,
+      category: defaultCategory,
+      personId: person.id,
+      relatedName: person.name,
+      totalAmount: suggestedAmount,
+      amount: suggestedAmount,
+      balance: 0,
+      description: `${getCategoryLabel(defaultCategory)} - ${person.name}`
+    });
+    setIsModalOpen(true);
   };
 
   const exportReportCSV = () => {
@@ -1457,158 +1616,449 @@ export const Finance = () => {
 
       {/* Search by Person Tab */}
       {activeView === 'Search by Person' && (
-        <div className="space-y-8 animate-in slide-in-from-bottom-4">
-          <div className="bg-white dark:bg-slate-800 p-8 rounded-[3rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col items-center justify-center text-center space-y-6 relative overflow-hidden transition-all duration-300">
-            <div className="relative w-full max-w-2xl group z-10">
-              <Search className={`absolute ${isRTL ? 'right-6' : 'left-6'} top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-500 transition-colors`} size={24} />
-              <input 
-                type="text" 
-                placeholder={t('searchPersonPlaceholder')} 
-                className={`w-full ${isRTL ? 'pr-16 pl-6' : 'pl-16 pr-6'} py-5 rounded-full border-2 border-gray-100 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 text-base font-bold shadow-inner focus:ring-8 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all`}
-                value={personSearchQuery}
-                onChange={e => { setPersonSearchQuery(e.target.value); if (!e.target.value) setSelectedPerson(null); }}
-              />
-              {/* Results Dropdown */}
-              {personSearchQuery && !selectedPerson && (
-                <div className={`absolute top-full ${isRTL ? 'right-6 left-6' : 'left-6 right-6'} mt-2 bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-gray-100 dark:border-slate-700 max-h-[300px] overflow-y-auto z-50 p-2 animate-in fade-in zoom-in-95 custom-scrollbar`}>
-                  {filteredPeople.length > 0 ? filteredPeople.map(p => (
-                    <button 
-                      key={p.id} 
-                      onClick={() => { setSelectedPerson(p); setPersonSearchQuery(''); }} 
-                      className="w-full p-4 hover:bg-gray-50 dark:hover:bg-slate-700 rounded-2xl flex items-center gap-4 transition-colors group text-start"
-                    >
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center font-black text-sm shrink-0 ${p.type === 'Student' ? 'bg-indigo-100 text-indigo-600' : 'bg-amber-100 text-amber-600'}`}>
-                        {p.name[0]}
-                      </div>
-                      <div className="flex-1">
-                        <p className="font-bold text-gray-900 dark:text-white text-sm">{p.name}</p>
-                        <p className="text-[10px] text-gray-500 uppercase font-black tracking-wider">{p.type === 'Student' ? (isRTL ? 'مريض' : theme?.language === 'so' ? 'Bukaan' : theme?.language === 'am' ? 'ታካሚ' : 'Patient') : (isRTL ? 'كادر طبي' : theme?.language === 'so' ? 'Dhakhtar / Turjubaan' : theme?.language === 'am' ? 'የህክምና ባለሙያ' : 'Medical Staff')} • {p.subtext}</p>
-                      </div>
-                      <ArrowRight size={16} className={`text-gray-300 group-hover:text-indigo-500 transition-colors ${isRTL ? 'mr-auto rotate-180' : 'ml-auto'}`} />
-                    </button>
-                  )) : (
-                    <div className="p-8 text-center text-gray-400 font-bold text-sm italic">
-                      {t('noMatchingRecordsRegistry')}
-                    </div>
-                  )}
+        <div className="space-y-5 animate-in fade-in duration-300">
+          {/* Executive Account Search & Role Filter Panel */}
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                  <UserSearch size={20} />
                 </div>
-              )}
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight truncate">
+                    {tr('Individual Account Lookup & Statements', 'Raadinta Xisaabaadka & Bayaanka Shaqsiga', 'البحث عن الحسابات وكشوفات الأفراد', 'የግለሰብ ሂሳብ መፈለጊያ እና መግለጫ')}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    {tr(
+                      'Inspect billing balances, specialist disbursements, and printable PDF statements across patients and medical staff.',
+                      'Baadh lacag-bixinta bukaannada, mushaharka dhakhaatiirta iyo turjubaannada, kana soo saar warqad caddeyn ah.',
+                      'استعراض الفواتير ومستحقات الأطباء والمترجمين واستخراج كشوفات الحساب الرسمية.',
+                      'የታካሚ ክፍያዎችን፣ የሐኪሞችንና የተርጓሚዎችን ክፍያ እና ፒዲኤፍ መግለጫዎችን ይመልከቱ።'
+                    )}
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0 self-start sm:self-center tabular-nums">
+                <Users size={13} className="text-indigo-500" />
+                <span>{t('systemRegistryCount').replace('{n}', allPeople.length.toString())}</span>
+              </span>
             </div>
-            <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">
-              {t('systemRegistryCount').replace('{n}', allPeople.length.toString())}
-            </p>
-            <div className={`absolute top-0 ${isRTL ? 'left-0' : 'right-0'} p-8 opacity-5 pointer-events-none`}>
-              <User size={200} />
+
+            {/* Search Bar + Role Filter Controls */}
+            <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+              <div className="relative flex-1 min-w-0">
+                <Search className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} size={17} />
+                <input
+                  type="text"
+                  placeholder={t('searchPersonPlaceholder')}
+                  className={`w-full min-h-[44px] ${isRTL ? 'pr-10 pl-10' : 'pl-10 pr-10'} py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all`}
+                  value={personSearchQuery}
+                  onChange={e => {
+                    setPersonSearchQuery(e.target.value);
+                    if (selectedPersonId && e.target.value.trim()) {
+                      setSelectedPersonId(null);
+                    }
+                  }}
+                />
+                {personSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setPersonSearchQuery('')}
+                    aria-label="Clear search"
+                    className={`absolute ${isRTL ? 'left-3' : 'right-3'} top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-700 dark:hover:text-white px-1.5 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 cursor-pointer`}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700/80 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                {([
+                  { id: 'All' as const, label: tr('All', 'Dhammaan', 'الكل', 'ሁሉም'), count: allPeople.length },
+                  { id: 'Patient' as const, label: tr('Patients', 'Bukaannada', 'المرضى', 'ታካሚዎች'), count: allPeople.filter(p => p.roleCategory === 'Patient').length },
+                  { id: 'Doctor' as const, label: tr('Doctors', 'Dhakhaatiirta', 'الأطباء', 'ሐኪሞች'), count: allPeople.filter(p => p.roleCategory === 'Doctor').length },
+                  { id: 'Interpreter' as const, label: tr('Interpreters', 'Turjubaannada', 'المترجمون', 'ተርጓሚዎች'), count: allPeople.filter(p => p.roleCategory === 'Interpreter').length },
+                  { id: 'Staff' as const, label: tr('Staff', 'Shaqaalaha', 'الموظفون', 'ሰራተኞች'), count: allPeople.filter(p => p.roleCategory === 'Staff').length }
+                ]).filter(f => f.id === 'All' || f.count > 0).map(filter => {
+                  const active = personRoleFilter === filter.id;
+                  return (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      onClick={() => {
+                        setPersonRoleFilter(filter.id);
+                        setSelectedPersonId(null);
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <span>{filter.label}</span>
+                      <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono tabular-nums ${active ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-500'}`}>
+                        {filter.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          {/* Selected Person Dashboard */}
+          {/* Account Directory Cards (Shown when no person is currently selected) */}
+          {!selectedPerson && (
+            <div className="space-y-3">
+              {filteredPeople.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                  {filteredPeople.map(p => {
+                    const summary = personSummaryMap[p.id] || { count: 0, totalBilled: 0, totalPaid: 0, balance: 0, lastDate: '' };
+                    const roleBadgeStyle =
+                      p.roleCategory === 'Patient'
+                        ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/60'
+                        : p.roleCategory === 'Doctor'
+                          ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/60'
+                          : p.roleCategory === 'Interpreter'
+                            ? 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800/60'
+                            : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
+
+                    const roleLabel =
+                      p.roleCategory === 'Patient'
+                        ? tr('Patient', 'Bukaan', 'مريض', 'ታካሚ')
+                        : p.roleCategory === 'Doctor'
+                          ? tr('Doctor', 'Dhakhtar', 'طبيب', 'ሐኪም')
+                          : p.roleCategory === 'Interpreter'
+                            ? tr('Interpreter', 'Turjubaan', 'مترجم', 'ተርጓሚ')
+                            : tr('Staff', 'Shaqaale', 'موظف', 'ሰራተኛ');
+
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedPersonId(p.id);
+                          setPersonLedgerTypeFilter('All');
+                        }}
+                        className="group text-start bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 hover:border-indigo-400 dark:hover:border-indigo-500 hover:shadow-md transition-all flex flex-col justify-between gap-3.5 cursor-pointer"
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-sm font-black text-slate-700 dark:text-slate-200 shrink-0 overflow-hidden">
+                            {p.avatarUrl ? (
+                              <img src={p.avatarUrl} alt={p.name} className="w-full h-full object-cover" />
+                            ) : (
+                              p.name.slice(0, 2).toUpperCase()
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${roleBadgeStyle}`}>
+                                {roleLabel}
+                              </span>
+                              <span className="text-[11px] font-mono font-semibold text-slate-400 truncate tabular-nums">
+                                {p.code}
+                              </span>
+                            </div>
+                            <h4 className="text-sm font-bold text-slate-900 dark:text-white mt-1.5 truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                              {p.name}
+                            </h4>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                              {p.specialtyOrInfo}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="pt-3 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div>
+                              <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
+                                {p.roleCategory === 'Patient' ? tr('Paid', 'La Bixiyay', 'المدفوع', 'የተከፈለ') : tr('Disbursed', 'La Siiyay', 'المصروف', 'የተከፈለ')}
+                              </span>
+                              <span className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                {formatCurrency(summary.totalPaid)}
+                              </span>
+                            </div>
+                            {p.roleCategory === 'Patient' && (
+                              <div>
+                                <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
+                                  {tr('Balance', 'Haraa', 'المتبقي', 'ቀሪ')}
+                                </span>
+                                <span className={`font-bold tabular-nums ${summary.balance > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                                  {formatCurrency(summary.balance)}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 shrink-0">
+                            <span className="tabular-nums">{summary.count} {tr('tx', 'xog', 'حركة', 'መዝገብ')}</span>
+                            <ChevronRight size={14} className={`group-hover:translate-x-0.5 transition-transform ${isRTL ? 'rotate-180' : ''}`} />
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-10 text-center">
+                  <FileSearch size={32} className="mx-auto text-slate-300 dark:text-slate-600 mb-2.5" />
+                  <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{t('noMatchingRecordsRegistry')}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    {tr('Try clearing filters or searching by full name or code.', 'Tijaabi inaad beddesho shaandhada ama ku raadi magaca oo buuxa.', 'جرّب تغيير الفلتر أو البحث بالاسم الكامل.', 'ማጣሪያውን ያጽዱ ወይም በሙሉ ስም ይፈልጉ።')}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Selected Person Executive Account Dossier */}
           {selectedPerson && personFinancials && (
-            <div className="space-y-8 animate-in slide-in-from-bottom-8 duration-500">
-              <div className="bg-indigo-600 dark:bg-slate-800 rounded-[3rem] p-10 text-white relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-8 shadow-xl">
-                <div className="flex items-center gap-6 relative z-10">
-                  <div className="w-24 h-24 rounded-[2rem] bg-white/20 backdrop-blur-sm flex items-center justify-center text-4xl font-black shadow-inner shrink-0">
-                    {selectedPerson.name[0]}
-                  </div>
-                  <div>
-                    <div className="flex gap-3 mb-2 flex-wrap">
-                      <span className="px-3 py-1 bg-white/20 rounded-full text-[10px] font-black uppercase tracking-widest backdrop-blur-sm border border-white/10">
-                        {t('profileBadge').replace('{type}', selectedPerson.type === 'Student' ? (isRTL ? 'المريض' : theme?.language === 'so' ? 'Bukaanka' : theme?.language === 'am' ? 'ታካሚ' : 'Patient') : (isRTL ? 'الكادر الطبي' : theme?.language === 'so' ? 'Shaqaalaha Caafimaadka' : theme?.language === 'am' ? 'የህክምና ባለሙያ' : 'Medical Staff'))}
-                      </span>
-                      <span className="px-3 py-1 bg-emerald-500/20 rounded-full text-[10px] font-black uppercase tracking-widest backdrop-blur-sm border border-emerald-400/30 text-emerald-100">
-                        {t('activeStatus')}
-                      </span>
+            <div className="space-y-5 animate-in fade-in duration-300">
+              {/* Back & Switch Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPersonId(null)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                >
+                  <ArrowRight size={14} className={isRTL ? '' : 'rotate-180'} />
+                  <span>{tr('Back to Account Directory', 'Ku Noqo Liiska Xisaabaadka', 'العودة إلى دليل الحسابات', 'ወደ ሂሳብ ዝርዝር ተመለስ')}</span>
+                </button>
+                <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                  {tr('Last Activity', 'Dhaqdhaqaaqii Ugu Dambeeyay', 'آخر حركة', 'የመጨረሻ እንቅስቃሴ')}: <strong className="text-slate-700 dark:text-slate-200 font-mono">{personFinancials.lastDate}</strong>
+                </span>
+              </div>
+
+              {/* Executive Account Profile Banner */}
+              <div className="bg-slate-900 dark:bg-slate-950 rounded-2xl border border-slate-800 p-5 sm:p-6 text-white relative overflow-hidden shadow-lg">
+                <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-indigo-500/20 blur-3xl" />
+                <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                  <div className="flex items-start sm:items-center gap-4 min-w-0">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-xl font-black text-white shrink-0 overflow-hidden">
+                      {selectedPerson.avatarUrl ? (
+                        <img src={selectedPerson.avatarUrl} alt={selectedPerson.name} className="w-full h-full object-cover" />
+                      ) : (
+                        selectedPerson.name.slice(0, 2).toUpperCase()
+                      )}
                     </div>
-                    <h2 className="text-3xl font-black tracking-tight leading-none mb-1">{selectedPerson.name}</h2>
-                    <p className="text-indigo-100 font-bold opacity-80 text-sm">{selectedPerson.subtext}</p>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-400/30 text-indigo-200">
+                          {selectedPerson.roleCategory}
+                        </span>
+                        <span className="font-mono text-sky-300 tabular-nums">{selectedPerson.code}</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200">
+                          <CheckCircle2 size={11} />
+                          <span>{selectedPerson.status}</span>
+                        </span>
+                      </div>
+                      <h2 className="text-xl sm:text-2xl font-bold text-white mt-1.5 tracking-tight truncate">
+                        {selectedPerson.name}
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-300 mt-0.5 truncate">
+                        {selectedPerson.specialtyOrInfo}{selectedPerson.contact ? ` · ${selectedPerson.contact}` : ''}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                
-                <div className="flex gap-4 relative z-10 flex-wrap">
-                  <Button onClick={generatePersonStatement} style={{ color: '#000000' }} className="bg-white text-black hover:bg-indigo-50 h-14 px-7 rounded-2xl font-black uppercase text-xs tracking-wider shadow-lg border-none flex items-center gap-2">
-                    <Printer size={18} />
-                    <span>{t('printStatement')}</span>
-                  </Button>
-                  <Button 
-                    onClick={() => { 
-                      handleModalEntityChange(selectedPerson.id); 
-                      setIsModalOpen(true); 
-                    }} 
-                    className="bg-indigo-500 hover:bg-indigo-400 text-white h-14 px-7 rounded-2xl font-black uppercase text-xs tracking-wider shadow-lg border border-indigo-400 flex items-center gap-2"
-                  >
-                    <Plus size={18} />
-                    <span>{t('newTransaction')}</span>
-                  </Button>
-                </div>
-                <div className={`absolute top-0 ${isRTL ? 'left-0' : 'right-0'} p-8 opacity-10 rotate-12 pointer-events-none`}>
-                  <Wallet size={300} />
+
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={exportPersonCSV}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <FileDown size={15} />
+                      <span>{tr('Export CSV', 'Soo Degso CSV', 'تصدير CSV', 'CSV አውርድ')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={generatePersonStatement}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Printer size={15} />
+                      <span>{t('printStatement')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openTransactionModalForPerson(selectedPerson)}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Plus size={15} />
+                      <span>{t('newTransaction')}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* Financial Summary Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {selectedPerson.type === 'Student' && (
-                  <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col items-center text-center gap-2">
-                    <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">{t('totalInvoiced')}</p>
-                    <p className="text-2xl font-black text-gray-900 dark:text-white tabular-nums">
-                      {formatCurrency(personFinancials.totalBilled)}
-                    </p>
-                  </div>
-                )}
-                <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col items-center text-center gap-2">
-                  <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">{t('totalPaid')}</p>
-                  <p className="text-2xl font-black text-emerald-600 tabular-nums">
-                    {formatCurrency(personFinancials.totalPaid)}
-                  </p>
-                </div>
-                {selectedPerson.type === 'Student' && (
-                  <div className={`bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border shadow-sm flex flex-col items-center text-center gap-2 ${personFinancials.balance > 0 ? 'border-rose-100 bg-rose-50/10' : 'border-emerald-100 bg-emerald-50/10'}`}>
-                    <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">{t('outstandingBalance')}</p>
-                    <p className={`text-3xl font-black tabular-nums ${personFinancials.balance > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                      {formatCurrency(personFinancials.balance)}
-                    </p>
-                  </div>
+              {/* Financial Summary KPI Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+                {selectedPerson.roleCategory === 'Patient' ? (
+                  <>
+                    <div className="bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">{t('totalInvoiced')}</p>
+                        <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">{formatCurrency(personFinancials.totalBilled)}</p>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0"><Receipt size={20} /></div>
+                    </div>
+                    <div className="bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">{t('totalPaid')}</p>
+                        <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">{formatCurrency(personFinancials.totalPaid)}</p>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0"><CheckCircle2 size={20} /></div>
+                    </div>
+                    <div className={`bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-2xl border flex items-center justify-between gap-3 ${personFinancials.balance > 0 ? 'border-rose-200 dark:border-rose-900/60' : 'border-emerald-200 dark:border-emerald-900/60'}`}>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">{t('outstandingBalance')}</p>
+                        <p className={`text-2xl font-bold mt-1 tabular-nums ${personFinancials.balance > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{formatCurrency(personFinancials.balance)}</p>
+                      </div>
+                      <div className={`p-2.5 rounded-xl shrink-0 ${personFinancials.balance > 0 ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}`}><Scale size={20} /></div>
+                    </div>
+                    <div className="bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">{tr('Transactions', 'Tirada Dhaqdhaqaaqa', 'عدد الحركات', 'የግብይት ብዛት')}</p>
+                        <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1 font-mono tabular-nums">{personFinancials.history.length}</p>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0"><HistoryIcon size={20} /></div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">{tr('Total Disbursed', 'Wadarta La Siiyay', 'إجمالي المستحقات', 'ጠቅላላ የተከፈለ')}</p>
+                        <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">{formatCurrency(personFinancials.totalPaid)}</p>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0"><Wallet size={20} /></div>
+                    </div>
+                    <div className="bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">{tr('Pending Payouts', 'Sugayaasha Bixinta', 'مستحقات معلقة', 'በመጠባበቅ ላይ')}</p>
+                        <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{formatCurrency(personFinancials.pendingAmount)}</p>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0"><Clock size={20} /></div>
+                    </div>
+                    <div className="bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">{tr('Average Entry', 'Celceliska Bixinta', 'متوسط الدفعة', 'አማካይ ክፍያ')}</p>
+                        <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">{formatCurrency(personFinancials.avgAmount)}</p>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0"><Calculator size={20} /></div>
+                    </div>
+                    <div className="bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">{tr('Payout Count', 'Tirada Bixinnada', 'عدد الدفعات', 'የክፍያ ብዛት')}</p>
+                        <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1 font-mono tabular-nums">{personFinancials.history.length}</p>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0"><HistoryIcon size={20} /></div>
+                    </div>
+                  </>
                 )}
               </div>
 
               {/* Transaction Ledger Table */}
-              <div className="bg-white dark:bg-slate-800 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm overflow-hidden">
-                <div className="px-8 py-6 border-b dark:border-slate-700 flex justify-between items-center">
-                  <h4 className="text-xs font-black uppercase tracking-widest text-gray-400 flex items-center gap-2">
-                    <HistoryIcon size={16} /> 
-                    <span>{t('financialLedger')}</span>
-                  </h4>
-                  <span className="text-[11px] font-bold bg-gray-100 dark:bg-slate-700 px-3 py-1 rounded-full text-gray-500">
-                    {t('recordsCountBadge').replace('{n}', (personFinancials.history?.length || 0).toString())}
-                  </span>
+              <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <HistoryIcon size={16} className="text-indigo-500 shrink-0" />
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                      {t('financialLedger')}
+                    </h4>
+                    <span className="text-[11px] font-bold bg-slate-100 dark:bg-slate-700 px-2.5 py-0.5 rounded-full text-slate-600 dark:text-slate-300 tabular-nums">
+                      {t('recordsCountBadge').replace('{n}', personFinancials.filteredHistory.length.toString())}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 rounded-xl overflow-x-auto">
+                    {(['All', 'Income', 'Payroll', 'Expense'] as const).map(typeOpt => (
+                      <button
+                        key={typeOpt}
+                        type="button"
+                        onClick={() => setPersonLedgerTypeFilter(typeOpt)}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                          personLedgerTypeFilter === typeOpt
+                            ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                            : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                        }`}
+                      >
+                        {typeOpt === 'All' ? tr('All', 'Dhammaan', 'الكل', 'ሁሉም') : getTypeLabel(typeOpt)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="max-h-[400px] overflow-y-auto custom-scrollbar">
-                  <table className="w-full border-collapse">
-                    <thead className="bg-gray-50 dark:bg-slate-900/50 sticky top-0 z-10 border-b dark:border-slate-700">
+
+                <div className="overflow-x-auto max-h-[440px] custom-scrollbar">
+                  <table className="w-full border-collapse min-w-[680px]">
+                    <thead className="bg-slate-50 dark:bg-slate-900/70 sticky top-0 z-10 border-b border-slate-200 dark:border-slate-700">
                       <tr>
-                        <th className={`px-8 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest ${isRTL ? 'text-right' : 'text-left'}`}>{t('tableDate')}</th>
-                        <th className={`px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest ${isRTL ? 'text-right' : 'text-left'}`}>{t('tableCategory')}</th>
-                        <th className={`px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest ${isRTL ? 'text-right' : 'text-left'}`}>{t('tableDescription')}</th>
-                        <th className={`px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest ${isRTL ? 'text-left' : 'text-right'}`}>{t('tableAmount')}</th>
+                        <th className={`px-5 py-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider ${isRTL ? 'text-right' : 'text-left'}`}>{t('tableDate')}</th>
+                        <th className={`px-4 py-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider ${isRTL ? 'text-right' : 'text-left'}`}>{tr('Reference', 'Tixraac', 'المرجع', 'ማጣቀሻ')}</th>
+                        <th className={`px-4 py-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider ${isRTL ? 'text-right' : 'text-left'}`}>{t('tableCategory')}</th>
+                        <th className={`px-4 py-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider ${isRTL ? 'text-right' : 'text-left'}`}>{t('tableDescription')}</th>
+                        <th className={`px-4 py-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider ${isRTL ? 'text-right' : 'text-left'}`}>{tr('Method', 'Habka', 'الطريقة', 'ዘዴ')}</th>
+                        <th className={`px-4 py-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider ${isRTL ? 'text-right' : 'text-left'}`}>{tr('Status', 'Xaaladda', 'الحالة', 'ሁኔታ')}</th>
+                        <th className={`px-4 py-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider ${isRTL ? 'text-left' : 'text-right'}`}>{t('tableAmount')}</th>
+                        <th className="px-4 py-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider text-center">{tr('Receipt', 'Rasiidh', 'إيصال', 'ደረሰኝ')}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-50 dark:divide-slate-700/50">
-                      {personFinancials.history?.map(tItem => (
-                        <tr key={tItem.id} className="hover:bg-gray-50 dark:hover:bg-slate-700/30 transition-colors">
-                          <td className={`px-8 py-4 text-xs font-mono font-bold text-gray-500 ${isRTL ? 'text-right' : 'text-left'}`}>{tItem.date}</td>
-                          <td className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'}`}>
-                            <span className="px-2 py-1 rounded text-[9px] font-black uppercase bg-gray-100 dark:bg-slate-700 text-gray-500 border border-gray-200 dark:border-slate-600">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
+                      {personFinancials.filteredHistory.map(tItem => (
+                        <tr key={tItem.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
+                          <td className={`px-5 py-3.5 text-xs font-mono font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums ${isRTL ? 'text-right' : 'text-left'}`}>
+                            {tItem.date}
+                          </td>
+                          <td className={`px-4 py-3.5 text-xs font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap ${isRTL ? 'text-right' : 'text-left'}`}>
+                            {tItem.reference || tItem.id}
+                          </td>
+                          <td className={`px-4 py-3.5 ${isRTL ? 'text-right' : 'text-left'}`}>
+                            <span className="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 whitespace-nowrap">
                               {getCategoryLabel(tItem.category)}
                             </span>
                           </td>
-                          <td className={`px-6 py-4 text-xs font-medium text-gray-500 truncate max-w-[200px] ${isRTL ? 'text-right' : 'text-left'}`}>{tItem.description}</td>
-                          <td className={`px-6 py-4 text-xs font-black tabular-nums ${isRTL ? 'text-left' : 'text-right'} ${tItem.type === 'Income' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                          <td className={`px-4 py-3.5 text-xs font-medium text-slate-700 dark:text-slate-200 max-w-[240px] truncate ${isRTL ? 'text-right' : 'text-left'}`} title={tItem.description}>
+                            {tItem.description}
+                          </td>
+                          <td className={`px-4 py-3.5 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap ${isRTL ? 'text-right' : 'text-left'}`}>
+                            {getPaymentMethodLabel(tItem.paymentMethod || 'Cash')}
+                          </td>
+                          <td className={`px-4 py-3.5 ${isRTL ? 'text-right' : 'text-left'}`}>
+                            <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              tItem.status === 'Pending'
+                                ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+                                : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                            }`}>
+                              {tItem.status || 'Settled'}
+                            </span>
+                          </td>
+                          <td className={`px-4 py-3.5 text-xs font-bold tabular-nums whitespace-nowrap ${isRTL ? 'text-left' : 'text-right'} ${tItem.type === 'Income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                             {formatCurrency(tItem.amount, tItem.type === 'Income' ? '+' : '-')}
+                          </td>
+                          <td className="px-4 py-3.5 text-center">
+                            <button
+                              type="button"
+                              onClick={() => generateTransactionReceipt(tItem)}
+                              title={tr('Download Receipt PDF', 'Soo Degso Rasiidh PDF', 'تحميل الإيصال', 'ደረሰኝ አውርድ')}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                            >
+                              <Printer size={14} />
+                            </button>
                           </td>
                         </tr>
                       ))}
-                      {(!personFinancials.history || personFinancials.history.length === 0) && (
-                        <tr><td colSpan={4} className="py-12 text-center opacity-30 italic">{t('noHistoryFound')}</td></tr>
+                      {personFinancials.filteredHistory.length === 0 && (
+                        <tr>
+                          <td colSpan={8} className="py-12 text-center">
+                            <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t('noHistoryFound')}</p>
+                            <button
+                              type="button"
+                              onClick={() => openTransactionModalForPerson(selectedPerson)}
+                              className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                            >
+                              <Plus size={14} />
+                              <span>{t('newTransaction')}</span>
+                            </button>
+                          </td>
+                        </tr>
                       )}
                     </tbody>
                   </table>

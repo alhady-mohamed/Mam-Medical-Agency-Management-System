@@ -243,110 +243,135 @@ export const Notifications: React.FC = () => {
         </div>
       )}
 
-      {/* Dynamic Master Header */}
-      <div className="bg-white dark:bg-slate-800 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl shadow-sm border border-gray-100 dark:border-slate-700 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3.5 sm:gap-5 relative overflow-hidden">
+      {/* Dynamic Master Header Banner */}
+      <div className="flex flex-col gap-3.5 sm:gap-5 bg-white dark:bg-slate-900 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <HeaderBannerWatermarkBg />
-        <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 relative z-10 flex-1 min-w-0">
-          <div className={`p-2 sm:p-3.5 rounded-xl sm:rounded-2xl shadow-md sm:shadow-xl text-white relative transition-colors duration-500 shrink-0 ring-2 sm:ring-4 ring-blue-500/10 mt-0.5 sm:mt-0 ${
-            mainTab === 'alerts' 
-              ? 'bg-blue-600 shadow-blue-600/20' 
-              : mainTab === 'audit' 
-                ? 'bg-indigo-600 shadow-indigo-600/20' 
-                : 'bg-emerald-600 shadow-emerald-600/20'
-          }`}>
-            {mainTab === 'alerts' && <Bell size={22} className="sm:w-7 sm:h-7" />}
-            {mainTab === 'audit' && <ShieldAlert size={22} className="sm:w-7 sm:h-7" />}
-            {mainTab === 'preferences' && <Sliders size={22} className="sm:w-7 sm:h-7" />}
 
-            {mainTab === 'alerts' && unreadCount > 0 && (
-              <div className={`absolute -top-1 ${isRTL ? '-left-1' : '-right-1'} w-5 h-5 bg-rose-500 rounded-full border-2 border-white dark:border-slate-800 flex items-center justify-center text-[9px] font-black`}>
-                {unreadCount}
-              </div>
-            )}
-            {mainTab === 'audit' && pendingDeletions > 0 && (
-              <div className={`absolute -top-1 ${isRTL ? '-left-1' : '-right-1'} w-5 h-5 bg-rose-500 rounded-full border-2 border-white dark:border-slate-800 flex items-center justify-center text-[9px] font-black`}>
-                {pendingDeletions}
-              </div>
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span>{theme?.language === 'so' ? 'Ogeysiisyada Degdegga ah' : 'Live Alerts & Audit Log'}</span>
-              </span>
-              <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700/60 border border-slate-200/60 dark:border-slate-600/60">
-                <ShieldCheck size={11} className="text-emerald-500" />
-                <span>Immutable Trail</span>
-              </span>
+        {/* Row 1: Icon + Title/Description + Banner Visual */}
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5 sm:gap-5 relative z-10">
+          <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
+            <div className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl text-white relative transition-colors duration-300 shrink-0 ring-2 sm:ring-4 mt-0.5 sm:mt-0 shadow-md ${
+              mainTab === 'alerts'
+                ? 'bg-blue-600 ring-blue-500/15 shadow-blue-600/20'
+                : mainTab === 'audit'
+                  ? 'bg-indigo-600 ring-indigo-500/15 shadow-indigo-600/20'
+                  : 'bg-emerald-600 ring-emerald-500/15 shadow-emerald-600/20'
+            }`}>
+              {mainTab === 'alerts' && <Bell size={22} className="sm:w-7 sm:h-7" />}
+              {mainTab === 'audit' && <ShieldAlert size={22} className="sm:w-7 sm:h-7" />}
+              {mainTab === 'preferences' && <Sliders size={22} className="sm:w-7 sm:h-7" />}
+
+              {mainTab === 'alerts' && unreadCount > 0 && (
+                <span className={`absolute -top-1.5 ${isRTL ? '-left-1.5' : '-right-1.5'} min-w-[20px] h-5 px-1 bg-rose-500 text-white rounded-full border-2 border-white dark:border-slate-900 flex items-center justify-center text-[10px] font-bold font-mono tabular-nums`}>
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+              {mainTab === 'audit' && pendingDeletions > 0 && (
+                <span className={`absolute -top-1.5 ${isRTL ? '-left-1.5' : '-right-1.5'} min-w-[20px] h-5 px-1 bg-rose-500 text-white rounded-full border-2 border-white dark:border-slate-900 flex items-center justify-center text-[10px] font-bold font-mono tabular-nums`}>
+                  {pendingDeletions > 99 ? '99+' : pendingDeletions}
+                </span>
+              )}
             </div>
-            <h2 className="text-base sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
-              {mainTab === 'alerts' && t('notificationHubTitle')}
-              {mainTab === 'audit' && t('deletionAuditTitle')}
-              {mainTab === 'preferences' && t('notificationPreferencesTitle')}
-            </h2>
-            <p className="text-[11px] sm:text-sm text-gray-500 dark:text-gray-400 font-medium mt-0.5 max-w-3xl line-clamp-2 sm:line-clamp-none">
-              {mainTab === 'alerts' && t('notificationHubSubtitle')}
-              {mainTab === 'audit' && t('deletionAuditSubtitle')}
-              {mainTab === 'preferences' && t('notificationPreferencesSubtitle')}
-            </p>
-          </div>
-        </div>
-        <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Ogeysiisyada & Baaritaanka' : theme?.language === 'ar' ? 'الإشعارات وسجل التدقيق' : theme?.language === 'am' ? 'ማሳወቂያዎች እና ኦዲት' : 'Alerts & Audit'} />
 
-        {/* Tab Navigation Pill Switcher */}
-        <div className="flex flex-wrap items-center bg-gray-100 dark:bg-slate-900/50 p-1.5 rounded-2xl border border-gray-100 dark:border-slate-700 relative z-10 gap-1">
-          <button 
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>{theme?.language === 'so' ? 'Ogeysiisyada Degdegga ah' : 'Live Alerts & Audit Log'}</span>
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
+                  <ShieldCheck size={11} className="text-emerald-500 shrink-0" />
+                  <span>Immutable Trail</span>
+                </span>
+              </div>
+
+              <h1 className="text-base sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-snug sm:leading-tight" style={{ textWrap: 'balance' }}>
+                {mainTab === 'alerts' && t('notificationHubTitle')}
+                {mainTab === 'audit' && t('deletionAuditTitle')}
+                {mainTab === 'preferences' && t('notificationPreferencesTitle')}
+              </h1>
+
+              <p className="text-[11px] sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">
+                {mainTab === 'alerts' && t('notificationHubSubtitle')}
+                {mainTab === 'audit' && t('deletionAuditSubtitle')}
+                {mainTab === 'preferences' && t('notificationPreferencesSubtitle')}
+              </p>
+            </div>
+          </div>
+
+          <HeaderBannerImage
+            badgeText={
+              theme?.language === 'so'
+                ? 'Ogeysiisyada & Baaritaanka'
+                : theme?.language === 'ar'
+                  ? 'الإشعارات وسجل التدقيق'
+                  : theme?.language === 'am'
+                    ? 'ማሳወቂያዎች እና ኦዲት'
+                    : 'Alerts & Audit'
+            }
+          />
+        </div>
+
+        {/* Row 2: Full-Width Responsive Tab Navigation */}
+        <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] relative z-10">
+          <button
+            type="button"
             onClick={() => setMainTab('alerts')}
-            className={`flex items-center gap-2 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
-              mainTab === 'alerts' 
-                ? 'bg-white dark:bg-slate-800 text-blue-600 shadow-md' 
-                : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+            className={`flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${
+              mainTab === 'alerts'
+                ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/50'
             }`}
           >
-            <Bell size={16} /> 
+            <Bell size={16} className="shrink-0" />
             <span>{t('alertsTabLabel')}</span>
             {unreadCount > 0 && (
-              <span className="px-2 py-0.5 text-[9px] bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 rounded-full font-black">
+              <span className={`px-2 py-0.5 text-[10px] rounded-full font-bold font-mono tabular-nums ${
+                mainTab === 'alerts'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300'
+              }`}>
                 {unreadCount}
               </span>
             )}
           </button>
-          
+
           {canAccessAudit && (
-            <button 
+            <button
+              type="button"
               onClick={() => setMainTab('audit')}
-              className={`flex items-center gap-2 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
-                mainTab === 'audit' 
-                  ? 'bg-white dark:bg-slate-800 text-indigo-600 shadow-md' 
-                  : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+              className={`flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${
+                mainTab === 'audit'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/50'
               }`}
             >
-              <ShieldCheck size={16} /> 
+              <ShieldCheck size={16} className="shrink-0" />
               <span>{t('auditTabLabel')}</span>
               {pendingDeletions > 0 && (
-                <span className="px-2 py-0.5 text-[9px] bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 rounded-full font-black">
+                <span className={`px-2 py-0.5 text-[10px] rounded-full font-bold font-mono tabular-nums ${
+                  mainTab === 'audit'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300'
+                }`}>
                   {pendingDeletions}
                 </span>
               )}
             </button>
           )}
 
-          <button 
+          <button
+            type="button"
             onClick={() => setMainTab('preferences')}
-            className={`flex items-center gap-2 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
-              mainTab === 'preferences' 
-                ? 'bg-white dark:bg-slate-800 text-emerald-600 shadow-md' 
-                : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+            className={`flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${
+              mainTab === 'preferences'
+                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/50'
             }`}
           >
-            <Sliders size={16} /> 
+            <Sliders size={16} className="shrink-0" />
             <span>{t('preferencesTabLabel')}</span>
           </button>
-        </div>
-
-        <div className={`absolute top-0 ${isRTL ? 'left-0' : 'right-0'} p-8 opacity-5 pointer-events-none`}>
-          <Activity size={150} />
         </div>
       </div>
 
