@@ -452,6 +452,7 @@ export interface Appointment {
   doctorDigitalStamp?: string;
   consultationFee?: number;
   medicalCareFee?: number;
+  avatarUrl?: string;
   notes?: string;
 }
 

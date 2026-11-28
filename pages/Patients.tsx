@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import {
@@ -43,7 +43,9 @@ import {
   FolderOpen,
   Lock,
   Plus,
-  FlaskConical
+  FlaskConical,
+  Image as ImageIcon,
+  ClipboardList
 } from 'lucide-react';
 import { useData } from '../services/dataService';
 import { useOfflineSync } from '../hooks/useOfflineSync';
@@ -266,6 +268,7 @@ export const Patients: React.FC = () => {
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [triagePatient, setTriagePatient] = useState<Patient | null>(null);
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
+  const [showPatientFormModal, setShowPatientFormModal] = useState(false);
 
   // Interpreter Case Triage Portal State
   const [interpreterCodeInput, setInterpreterCodeInput] = useState('');
@@ -1003,8 +1006,11 @@ export const Patients: React.FC = () => {
   const [triageNotes, setTriageNotes] = useState('');
 
   // New / Edit Patient form state
-  const [formData, setFormData] = useState({
+  const [patientAvatarUploadError, setPatientAvatarUploadError] = useState<string | null>(null);
+  const patientAvatarInputRef = useRef<HTMLInputElement | null>(null);
+  const defaultPatientForm = {
     fullName: '',
+    avatarUrl: '',
     age: 35,
     gender: 'Male' as 'Male' | 'Female',
     bloodGroup: 'O+',
@@ -1028,7 +1034,92 @@ export const Patients: React.FC = () => {
     destinationCountry: 'Turkey',
     totalBilled: 350,
     totalPaid: 350
-  });
+  };
+  const [formData, setFormData] = useState(defaultPatientForm);
+
+  useEffect(() => {
+    if (!showPatientFormModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowPatientFormModal(false);
+        setEditingPatient(null);
+        setPatientAvatarUploadError(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showPatientFormModal]);
+
+  const processPatientAvatarFile = (file: File) => {
+    setPatientAvatarUploadError(null);
+    if (!file.type.startsWith('image/')) {
+      setPatientAvatarUploadError(
+        isSo
+          ? 'Fadlan dooro fayl sawir ah (PNG, JPG, SVG, WEBP).'
+          : 'Please select a valid image file (PNG, JPG, SVG, or WEBP).'
+      );
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPatientAvatarUploadError(
+        isSo
+          ? 'Cabirka sawirku wuxuu ka weyn yahay 5MB. Fadlan dooro mid yar.'
+          : 'Image exceeds 5MB limit. Please choose a smaller photo.'
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!result) return;
+      if (file.type === 'image/svg+xml' && result.length < 180000) {
+        setFormData(prev => ({ ...prev, avatarUrl: result }));
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 256;
+        const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+        const width = Math.max(1, Math.round((img.width || maxDim) * scale));
+        const height = Math.max(1, Math.round((img.height || maxDim) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setFormData(prev => ({ ...prev, avatarUrl: result }));
+          return;
+        }
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        setFormData(prev => ({ ...prev, avatarUrl: canvas.toDataURL('image/jpeg', 0.88) }));
+      };
+      img.onerror = () => {
+        setFormData(prev => ({ ...prev, avatarUrl: result }));
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handlePatientAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processPatientAvatarFile(file);
+    e.target.value = '';
+  };
+
+  const openNewPatientModal = () => {
+    setEditingPatient(null);
+    setPatientAvatarUploadError(null);
+    setFormData(defaultPatientForm);
+    setShowPatientFormModal(true);
+  };
+
+  const closePatientFormModal = () => {
+    setShowPatientFormModal(false);
+    setEditingPatient(null);
+    setPatientAvatarUploadError(null);
+  };
 
   const filteredPatients = useMemo(() => {
     return patients.filter(p => {
@@ -1130,16 +1221,20 @@ export const Patients: React.FC = () => {
     e.preventDefault();
     if (!formData.fullName.trim() || !formData.chiefComplaint.trim()) return;
 
-    const nameParts = formData.fullName.trim().split(' ');
-    const firstName = nameParts[0] || formData.fullName;
+    const cleanName = formData.fullName.trim();
+    const nameParts = cleanName.split(/\s+/);
+    const firstName = nameParts[0] || cleanName;
     const lastName = nameParts.slice(1).join(' ') || '';
+    const resolvedAvatar = formData.avatarUrl.trim() || getInitialsAvatar(cleanName);
 
     if (editingPatient) {
       const updated: Patient = {
         ...editingPatient,
         ...formData,
+        fullName: cleanName,
         firstName,
         lastName,
+        avatarUrl: formData.avatarUrl.trim() || editingPatient.avatarUrl || resolvedAvatar,
         primaryCondition: formData.chiefComplaint,
         medicalHistoryNotes: formData.clinicalSummary,
         specialtyRequired: formData.requiredSpecialty,
@@ -1160,17 +1255,17 @@ export const Patients: React.FC = () => {
           : `${getPatName(updated)} (${updated.patientCode})`,
         type: !isOnline ? 'warning' : 'success'
       });
-      setEditingPatient(null);
-      setActiveTab('Patient Registry');
+      closePatientFormModal();
       return;
     }
 
     const nextNum = patients.length + 105;
     const isDeviceOffline = typeof navigator !== 'undefined' && !navigator.onLine;
     const newPatient: Patient = {
-      id: `PAT-${nextNum}`,
+      id: `PAT-${nextNum}-${Date.now().toString().slice(-4)}`,
       patientCode: `MB-PAT-2026-0${nextNum}`,
       ...formData,
+      fullName: cleanName,
       firstName,
       lastName,
       primaryCondition: formData.chiefComplaint,
@@ -1182,7 +1277,7 @@ export const Patients: React.FC = () => {
       caseStatus: 'Pending Triage',
       registeredDate: new Date().toISOString().split('T')[0],
       registrationDate: new Date().toISOString().split('T')[0],
-      avatarUrl: getInitialsAvatar(formData.fullName),
+      avatarUrl: resolvedAvatar,
       isOfflineDraft: isDeviceOffline
     };
     addPatient(newPatient);
@@ -1197,13 +1292,15 @@ export const Patients: React.FC = () => {
         : `${getPatName(newPatient)} (${newPatient.patientCode}) added to Triage Queue.`,
       type: isDeviceOffline ? 'warning' : 'success'
     });
-    setActiveTab('Patient Registry');
+    closePatientFormModal();
   };
 
   const startEditPatient = (p: Patient) => {
     setEditingPatient(p);
+    setPatientAvatarUploadError(null);
     setFormData({
       fullName: getPatName(p),
+      avatarUrl: p.avatarUrl || '',
       age: p.age,
       gender: p.gender,
       bloodGroup: p.bloodGroup,
@@ -1228,7 +1325,7 @@ export const Patients: React.FC = () => {
       totalBilled: p.totalBilled || 350,
       totalPaid: p.totalPaid || 350
     });
-    setActiveTab('New Patient Intake');
+    setShowPatientFormModal(true);
   };
 
   const perms = getTabPermissions('patients', activeTab);
@@ -1452,11 +1549,9 @@ export const Patients: React.FC = () => {
 
               {canAccessTab('patients', 'New Patient Intake') && (
                 <button
-                  onClick={() => {
-                    setEditingPatient(null);
-                    setActiveTab('New Patient Intake');
-                  }}
-                  className="w-full sm:col-span-2 lg:col-span-1 lg:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold shadow-sm active:scale-95 transition-all cursor-pointer shrink-0"
+                  type="button"
+                  onClick={openNewPatientModal}
+                  className="w-full sm:col-span-2 lg:col-span-1 lg:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold shadow-sm active:scale-95 transition-all cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <UserPlus size={15} />
                   <span>{isSo ? 'Bukaan Cusub' : 'New Patient'}</span>
@@ -1974,312 +2069,551 @@ export const Patients: React.FC = () => {
           </div>
         );
       })()}
-
-      {/* TAB 3: NEW PATIENT INTAKE */}
-      {activeTab === 'New Patient Intake' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
-          <div className="flex items-center justify-between pb-4 mb-6 border-b border-slate-200 dark:border-slate-800">
-            <div>
-              <h2 className="text-lg font-black text-slate-900 dark:text-white">
-                {editingPatient
-                  ? (isSo ? `Wax ka beddel Bukaanka: ${editingPatient.fullName}` : `Update Patient Record: ${editingPatient.fullName}`)
-                  : (isSo ? 'Foomka Diiwaan-gelinta Bukaanka Cusub (Clinical Intake)' : 'New Patient Clinical Intake & Referral Dossier')}
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {isSo
-                  ? 'Buuxi xogta caafimaadka, calaamadaha muhiimka ah (Vitals), iyo luuqadda turjumaadda'
-                  : 'Complete demographic details, baseline vital signs, required medical specialty, and language interpretation pair'}
-              </p>
-            </div>
-          </div>
-
-          {/* Offline Recording Notice for Clinicians */}
-          {!isOnline && (
-            <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-amber-500 text-white shrink-0 mt-0.5">
-                <WifiOff size={18} />
-              </div>
-              <div className="flex-1 text-xs">
-                <div className="font-bold uppercase tracking-wider text-amber-900 dark:text-amber-100 flex items-center gap-2">
-                  <span>{isSo ? 'Diiwaan-gelinta Internet La\'aanta (Offline Vault Active)' : 'Offline Clinical Recording Active'}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 text-[10px] font-black">
-                    IndexedDB Device Vault
-                  </span>
-                </div>
-                <p className="mt-1 text-amber-700 dark:text-amber-300 leading-relaxed">
-                  {isSo
-                    ? 'Internet-ku hadda waa go\'an yahay. Xogta bukaankan iyo calaamadaha nolosha (Vitals) waxaa si toos ah loogu keydinayaa kaydka offline-ka ee qalabkan. Isla marka xidhiidhka shabakaddu soo laabto, Service Worker-ka nidaamku wuxuu si toos ah ugu sync-gareynayaa database-ka dhexe.'
-                    : 'Your device is currently offline. This patient intake record and vital signs will be safely stored in your browser\'s local offline vault (IndexedDB). When network connection is restored, the Service Worker will sync it automatically to the central database.'}
-                </p>
-              </div>
-            </div>
-          )}
-
-          <form onSubmit={handleCreateOrUpdatePatient} className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Magaca Buuxa ee Bukaanka *' : 'Patient Full Name *'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.fullName}
-                  onChange={e => setFormData({ ...formData, fullName: e.target.value })}
-                  placeholder="e.g., Xaaji Cabdikariim Maxamuud"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Da\'da' : 'Age'}
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min={0}
-                    max={120}
-                    value={formData.age}
-                    onChange={e => setFormData({ ...formData, age: Number(e.target.value) })}
-                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Jinsiga' : 'Gender'}
-                  </label>
-                  <select
-                    value={formData.gender}
-                    onChange={e => setFormData({ ...formData, gender: e.target.value as 'Male' | 'Female' })}
-                    className="w-full px-2.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Dhiigga' : 'Blood'}
-                  </label>
-                  <select
-                    value={formData.bloodGroup}
-                    onChange={e => setFormData({ ...formData, bloodGroup: e.target.value })}
-                    className="w-full px-2.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  >
-                    {['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map(bg => (
-                      <option key={bg} value={bg}>{bg}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Telefoonka Bukaanka *' : 'Patient Phone *'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.phone}
-                  onChange={e => setFormData({ ...formData, phone: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Lambarka Baasaboorka / Aqoonsiga' : 'Passport / National ID'}
-                </label>
-                <input
-                  type="text"
-                  value={formData.passportNumber}
-                  onChange={e => setFormData({ ...formData, passportNumber: e.target.value })}
-                  placeholder="SO-8839201"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Magaalada' : 'City / Origin'}
-                </label>
-                <input
-                  type="text"
-                  value={formData.city}
-                  onChange={e => setFormData({ ...formData, city: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Xiriirka Gurmadka (Qoyska)' : 'Emergency Family Representative'}
-                </label>
-                <input
-                  type="text"
-                  value={formData.emergencyContactName}
-                  onChange={e => setFormData({ ...formData, emergencyContactName: e.target.value })}
-                  placeholder="Name & Relationship"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Takhasuska Loo Baahan Yahay *' : 'Required Medical Specialty *'}
-                </label>
-                <select
-                  value={formData.requiredSpecialty}
-                  onChange={e => setFormData({ ...formData, requiredSpecialty: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                >
-                  {SPECIALTIES.map(sp => (
-                    <option key={sp} value={sp}>{sp}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Luuqadda Turjumaadda *' : 'Required Language Interpretation Pair *'}
-                </label>
-                <select
-                  value={formData.requiredLanguagePair}
-                  onChange={e => setFormData({ ...formData, requiredLanguagePair: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                >
-                  {LANGUAGE_PAIRS.map(lp => (
-                    <option key={lp} value={lp}>{lp}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Heerka Mudnaanta (Triage Priority)' : 'Clinical Triage Priority'}
-                </label>
-                <select
-                  value={formData.priority}
-                  onChange={e => setFormData({ ...formData, priority: e.target.value as TriagePriority })}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                >
-                  <option value="Routine">Routine</option>
-                  <option value="Urgent">Urgent</option>
-                  <option value="Emergency">Emergency</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Cabashada Ugu Weyn (Chief Complaint) *' : 'Chief Medical Complaint *'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.chiefComplaint}
-                  onChange={e => setFormData({ ...formData, chiefComplaint: e.target.value })}
-                  placeholder="e.g., Severe retrosternal chest pain radiating to left arm"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Calaamadaha Nololeed (Baseline Vitals)' : 'Baseline Vital Signs'}
-                </label>
-                <input
-                  type="text"
-                  value={formData.vitalSignsSummary}
-                  onChange={e => setFormData({ ...formData, vitalSignsSummary: e.target.value })}
-                  placeholder="BP 130/85 mmHg, HR 82 bpm, SpO2 98%, Temp 36.7°C"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                {isSo ? 'Faahfaahinta Taariikhda Caafimaadka (Clinical Dossier Summary)' : 'Detailed Clinical History & Referral Summary'}
-              </label>
-              <textarea
-                rows={3}
-                value={formData.clinicalSummary}
-                onChange={e => setFormData({ ...formData, clinicalSummary: e.target.value })}
-                placeholder="Summarize imaging findings, prior interventions, comorbidities, and referral objectives..."
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Cisbitaalka Loo Gudbinayo' : 'Target Referral Hospital'}
-                </label>
-                <input
-                  type="text"
-                  value={formData.destinationHospital}
-                  onChange={e => setFormData({ ...formData, destinationHospital: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Xasaasiyadda Daawada (Allergies)' : 'Known Allergies'}
-                </label>
-                <input
-                  type="text"
-                  value={formData.allergies}
-                  onChange={e => setFormData({ ...formData, allergies: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Cudurrada Raaga (Chronic Conditions)' : 'Chronic Conditions'}
-                </label>
-                <input
-                  type="text"
-                  value={formData.chronicConditions}
-                  onChange={e => setFormData({ ...formData, chronicConditions: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingPatient(null);
-                  setActiveTab('Patient Registry');
-                }}
-                className="px-5 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800"
-              >
-                {isSo ? 'Jooji' : 'Cancel'}
-              </button>
-              <button
-                type="submit"
-                className={`px-6 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm transition-all flex items-center gap-2 ${
-                  !isOnline ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20' : 'bg-blue-600 hover:bg-blue-700'
-                }`}
-              >
-                {!isOnline && <Database size={14} className="text-amber-200" />}
-                <span>
-                  {editingPatient
-                    ? (!isOnline ? (isSo ? 'Keydi Isbeddelka (Offline Vault)' : 'Save to Offline Vault') : (isSo ? 'Keydi Isbeddelka Bukaanka' : 'Save Patient Updates'))
-                    : (!isOnline ? (isSo ? 'Diiwaan-geli (Offline Queue)' : 'Record Patient (Offline Queue)') : (isSo ? 'Diiwaan-geli Bukaanka Cusub' : 'Register Patient & Queue for Triage'))}
-                </span>
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
         </>
       )}
+
+      {/* MODAL: PATIENT REGISTRY (PORTALED ABOVE HEADER & SIDEBAR WITH PROFILE PHOTO UPLOAD) */}
+      {showPatientFormModal && typeof document !== 'undefined' && createPortal((() => {
+        const previewName = formData.fullName.trim() || (isSo ? 'Bukaanka Cusub' : 'New Patient');
+        const previewAvatar = formData.avatarUrl.trim() || getInitialsAvatar(previewName);
+        const nextPatientCode = editingPatient?.patientCode || `MB-PAT-2026-0${patients.length + 105}`;
+
+        return (
+          <div
+            dir={isAr ? 'rtl' : 'ltr'}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6"
+            onClick={closePatientFormModal}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="patient-registry-modal-title"
+              className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[94dvh] sm:max-h-[90vh] shadow-2xl flex flex-col overflow-hidden"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Sticky Executive Header */}
+              <div className="shrink-0 bg-slate-900 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-800 border border-white/15 overflow-hidden shrink-0 shadow-md">
+                    <img
+                      src={previewAvatar}
+                      alt={previewName}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300">
+                      <span className="font-mono font-semibold text-blue-300 tabular-nums">
+                        {nextPatientCode}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">{formData.bloodGroup}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{formData.priority}</span>
+                    </div>
+                    <h3
+                      id="patient-registry-modal-title"
+                      className="text-base sm:text-xl font-bold text-white tracking-tight truncate mt-0.5"
+                    >
+                      {editingPatient
+                        ? (isSo ? `Cusboonaysii Xogta Bukaanka: ${getPatName(editingPatient)}` : `Update Patient Record: ${getPatName(editingPatient)}`)
+                        : tr(
+                            'Patient Registry & Clinical Intake',
+                            'Diiwaangelinta Bukaanka & Xogta Caafimaadka',
+                            'سجل المرضى والتسجيل السريري',
+                            'የታካሚ መዝገብ እና ክሊኒካዊ ምዝገባ'
+                          )}
+                    </h3>
+                    <p className="text-xs text-slate-400 truncate mt-0.5">
+                      {previewName} · {formData.requiredSpecialty} · {formData.requiredLanguagePair}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={closePatientFormModal}
+                  aria-label={isSo ? 'Xir' : 'Close'}
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors shrink-0 cursor-pointer"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Scrollable Form Body */}
+              <form onSubmit={handleCreateOrUpdatePatient} className="flex-1 min-h-0 flex flex-col">
+                <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/70 dark:bg-slate-950/40">
+                  {!isOnline && (
+                    <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 flex items-start gap-3">
+                      <div className="p-2 rounded-xl bg-amber-500 text-white shrink-0 mt-0.5">
+                        <WifiOff size={16} />
+                      </div>
+                      <div className="flex-1 text-xs">
+                        <div className="font-bold text-amber-900 dark:text-amber-100">
+                          {isSo ? 'Diiwaan-gelinta Internet La\'aanta (Offline Vault Active)' : 'Offline Clinical Recording Active'}
+                        </div>
+                        <p className="mt-0.5 text-amber-700 dark:text-amber-300 leading-relaxed">
+                          {isSo
+                            ? 'Internet-ku hadda waa go\'an yahay. Xogta bukaankan waxaa lagu keydinayaa kaydka qalabkan si toos ahna loo sync-gareeyo marka khadku soo laabto.'
+                            : 'Device is offline. Patient record will be saved in local vault and synced automatically when online.'}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Section 1: Patient Profile Photo & Identity */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <Users size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '1. Patient Profile Photo & Identity',
+                          '1. Sawirka Profile-ka & Aqoonsiga Bukaanka',
+                          '1. الصورة الشخصية وبيانات المريض',
+                          '1. የታካሚ መገለጫ ፎቶ እና መታወቂያ'
+                        )}
+                      </h4>
+                    </div>
+
+                    {/* Profile Photo Upload Dropzone */}
+                    <div
+                      onDragOver={e => e.preventDefault()}
+                      onDrop={e => {
+                        e.preventDefault();
+                        const file = e.dataTransfer.files?.[0];
+                        if (file) processPatientAvatarFile(file);
+                      }}
+                      className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/40 p-4 transition-colors hover:border-blue-400 dark:hover:border-blue-600"
+                    >
+                      <input
+                        ref={patientAvatarInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                        onChange={handlePatientAvatarFileChange}
+                        className="hidden"
+                      />
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                        <div className="flex items-center gap-3.5 shrink-0">
+                          <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 overflow-hidden shadow-xs shrink-0">
+                            <img
+                              src={previewAvatar}
+                              alt="Patient profile preview"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="sm:hidden">
+                            <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                              {isSo ? 'Sawirka Bukaanka' : 'Patient Profile Photo'}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              PNG, JPG, WEBP, SVG
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex-1 min-w-0 w-full space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="hidden sm:block">
+                              <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                                {tr(
+                                  'Patient Profile Photo',
+                                  'Sawirka Profile-ka Bukaanka',
+                                  'الصورة الشخصية للمريض',
+                                  'የታካሚ መገለጫ ፎቶ'
+                                )}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {isSo
+                                  ? 'Soo geli sawirka bukaanka (PNG, JPG, SVG, WEBP — ugu badnaan 5MB) ama geli URL.'
+                                  : 'Drag & drop or upload PNG, JPG, SVG, WEBP (max 5MB), or paste an image URL.'}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => patientAvatarInputRef.current?.click()}
+                                className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <Upload size={14} />
+                                <span>{isSo ? 'Soo Geli Sawir' : 'Upload Photo'}</span>
+                              </button>
+                              {formData.avatarUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFormData(prev => ({ ...prev, avatarUrl: '' }));
+                                    setPatientAvatarUploadError(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <Trash2 size={13} />
+                                  <span>{isSo ? 'Ka Saar' : 'Remove'}</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="relative">
+                            <ImageIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                            <input
+                              type="text"
+                              value={formData.avatarUrl.startsWith('data:') ? '' : formData.avatarUrl}
+                              onChange={e => {
+                                setPatientAvatarUploadError(null);
+                                setFormData(prev => ({ ...prev, avatarUrl: e.target.value }));
+                              }}
+                              placeholder={
+                                formData.avatarUrl.startsWith('data:')
+                                  ? (isSo ? 'Sawirka bukaanka waa la soo geliyay ✓' : 'Uploaded photo ready ✓ (paste URL to replace)')
+                                  : (isSo ? 'Ama halkan ku dheji URL-ka sawirka (https://...)' : 'Optional: paste image URL (https://...)')
+                              }
+                              className="w-full min-h-[36px] pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+
+                          {patientAvatarUploadError && (
+                            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                              {patientAvatarUploadError}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Magaca Buuxa ee Bukaanka *' : 'Patient Full Name *'}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={formData.fullName}
+                          onChange={e => setFormData({ ...formData, fullName: e.target.value })}
+                          placeholder="e.g., Xaaji Cabdikariim Maxamuud"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                            {isSo ? 'Da\'da *' : 'Age *'}
+                          </label>
+                          <input
+                            type="number"
+                            required
+                            min={0}
+                            max={120}
+                            value={formData.age}
+                            onChange={e => setFormData({ ...formData, age: Number(e.target.value) })}
+                            className="w-full min-h-[42px] px-3 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                            {isSo ? 'Jinsiga' : 'Gender'}
+                          </label>
+                          <select
+                            value={formData.gender}
+                            onChange={e => setFormData({ ...formData, gender: e.target.value as 'Male' | 'Female' })}
+                            className="w-full min-h-[42px] px-2.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          >
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                            {isSo ? 'Dhiigga' : 'Blood'}
+                          </label>
+                          <select
+                            value={formData.bloodGroup}
+                            onChange={e => setFormData({ ...formData, bloodGroup: e.target.value })}
+                            className="w-full min-h-[42px] px-2.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          >
+                            {['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map(bg => (
+                              <option key={bg} value={bg}>{bg}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Telefoonka Bukaanka *' : 'Patient Phone *'}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={formData.phone}
+                          onChange={e => setFormData({ ...formData, phone: e.target.value })}
+                          placeholder="+252 61 ..."
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Email-ka (Ikhtiyaari)' : 'Email Address'}
+                        </label>
+                        <input
+                          type="email"
+                          value={formData.email}
+                          onChange={e => setFormData({ ...formData, email: e.target.value })}
+                          placeholder="patient@domain.com"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Lambarka Baasaboorka / Aqoonsiga' : 'Passport / National ID'}
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.passportNumber}
+                          onChange={e => setFormData({ ...formData, passportNumber: e.target.value })}
+                          placeholder="SO-8839201"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Magaalada & Dalka' : 'City / Origin'}
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.city}
+                          onChange={e => setFormData({ ...formData, city: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 2: Family Representative, Specialty & Referral Target */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <Stethoscope size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '2. Triage Allocation, Language & Family Contact',
+                          '2. Takhasuska, Turjumaadda & Xiriirka Qoyska',
+                          '2. التخصص الطبي واللغة وممثل الأسرة',
+                          '2. የህክምና ዘርፍ፣ ቋንቋ እና የቤተሰብ ተጠሪ'
+                        )}
+                      </h4>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Takhasuska Loo Baahan Yahay *' : 'Required Specialty *'}
+                        </label>
+                        <select
+                          value={formData.requiredSpecialty}
+                          onChange={e => setFormData({ ...formData, requiredSpecialty: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                          {SPECIALTIES.map(sp => (
+                            <option key={sp} value={sp}>{sp}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Luuqadda Turjumaadda *' : 'Language Pair *'}
+                        </label>
+                        <select
+                          value={formData.requiredLanguagePair}
+                          onChange={e => setFormData({ ...formData, requiredLanguagePair: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                          {LANGUAGE_PAIRS.map(lp => (
+                            <option key={lp} value={lp}>{lp}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Heerka Mudnaanta (Priority)' : 'Clinical Triage Priority'}
+                        </label>
+                        <select
+                          value={formData.priority}
+                          onChange={e => setFormData({ ...formData, priority: e.target.value as TriagePriority })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                          <option value="Routine">Routine</option>
+                          <option value="Urgent">Urgent</option>
+                          <option value="Emergency">Emergency</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Cisbitaalka Loo Gudbinayo' : 'Target Referral Hospital'}
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.destinationHospital}
+                          onChange={e => setFormData({ ...formData, destinationHospital: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Xiriirka Gurmadka (Qoyska)' : 'Emergency Family Representative'}
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.emergencyContactName}
+                          onChange={e => setFormData({ ...formData, emergencyContactName: e.target.value })}
+                          placeholder="Name & Relationship"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Telefoonka Qoyska / Gurmadka' : 'Emergency Contact Phone'}
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.emergencyContactPhone}
+                          onChange={e => setFormData({ ...formData, emergencyContactPhone: e.target.value })}
+                          placeholder="+252 61 ..."
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 3: Clinical Presentation, Vitals & Medical History */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <ClipboardList size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '3. Clinical Complaint, Vitals & Medical History',
+                          '3. Cabashada Caafimaad, Vitals & Taariikhda Bukaanka',
+                          '3. الشكوى الرئيسية والعلامات الحيوية والتاريخ المرضي',
+                          '3. ዋናው ቅሬታ፣ የህይወት ምልክቶች እና የህክምና ታሪክ'
+                        )}
+                      </h4>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Cabashada Ugu Weyn (Chief Complaint) *' : 'Chief Medical Complaint *'}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={formData.chiefComplaint}
+                          onChange={e => setFormData({ ...formData, chiefComplaint: e.target.value })}
+                          placeholder="e.g., Severe retrosternal chest pain radiating to left arm"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Calaamadaha Nololeed (Baseline Vitals)' : 'Baseline Vital Signs'}
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.vitalSignsSummary}
+                          onChange={e => setFormData({ ...formData, vitalSignsSummary: e.target.value })}
+                          placeholder="BP 130/85 mmHg, HR 82 bpm, SpO2 98%, Temp 36.7°C"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Xasaasiyadda Daawada (Allergies)' : 'Known Allergies'}
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.allergies}
+                          onChange={e => setFormData({ ...formData, allergies: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Cudurrada Raaga (Chronic Conditions)' : 'Chronic Conditions'}
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.chronicConditions}
+                          onChange={e => setFormData({ ...formData, chronicConditions: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                        {isSo ? 'Faahfaahinta Taariikhda Caafimaadka (Clinical Dossier Summary)' : 'Detailed Clinical History & Referral Summary'}
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={formData.clinicalSummary}
+                        onChange={e => setFormData({ ...formData, clinicalSummary: e.target.value })}
+                        placeholder="Summarize imaging findings, prior interventions, comorbidities, and referral objectives..."
+                        className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"
+                      />
+                    </div>
+                  </section>
+                </div>
+
+                {/* Sticky Modal Footer */}
+                <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                  <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">
+                    {isSo ? '* Meelaha xiddigta leh waa khasab' : '* Required clinical intake fields'}
+                  </span>
+                  <div className="flex items-center justify-end gap-2.5 w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={closePatientFormModal}
+                      className="min-h-[42px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                    >
+                      {isSo ? 'Jooji' : 'Cancel'}
+                    </button>
+                    <button
+                      type="submit"
+                      className={`min-h-[42px] px-6 py-2 rounded-xl text-xs font-bold text-white shadow-sm transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+                        !isOnline ? 'bg-amber-600 hover:bg-amber-700' : 'bg-blue-600 hover:bg-blue-700'
+                      }`}
+                    >
+                      {!isOnline && <Database size={14} className="text-amber-200" />}
+                      <span>
+                        {editingPatient
+                          ? (!isOnline ? (isSo ? 'Keydi Isbeddelka (Offline Vault)' : 'Save to Offline Vault') : (isSo ? 'Keydi Isbeddelka Bukaanka' : 'Save Patient Updates'))
+                          : (!isOnline ? (isSo ? 'Diiwaan-geli (Offline Queue)' : 'Record Patient (Offline Queue)') : (isSo ? 'Diiwaan-geli Bukaanka Cusub' : 'Register Patient & Queue for Triage'))}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })(), document.body)}
 
       {/* FULL PAGE VIEW: COMPREHENSIVE PATIENT DOSSIER */}
       {selectedPatient && !triagePatient && (() => {

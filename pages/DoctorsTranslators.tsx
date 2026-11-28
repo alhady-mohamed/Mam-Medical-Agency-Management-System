@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import {
   Stethoscope,
@@ -22,7 +23,9 @@ import {
   History,
   Copy,
   RotateCcw,
-  AlertTriangle
+  AlertTriangle,
+  Upload,
+  Image as ImageIcon
 } from 'lucide-react';
 import { useData } from '../services/dataService';
 import { MedicalTranslator, DiagnosticReport, Patient } from '../types';
@@ -156,8 +159,11 @@ export const DoctorsTranslators: React.FC = () => {
 
 
   // Add / Edit Translator Form State
+  const [avatarUploadError, setAvatarUploadError] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [transForm, setTransForm] = useState({
     fullName: '',
+    avatarUrl: '',
     certificationNumber: 'CMI-SO-2025-88',
     certificationLevel: 'Certified Medical Interpreter (CMI)',
     languagePairs: 'Somali <-> Turkish, Somali <-> English',
@@ -170,12 +176,93 @@ export const DoctorsTranslators: React.FC = () => {
     status: 'Available' as MedicalTranslator['status']
   });
 
+  useEffect(() => {
+    if (!showTranslatorFormModal && !viewingTranslator) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showTranslatorFormModal) {
+          setShowTranslatorFormModal(false);
+          setEditingTranslator(null);
+          setAvatarUploadError(null);
+        } else if (viewingTranslator) {
+          setViewingTranslator(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showTranslatorFormModal, viewingTranslator]);
 
+  const processAvatarFile = (file: File) => {
+    setAvatarUploadError(null);
+    if (!file.type.startsWith('image/')) {
+      setAvatarUploadError(
+        isSo
+          ? 'Fadlan dooro fayl sawir ah (PNG, JPG, SVG, WEBP).'
+          : 'Please select a valid image file (PNG, JPG, SVG, or WEBP).'
+      );
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setAvatarUploadError(
+        isSo
+          ? 'Cabirka sawirku wuxuu ka weyn yahay 5MB. Fadlan dooro mid yar.'
+          : 'Image exceeds 5MB limit. Please choose a smaller photo.'
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!result) return;
+      if (file.type === 'image/svg+xml' && result.length < 180000) {
+        setTransForm(prev => ({ ...prev, avatarUrl: result }));
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 256;
+        const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+        const width = Math.max(1, Math.round((img.width || maxDim) * scale));
+        const height = Math.max(1, Math.round((img.height || maxDim) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setTransForm(prev => ({ ...prev, avatarUrl: result }));
+          return;
+        }
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        setTransForm(prev => ({ ...prev, avatarUrl: canvas.toDataURL('image/jpeg', 0.88) }));
+      };
+      img.onerror = () => {
+        setTransForm(prev => ({ ...prev, avatarUrl: result }));
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processAvatarFile(file);
+    e.target.value = '';
+  };
+
+  const closeTranslatorFormModal = () => {
+    setShowTranslatorFormModal(false);
+    setEditingTranslator(null);
+    setAvatarUploadError(null);
+  };
 
   const openNewTranslatorModal = () => {
     setEditingTranslator(null);
+    setAvatarUploadError(null);
     setTransForm({
       fullName: '',
+      avatarUrl: '',
       certificationNumber: 'CMI-SO-2025-88',
       certificationLevel: 'Certified Medical Interpreter (CMI)',
       languagePairs: 'Somali <-> Turkish, Somali <-> English',
@@ -190,20 +277,22 @@ export const DoctorsTranslators: React.FC = () => {
     setShowTranslatorFormModal(true);
   };
 
-  const openEditTranslatorModal = (tr: MedicalTranslator) => {
-    setEditingTranslator(tr);
+  const openEditTranslatorModal = (trItem: MedicalTranslator) => {
+    setEditingTranslator(trItem);
+    setAvatarUploadError(null);
     setTransForm({
-      fullName: getTransName(tr),
-      certificationNumber: getTransCert(tr),
-      certificationLevel: tr.certificationLevel || 'Certified Medical Interpreter (CMI)',
-      languagePairs: (tr.languagePairs || []).join(', '),
-      medicalDomains: (tr.medicalDomains || ['Cardiology', 'Oncology', 'Radiology']).join(', '),
-      email: tr.email || '',
-      phone: tr.phone || '',
-      ratePerWord: tr.ratePerWord ?? 0.08,
-      consultationRate: tr.consultationRate ?? tr.ratePerConsult ?? 45,
-      completedTranslations: tr.completedTranslations ?? tr.completedCases ?? 18,
-      status: tr.status || 'Available'
+      fullName: getTransName(trItem),
+      avatarUrl: trItem.avatarUrl || '',
+      certificationNumber: getTransCert(trItem),
+      certificationLevel: trItem.certificationLevel || 'Certified Medical Interpreter (CMI)',
+      languagePairs: (trItem.languagePairs || []).join(', '),
+      medicalDomains: (trItem.medicalDomains || ['Cardiology', 'Oncology', 'Radiology']).join(', '),
+      email: trItem.email || '',
+      phone: trItem.phone || '',
+      ratePerWord: trItem.ratePerWord ?? 0.08,
+      consultationRate: trItem.consultationRate ?? trItem.ratePerConsult ?? 45,
+      completedTranslations: trItem.completedTranslations ?? trItem.completedCases ?? 18,
+      status: trItem.status || 'Available'
     });
     setShowTranslatorFormModal(true);
   };
@@ -289,27 +378,30 @@ export const DoctorsTranslators: React.FC = () => {
     e.preventDefault();
     if (!transForm.fullName.trim()) return;
 
+    const cleanName = transForm.fullName.trim();
+    const resolvedAvatar = transForm.avatarUrl.trim() || getInitialsAvatar(cleanName);
+
     if (editingTranslator) {
       const updatedTr: MedicalTranslator = {
         ...editingTranslator,
-        fullName: transForm.fullName,
-        certificationNumber: transForm.certificationNumber,
-        certificationLevel: transForm.certificationLevel,
+        fullName: cleanName,
+        avatarUrl: resolvedAvatar,
+        certificationNumber: transForm.certificationNumber.trim(),
+        certificationLevel: transForm.certificationLevel.trim(),
         languagePairs: transForm.languagePairs.split(',').map(s => s.trim()).filter(Boolean),
         medicalDomains: transForm.medicalDomains.split(',').map(s => s.trim()).filter(Boolean),
-        email: transForm.email,
-        phone: transForm.phone,
-        ratePerWord: Number(transForm.ratePerWord),
-        consultationRate: Number(transForm.consultationRate),
-        completedTranslations: Number(transForm.completedTranslations),
+        email: transForm.email.trim(),
+        phone: transForm.phone.trim(),
+        ratePerWord: Number(transForm.ratePerWord) || 0,
+        consultationRate: Number(transForm.consultationRate) || 0,
+        completedTranslations: Number(transForm.completedTranslations) || 0,
         status: transForm.status
       };
       updateTranslator(updatedTr);
       if (viewingTranslator?.id === updatedTr.id) {
         setViewingTranslator(updatedTr);
       }
-      setShowTranslatorFormModal(false);
-      setEditingTranslator(null);
+      closeTranslatorFormModal();
       addNotification({
         title: isSo ? 'Xogta Turjubaanka Waa La Cusboonaysiiyay' : 'Medical Interpreter Updated',
         message: `${updatedTr.fullName} (${updatedTr.certificationNumber}) profile updated.`,
@@ -320,21 +412,21 @@ export const DoctorsTranslators: React.FC = () => {
       const newTr: MedicalTranslator = {
         id: `TRN-${nextNum}`,
         translatorCode: `TR-MB-${nextNum}`,
-        fullName: transForm.fullName,
-        certificationNumber: transForm.certificationNumber,
-        certificationLevel: transForm.certificationLevel,
+        fullName: cleanName,
+        certificationNumber: transForm.certificationNumber.trim(),
+        certificationLevel: transForm.certificationLevel.trim(),
         languagePairs: transForm.languagePairs.split(',').map(s => s.trim()).filter(Boolean),
         medicalDomains: transForm.medicalDomains.split(',').map(s => s.trim()).filter(Boolean),
-        email: transForm.email,
-        phone: transForm.phone,
-        ratePerWord: Number(transForm.ratePerWord),
-        consultationRate: Number(transForm.consultationRate),
-        completedTranslations: Number(transForm.completedTranslations),
+        email: transForm.email.trim(),
+        phone: transForm.phone.trim(),
+        ratePerWord: Number(transForm.ratePerWord) || 0,
+        consultationRate: Number(transForm.consultationRate) || 0,
+        completedTranslations: Number(transForm.completedTranslations) || 0,
         status: transForm.status,
-        avatarUrl: getInitialsAvatar(transForm.fullName)
+        avatarUrl: resolvedAvatar
       };
       addTranslator(newTr);
-      setShowTranslatorFormModal(false);
+      closeTranslatorFormModal();
       addNotification({
         title: isSo ? 'Turjubaan Caafimaad Waa Lagu Daray' : 'Medical Interpreter Added',
         message: `${newTr.fullName} (${newTr.certificationNumber}) added to registry.`,
@@ -1126,15 +1218,19 @@ export const DoctorsTranslators: React.FC = () => {
 
 
 
-      {/* MODAL: COMPREHENSIVE MEDICAL TRANSLATOR DOSSIER VIEW */}
-      {viewingTranslator && (() => {
+      {/* MODAL: COMPREHENSIVE MEDICAL TRANSLATOR DOSSIER VIEW (Portaled above Header & Sidebar) */}
+      {viewingTranslator && typeof document !== 'undefined' && createPortal((() => {
         const trName = getTransName(viewingTranslator);
         const trCert = getTransCert(viewingTranslator);
         const { trPatients, trAppointments, trReports, resolvedCases } = getTranslatorRecords(viewingTranslator);
 
         return (
           <div
-            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
+            dir={isAr ? 'rtl' : 'ltr'}
+            role="dialog"
+            aria-modal="true"
+            aria-label={trName}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-hidden animate-in fade-in duration-150"
             onClick={() => setViewingTranslator(null)}
           >
             <div
@@ -1414,185 +1510,404 @@ export const DoctorsTranslators: React.FC = () => {
             </div>
           </div>
         );
-      })()}
+      })(), document.body)}
 
+      {/* MODAL: ADD OR EDIT TRANSLATOR (Portaled above Header & Sidebar) */}
+      {showTranslatorFormModal && typeof document !== 'undefined' && createPortal((() => {
+        const previewAvatar = transForm.avatarUrl.trim() || getInitialsAvatar(transForm.fullName.trim() || 'Interpreter');
+        const interpreterCodeLabel = editingTranslator?.translatorCode || `TR-MB-${translators.length + 305}`;
 
-
-      {/* MODAL: ADD OR EDIT TRANSLATOR */}
-      {showTranslatorFormModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 mb-4">
-              <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                {editingTranslator
-                  ? (isSo ? 'Wax ka beddel Xogta Turjubaanka' : 'Edit Medical Interpreter Profile')
-                  : (isSo ? 'Ku Dar Turjubaan Caafimaad Cusub' : 'Register Certified Medical Interpreter')}
-              </h3>
-              <button
-                onClick={() => {
-                  setShowTranslatorFormModal(false);
-                  setEditingTranslator(null);
-                }}
-                className="text-slate-400 hover:text-slate-700"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveTranslator} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Magaca Turjubaanka oo Dhamaystiran *' : 'Full Name *'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={transForm.fullName}
-                  onChange={e => setTransForm({ ...transForm, fullName: e.target.value })}
-                  placeholder="Ustaad Sharmaarke Cabdi"
-                  className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+        return (
+          <div
+            dir={isAr ? 'rtl' : 'ltr'}
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingTranslator ? `Edit ${getTransName(editingTranslator)}` : 'Register Certified Medical Interpreter'}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-2 sm:p-5 overflow-hidden animate-in fade-in duration-150"
+            onClick={closeTranslatorFormModal}
+          >
+            <div
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full max-h-[92vh] shadow-2xl flex flex-col overflow-hidden relative"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Sticky Executive Modal Header */}
+              <div className="shrink-0 bg-slate-900 dark:bg-slate-950 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 relative overflow-hidden">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-purple-500/20 blur-3xl"
                 />
-              </div>
+                <div className="relative flex items-start sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1 pr-10 sm:pr-0">
+                    <img
+                      src={previewAvatar}
+                      alt={transForm.fullName || 'Interpreter'}
+                      className="w-12 h-12 rounded-xl object-cover border border-white/20 bg-slate-800 shrink-0 shadow-sm"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                        <span className="font-mono font-bold text-purple-300 tabular-nums">
+                          {interpreterCodeLabel}
+                        </span>
+                        <span aria-hidden="true" className="text-slate-600">·</span>
+                        <span className="text-slate-300">
+                          {editingTranslator
+                            ? tr('Update Interpreter Profile', 'Cusboonaysii Xogta Turjubaanka', 'تحديث ملف المترجم', 'የተርጓሚ መረጃ አድስ')
+                            : tr('Interpreter Registry', 'Diiwaangelinta Turjubaanka Cusub', 'سجل المترجمين الطبيين', 'የተርጓሚ መመዝገቢያ')}
+                        </span>
+                      </div>
+                      <h3 className="text-base sm:text-xl font-bold text-white mt-0.5 truncate">
+                        {editingTranslator
+                          ? tr(`Edit: ${getTransName(editingTranslator)}`, `Wax ka beddel: ${getTransName(editingTranslator)}`, `تعديل: ${getTransName(editingTranslator)}`, `አርትዕ: ${getTransName(editingTranslator)}`)
+                          : tr('Register Certified Medical Interpreter', 'Ku Dar Turjubaan Caafimaad Cusub', 'تسجيل مترجم طبي معتمد', 'አዲስ የህክምና ተርጓሚ ይመዝግቡ')}
+                      </h3>
+                    </div>
+                  </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Lambarka Shahaadada (CMI)' : 'CMI License Number'}
-                  </label>
-                  <input
-                    type="text"
-                    value={transForm.certificationNumber}
-                    onChange={e => setTransForm({ ...transForm, certificationNumber: e.target.value })}
-                    className="w-full px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Heerka Shahaadada' : 'Certification Level'}
-                  </label>
-                  <input
-                    type="text"
-                    value={transForm.certificationLevel}
-                    onChange={e => setTransForm({ ...transForm, certificationLevel: e.target.value })}
-                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Lammaanaha Luuqadaha (ku kala saar hakad)' : 'Language Pairs (comma-separated)'}
-                </label>
-                <input
-                  type="text"
-                  value={transForm.languagePairs}
-                  onChange={e => setTransForm({ ...transForm, languagePairs: e.target.value })}
-                  className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Qaybaha Caafimaadka (Medical Domains)' : 'Specialized Medical Domains'}
-                </label>
-                <input
-                  type="text"
-                  value={transForm.medicalDomains}
-                  onChange={e => setTransForm({ ...transForm, medicalDomains: e.target.value })}
-                  className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Telefoonka' : 'Phone Number'}
-                  </label>
-                  <input
-                    type="text"
-                    value={transForm.phone}
-                    onChange={e => setTransForm({ ...transForm, phone: e.target.value })}
-                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Email-ka' : 'Email Address'}
-                  </label>
-                  <input
-                    type="email"
-                    value={transForm.email}
-                    onChange={e => setTransForm({ ...transForm, email: e.target.value })}
-                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Khidmadda Ballanta ($)' : 'Consult Rate ($)'}
-                  </label>
-                  <input
-                    type="number"
-                    value={transForm.consultationRate}
-                    onChange={e => setTransForm({ ...transForm, consultationRate: Number(e.target.value) })}
-                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Qiimaha Ereyga ($)' : 'Rate / Word ($)'}
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={transForm.ratePerWord}
-                    onChange={e => setTransForm({ ...transForm, ratePerWord: Number(e.target.value) })}
-                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Xaaladda' : 'Status'}
-                  </label>
-                  <select
-                    value={transForm.status}
-                    onChange={e => setTransForm({ ...transForm, status: e.target.value as MedicalTranslator['status'] })}
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+                  <button
+                    type="button"
+                    onClick={closeTranslatorFormModal}
+                    aria-label={isSo ? 'Xir' : 'Close'}
+                    title={isSo ? 'Xir (Esc)' : 'Close (Esc)'}
+                    className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
                   >
-                    <option value="Available">Available</option>
-                    <option value="In Live Consult">In Live Consult</option>
-                    <option value="Translating Dossier">Translating Dossier</option>
-                    <option value="On Leave">On Leave</option>
-                  </select>
+                    <X size={17} />
+                  </button>
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowTranslatorFormModal(false);
-                    setEditingTranslator(null);
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                >
-                  {isSo ? 'Jooji' : 'Cancel'}
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-sm"
-                >
-                  {editingTranslator
-                    ? (isSo ? 'Keydi Isbeddelka' : 'Save Changes')
-                    : (isSo ? 'Keydi Turjubaanka' : 'Save Interpreter')}
-                </button>
-              </div>
-            </form>
+              {/* Scrollable Form Body */}
+              <form onSubmit={handleSaveTranslator} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/70 dark:bg-slate-950/40">
+                  {/* Section 1: Profile Photo Upload & Identity */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                        <Award size={15} />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('1. Profile Photo & CMI Credentials', '1. Sawirka Profile-ka & Shahaadada CMI', '1. الصورة الشخصية والشهادة المهنية', '1. የመገለጫ ፎቶ እና ማረጋገጫ')}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {isSo
+                            ? 'Soo geli sawirka turjubaanka, magaca oo buuxa, iyo lambarka shahaadada.'
+                            : 'Upload an interpreter headshot, full legal name, and CMI certification details.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Profile Photo Upload Dropzone */}
+                    <div
+                      onDragOver={e => e.preventDefault()}
+                      onDrop={e => {
+                        e.preventDefault();
+                        const file = e.dataTransfer.files?.[0];
+                        if (file) processAvatarFile(file);
+                      }}
+                      className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/40 p-4 transition-colors hover:border-purple-400 dark:hover:border-purple-600"
+                    >
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                        onChange={handleAvatarFileChange}
+                        className="hidden"
+                      />
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                        <div className="flex items-center gap-3.5 shrink-0">
+                          <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 overflow-hidden shadow-xs shrink-0">
+                            <img
+                              src={previewAvatar}
+                              alt="Interpreter profile preview"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="sm:hidden">
+                            <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                              {isSo ? 'Sawirka Profile-ka' : 'Interpreter Photo'}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              PNG, JPG, WEBP
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex-1 min-w-0 w-full space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="hidden sm:block">
+                              <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                                {tr('Interpreter Profile Photo', 'Sawirka Profile-ka Turjubaanka', 'الصورة الشخصية للمترجم', 'የተርጓሚ መገለጫ ፎቶ')}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {isSo
+                                  ? 'Soo geli sawir (PNG, JPG, SVG, WEBP — ugu badnaan 5MB) ama geli URL.'
+                                  : 'Drag & drop or upload PNG, JPG, SVG, WEBP (max 5MB), or paste a photo URL.'}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => avatarInputRef.current?.click()}
+                                className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-slate-900 dark:bg-purple-600 hover:bg-slate-800 dark:hover:bg-purple-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                              >
+                                <Upload size={14} />
+                                <span>{isSo ? 'Soo Geli Sawir' : 'Upload Photo'}</span>
+                              </button>
+                              {transForm.avatarUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTransForm(prev => ({ ...prev, avatarUrl: '' }));
+                                    setAvatarUploadError(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                  <Trash2 size={13} />
+                                  <span>{isSo ? 'Ka Saar' : 'Remove'}</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="relative">
+                            <ImageIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                            <input
+                              type="text"
+                              value={transForm.avatarUrl.startsWith('data:') ? '' : transForm.avatarUrl}
+                              onChange={e => {
+                                setAvatarUploadError(null);
+                                setTransForm(prev => ({ ...prev, avatarUrl: e.target.value }));
+                              }}
+                              placeholder={
+                                transForm.avatarUrl.startsWith('data:')
+                                  ? (isSo ? 'Sawirka profile-ka waa la soo geliyay ✓' : 'Uploaded photo ready ✓ (paste URL to replace)')
+                                  : (isSo ? 'Ama halkan ku dheji URL-ka sawirka (https://...)' : 'Optional: paste image URL (https://...)')
+                              }
+                              className="w-full min-h-[36px] pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                            />
+                          </div>
+
+                          {avatarUploadError && (
+                            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                              {avatarUploadError}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                      <div className="sm:col-span-2 lg:col-span-1">
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Magaca Oo Dhamaystiran *' : 'Full Name *'}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={transForm.fullName}
+                          onChange={e => setTransForm({ ...transForm, fullName: e.target.value })}
+                          placeholder="Ustaad Sharmaarke Cabdi"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Lambarka Shahaadada (CMI)' : 'CMI License Number'}
+                        </label>
+                        <input
+                          type="text"
+                          value={transForm.certificationNumber}
+                          onChange={e => setTransForm({ ...transForm, certificationNumber: e.target.value })}
+                          placeholder="CMI-SO-2025-88"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Heerka Shahaadada' : 'Certification Level'}
+                        </label>
+                        <input
+                          type="text"
+                          value={transForm.certificationLevel}
+                          onChange={e => setTransForm({ ...transForm, certificationLevel: e.target.value })}
+                          placeholder="Certified Medical Interpreter (CMI)"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 2: Languages, Medical Domains & Contact */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <Languages size={15} />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('2. Languages, Clinical Domains & Contact', '2. Luuqadaha, Qaybaha Caafimaadka & Xiriirka', '2. اللغات والتخصصات الطبية والتواصل', '2. ቋንቋዎች፣ የህክምና ዘርፎች እና አድራሻ')}
+                        </h4>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Lammaanaha Luuqadaha (ku kala saar hakad)' : 'Language Pairs (comma-separated)'}
+                        </label>
+                        <input
+                          type="text"
+                          value={transForm.languagePairs}
+                          onChange={e => setTransForm({ ...transForm, languagePairs: e.target.value })}
+                          placeholder="Somali <-> Turkish, Somali <-> English"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Qaybaha Caafimaadka (Medical Domains)' : 'Specialized Medical Domains'}
+                        </label>
+                        <input
+                          type="text"
+                          value={transForm.medicalDomains}
+                          onChange={e => setTransForm({ ...transForm, medicalDomains: e.target.value })}
+                          placeholder="Cardiology, Oncology, Radiology"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Telefoonka' : 'Phone Number'}
+                        </label>
+                        <input
+                          type="text"
+                          value={transForm.phone}
+                          onChange={e => setTransForm({ ...transForm, phone: e.target.value })}
+                          placeholder="+252 61 ..."
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Email-ka' : 'Email Address'}
+                        </label>
+                        <input
+                          type="email"
+                          value={transForm.email}
+                          onChange={e => setTransForm({ ...transForm, email: e.target.value })}
+                          placeholder="interpreter@medibridge.org"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 3: Compensation Rates & Availability */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <Activity size={15} />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('3. Rates, Case Experience & Availability', '3. Khidmadda, Kiisaska & Xaaladda', '3. التعرفة المالية والحالة', '3. የክፍያ ተመን እና ሁኔታ')}
+                        </h4>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Khidmadda Ballanta ($)' : 'Consult Rate ($)'}
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={transForm.consultationRate}
+                          onChange={e => setTransForm({ ...transForm, consultationRate: Number(e.target.value) })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Qiimaha Ereyga ($)' : 'Rate / Word ($)'}
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={transForm.ratePerWord}
+                          onChange={e => setTransForm({ ...transForm, ratePerWord: Number(e.target.value) })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Kiisaska La Turjumay' : 'Completed Cases'}
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={transForm.completedTranslations}
+                          onChange={e => setTransForm({ ...transForm, completedTranslations: Number(e.target.value) })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Xaaladda' : 'Status'}
+                        </label>
+                        <select
+                          value={transForm.status}
+                          onChange={e => setTransForm({ ...transForm, status: e.target.value as MedicalTranslator['status'] })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        >
+                          <option value="Available">Available</option>
+                          <option value="In Live Consult">In Live Consult</option>
+                          <option value="Translating Dossier">Translating Dossier</option>
+                          <option value="On Leave">On Leave</option>
+                        </select>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+
+                {/* Sticky Modal Footer */}
+                <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                  <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">
+                    {isSo ? '* Meelaha xiddigta leh waa khasab' : '* Required interpreter fields'}
+                  </span>
+                  <div className="flex items-center justify-end gap-2.5 w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={closeTranslatorFormModal}
+                      className="min-h-[42px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                    >
+                      {isSo ? 'Jooji' : 'Cancel'}
+                    </button>
+                    <button
+                      type="submit"
+                      className="min-h-[42px] px-6 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {editingTranslator
+                        ? (isSo ? 'Keydi Isbeddelka' : 'Save Changes')
+                        : (isSo ? 'Keydi Turjubaanka' : 'Save Interpreter')}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })(), document.body)}
     </div>
   );
 };

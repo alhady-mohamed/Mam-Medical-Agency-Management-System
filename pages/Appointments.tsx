@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import {
   Calendar,
@@ -19,7 +20,10 @@ import {
   MapPin,
   Phone,
   HeartPulse,
-  Edit3
+  Edit3,
+  Upload,
+  Image as ImageIcon,
+  ClipboardList
 } from 'lucide-react';
 import { useData } from '../services/dataService';
 import { Appointment, PrescriptionItem, Patient, MedicalDoctor, MedicalTranslator } from '../types';
@@ -114,18 +118,124 @@ export const Appointments: React.FC = () => {
   });
 
   // New Clinical Encounter / Treatment Care Form State
+  const [avatarUploadError, setAvatarUploadError] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [newAptForm, setNewAptForm] = useState({
     patientId: patients[0]?.id || '',
     doctorId: doctors[0]?.id || '',
     translatorId: translators[0]?.id || '',
+    avatarUrl: '',
     date: new Date().toISOString().split('T')[0],
     time: '10:30 AM',
+    durationMinutes: 45,
+    status: 'Scheduled' as Appointment['status'],
     type: 'Diagnostic Workup & Clinical Evaluation' as Appointment['type'],
     clinicalScope: 'Diagnostic Workup' as NonNullable<Appointment['clinicalScope']>,
     treatmentPlanSummary: '',
     followUpTimeline: 'Weekly follow-up and monitoring',
-    roomOrLink: 'Medi-Bridge Hospital Wing A / Diagnostic Suite #2'
+    roomOrLink: 'Medi-Bridge Hospital Wing A / Diagnostic Suite #2',
+    notes: ''
   });
+
+  useEffect(() => {
+    if (!showNewModal && !viewingAppointment) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showNewModal) {
+          setShowNewModal(false);
+          setAvatarUploadError(null);
+        } else if (viewingAppointment) {
+          setViewingAppointment(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showNewModal, viewingAppointment]);
+
+  const processAvatarFile = (file: File) => {
+    setAvatarUploadError(null);
+    if (!file.type.startsWith('image/')) {
+      setAvatarUploadError(
+        isSo
+          ? 'Fadlan dooro fayl sawir ah (PNG, JPG, SVG, WEBP).'
+          : 'Please select a valid image file (PNG, JPG, SVG, or WEBP).'
+      );
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setAvatarUploadError(
+        isSo
+          ? 'Cabirka sawirku wuxuu ka weyn yahay 5MB. Fadlan dooro mid yar.'
+          : 'Image exceeds 5MB limit. Please choose a smaller photo.'
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!result) return;
+      if (file.type === 'image/svg+xml' && result.length < 180000) {
+        setNewAptForm(prev => ({ ...prev, avatarUrl: result }));
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 256;
+        const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+        const width = Math.max(1, Math.round((img.width || maxDim) * scale));
+        const height = Math.max(1, Math.round((img.height || maxDim) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setNewAptForm(prev => ({ ...prev, avatarUrl: result }));
+          return;
+        }
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        setNewAptForm(prev => ({ ...prev, avatarUrl: canvas.toDataURL('image/jpeg', 0.88) }));
+      };
+      img.onerror = () => {
+        setNewAptForm(prev => ({ ...prev, avatarUrl: result }));
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processAvatarFile(file);
+    e.target.value = '';
+  };
+
+  const openNewAppointmentModal = () => {
+    setAvatarUploadError(null);
+    setNewAptForm({
+      patientId: patients[0]?.id || '',
+      doctorId: doctors[0]?.id || '',
+      translatorId: translators[0]?.id || '',
+      avatarUrl: '',
+      date: new Date().toISOString().split('T')[0],
+      time: '10:30 AM',
+      durationMinutes: 45,
+      status: 'Scheduled',
+      type: 'Diagnostic Workup & Clinical Evaluation',
+      clinicalScope: 'Diagnostic Workup',
+      treatmentPlanSummary: '',
+      followUpTimeline: 'Weekly follow-up and monitoring',
+      roomOrLink: 'Medi-Bridge Hospital Wing A / Diagnostic Suite #2',
+      notes: ''
+    });
+    setShowNewModal(true);
+  };
+
+  const closeNewModal = () => {
+    setShowNewModal(false);
+    setAvatarUploadError(null);
+  };
 
   const handleSelectAppointmentForConsult = (apt: Appointment) => {
     setSelectedAptId(apt.id);
@@ -196,37 +306,41 @@ export const Appointments: React.FC = () => {
 
   const handleCreateAppointment = (e: React.FormEvent) => {
     e.preventDefault();
-    const pat = patients.find(p => p.id === newAptForm.patientId);
-    const doc = doctors.find(d => d.id === newAptForm.doctorId);
-    const tr = translators.find(t => t.id === newAptForm.translatorId);
+    const pat = patients.find(p => p.id === newAptForm.patientId) || patients[0];
+    const doc = doctors.find(d => d.id === newAptForm.doctorId) || doctors[0];
+    const trMatch = translators.find(t => t.id === newAptForm.translatorId);
     if (!pat || !doc) return;
 
     const nextNum = appointments.length + 505;
+    const trimmedAvatar = newAptForm.avatarUrl.trim();
     const created: Appointment = {
-      id: `APT-${nextNum}`,
+      id: `APT-${nextNum}-${Date.now().toString().slice(-4)}`,
       appointmentCode: `APT-2025-0${nextNum}`,
       patientId: pat.id,
       patientName: getPatName(pat),
       doctorId: doc.id,
       doctorName: getDocName(doc),
       specialty: doc.specialty,
-      translatorId: tr?.id,
-      translatorName: tr ? getTransName(tr) : undefined,
+      ...(trMatch ? { translatorId: trMatch.id, translatorName: getTransName(trMatch) } : {}),
+      ...(trMatch?.languagePairs?.length ? { languagePair: trMatch.languagePairs[0] } : {}),
       date: newAptForm.date,
       time: newAptForm.time,
+      durationMinutes: Number(newAptForm.durationMinutes) || 45,
       type: newAptForm.type,
       clinicalScope: newAptForm.clinicalScope,
-      treatmentPlanSummary: newAptForm.treatmentPlanSummary,
-      followUpTimeline: newAptForm.followUpTimeline,
-      status: 'Scheduled',
-      roomOrLink: newAptForm.roomOrLink,
-      doctorDigitalStamp: doc.digitalStampCode,
+      treatmentPlanSummary: newAptForm.treatmentPlanSummary.trim(),
+      followUpTimeline: newAptForm.followUpTimeline.trim(),
+      status: newAptForm.status,
+      roomOrLink: newAptForm.roomOrLink.trim() || 'Medi-Bridge Tele-Consult',
+      doctorDigitalStamp: doc.digitalStampCode || 'STAMP-MB-VERIFIED',
       prescriptions: [],
       consultationFee: doc.consultationFee,
-      medicalCareFee: doc.consultationFee
+      medicalCareFee: doc.consultationFee,
+      ...(trimmedAvatar ? { avatarUrl: trimmedAvatar } : {}),
+      ...(newAptForm.notes.trim() ? { notes: newAptForm.notes.trim() } : {})
     };
     addAppointment(created);
-    setShowNewModal(false);
+    closeNewModal();
     addNotification({
       title: isSo ? 'Daryeel Caafimaad / Ballan Cusub Waa La Diiwaan-geliyay' : 'Clinical Encounter & Care Scheduled',
       message: `${created.patientName} with ${created.doctorName} — ${created.type}`,
@@ -345,8 +459,9 @@ export const Appointments: React.FC = () => {
 
               {perms.write && (
                 <button
-                  onClick={() => setShowNewModal(true)}
-                  className="flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm"
+                  type="button"
+                  onClick={openNewAppointmentModal}
+                  className="flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap"
                 >
                   <Plus size={15} />
                   <span>{isSo ? 'Qabo Ballan Cusub' : 'Book Appointment'}</span>
@@ -389,7 +504,7 @@ export const Appointments: React.FC = () => {
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-2.5">
                           <img
-                            src={matchedPat?.avatarUrl || getInitialsAvatar(apt.patientName)}
+                            src={apt.avatarUrl || matchedPat?.avatarUrl || getInitialsAvatar(apt.patientName)}
                             alt={apt.patientName}
                             className="w-8 h-8 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                           />
@@ -891,7 +1006,7 @@ export const Appointments: React.FC = () => {
       )}
 
       {/* MODAL: COMPREHENSIVE APPOINTMENT DOSSIER VIEW */}
-      {viewingAppointment && (() => {
+      {viewingAppointment && typeof document !== 'undefined' && createPortal((() => {
         const matchedPat = patients.find(
           p => p.id === viewingAppointment.patientId || getPatName(p) === viewingAppointment.patientName
         );
@@ -903,26 +1018,36 @@ export const Appointments: React.FC = () => {
         );
         const rxList = viewingAppointment.prescriptions || [];
         const consultFee = viewingAppointment.consultationFee ?? matchedDoc?.consultationFee ?? 150;
+        const headerPhoto = viewingAppointment.avatarUrl || matchedPat?.avatarUrl;
 
         return (
           <div
-            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+            dir={isAr ? 'rtl' : 'ltr'}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6"
             onClick={() => setViewingAppointment(null)}
           >
             <div
-              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col"
+              className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[94dvh] sm:max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col"
               onClick={e => e.stopPropagation()}
             >
               {/* Top Executive Appointment Banner */}
-              <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-t-2xl border-b border-slate-800">
+              <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-5 sm:p-6 border-b border-slate-800">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 shrink-0 shadow-lg">
-                      <Calendar size={28} />
-                    </div>
+                    {headerPhoto ? (
+                      <img
+                        src={headerPhoto}
+                        alt={viewingAppointment.patientName}
+                        className="w-14 h-14 rounded-2xl object-cover border border-indigo-400/40 shrink-0 shadow-lg bg-slate-800"
+                      />
+                    ) : (
+                      <div className="w-14 h-14 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 shrink-0 shadow-lg">
+                        <Calendar size={28} />
+                      </div>
+                    )}
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/30 font-mono text-xs font-bold text-indigo-300">
+                        <span className="px-2.5 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/30 font-mono text-xs font-bold text-indigo-300 tabular-nums">
                           {viewingAppointment.appointmentCode}
                         </span>
                         <span
@@ -942,7 +1067,7 @@ export const Appointments: React.FC = () => {
                           <Video size={12} className="text-indigo-300" />
                           <span>{viewingAppointment.type}</span>
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-mono text-xs font-bold">
+                        <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-mono text-xs font-bold tabular-nums">
                           ${consultFee}
                         </span>
                       </div>
@@ -952,12 +1077,12 @@ export const Appointments: React.FC = () => {
                       <p className="text-xs text-slate-300 mt-1 flex flex-wrap items-center gap-2">
                         <span className="flex items-center gap-1">
                           <Calendar size={12} className="text-indigo-400" />
-                          <strong>{viewingAppointment.date}</strong>
+                          <strong className="tabular-nums">{viewingAppointment.date}</strong>
                         </span>
                         <span>•</span>
                         <span className="flex items-center gap-1">
                           <Clock size={12} className="text-indigo-400" />
-                          <strong>{viewingAppointment.time}</strong> ({viewingAppointment.durationMinutes || 45} mins)
+                          <strong className="tabular-nums">{viewingAppointment.time}</strong> ({viewingAppointment.durationMinutes || 45} mins)
                         </span>
                         <span>•</span>
                         <span>
@@ -967,8 +1092,9 @@ export const Appointments: React.FC = () => {
                     </div>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setViewingAppointment(null)}
-                    className="self-start sm:self-center p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors"
+                    className="self-start sm:self-center p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors cursor-pointer"
                     title={isSo ? 'Xir' : 'Close'}
                   >
                     <X size={20} />
@@ -977,7 +1103,7 @@ export const Appointments: React.FC = () => {
               </div>
 
               {/* Body Content: Structured 3-Section Consultation Dossier */}
-              <div className="p-6 space-y-6">
+              <div className="p-5 sm:p-6 space-y-6">
                 {/* SECTION 1: PARTICIPANTS & CONSULTATION LOGISTICS */}
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-3 flex items-center gap-2">
@@ -992,7 +1118,7 @@ export const Appointments: React.FC = () => {
                       </div>
                       <div className="flex items-center gap-2.5 pt-0.5">
                         <img
-                          src={matchedPat?.avatarUrl || getInitialsAvatar(viewingAppointment.patientName)}
+                          src={viewingAppointment.avatarUrl || matchedPat?.avatarUrl || getInitialsAvatar(viewingAppointment.patientName)}
                           alt={viewingAppointment.patientName}
                           className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                         />
@@ -1177,13 +1303,14 @@ export const Appointments: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   {canAccessTab('appointments', 'Clinical SOAP Consult') && (
                     <button
+                      type="button"
                       onClick={() => {
                         const apt = viewingAppointment;
                         setViewingAppointment(null);
                         handleSelectAppointmentForConsult(apt);
                         setActiveTab('Clinical SOAP Consult');
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-colors"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-colors cursor-pointer"
                     >
                       <Edit3 size={14} />
                       <span>{isSo ? 'Wax ka beddel SOAP' : 'Edit SOAP Consult'}</span>
@@ -1191,28 +1318,31 @@ export const Appointments: React.FC = () => {
                   )}
                   {canAccessTab('appointments', 'E-Prescriptions') && (
                     <button
+                      type="button"
                       onClick={() => {
                         const apt = viewingAppointment;
                         setViewingAppointment(null);
                         handleSelectAppointmentForConsult(apt);
                         setActiveTab('E-Prescriptions');
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition-colors"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition-colors cursor-pointer"
                     >
                       <Pill size={14} />
                       <span>{isSo ? 'Warqadda Daawada (E-Rx)' : 'Manage E-Prescription'}</span>
                     </button>
                   )}
                   <button
+                    type="button"
                     onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 dark:bg-slate-700 text-white hover:bg-slate-800 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 dark:bg-slate-700 text-white hover:bg-slate-800 transition-colors cursor-pointer"
                   >
                     <Printer size={14} />
                     <span>{isSo ? 'Daabac' : 'Print'}</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => setViewingAppointment(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors"
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                   >
                     {isSo ? 'Xir' : 'Close'}
                   </button>
@@ -1221,207 +1351,485 @@ export const Appointments: React.FC = () => {
             </div>
           </div>
         );
-      })()}
+      })(), document.body)}
 
-      {/* MODAL: BOOK NEW APPOINTMENT */}
-      {showNewModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4 mb-4">
-              <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                {isSo ? 'Qabo Ballan Dhakhtar Cusub' : 'Schedule New Medical Consultation'}
-              </h3>
-              <button onClick={() => setShowNewModal(false)} className="text-slate-400 hover:text-slate-700">
-                <X size={20} />
-              </button>
-            </div>
+      {/* MODAL: APPOINTMENT REGISTRY (STRUCTURED POPUP OVERLAYING HEADER & SIDEBAR) */}
+      {showNewModal && typeof document !== 'undefined' && createPortal((() => {
+        const selectedPat = patients.find(p => p.id === newAptForm.patientId) || patients[0];
+        const selectedDoc = doctors.find(d => d.id === newAptForm.doctorId) || doctors[0];
+        const selectedTrans = translators.find(t => t.id === newAptForm.translatorId);
+        const previewPatName = selectedPat ? getPatName(selectedPat) : (isSo ? 'Bukaanka' : 'Patient');
+        const previewAvatar = newAptForm.avatarUrl.trim() || selectedPat?.avatarUrl || getInitialsAvatar(previewPatName);
+        const nextCodePreview = `APT-2025-0${appointments.length + 505}`;
 
-            <form onSubmit={handleCreateAppointment} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Dooro Bukaanka *' : 'Select Patient *'}
-                </label>
-                <select
-                  value={newAptForm.patientId}
-                  onChange={e => setNewAptForm({ ...newAptForm, patientId: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                >
-                  {patients.map(p => (
-                    <option key={p.id} value={p.id}>
-                      {getPatName(p)} ({p.patientCode} — {p.requiredSpecialty || p.specialtyRequired})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Dooro Dhakhtarka Takhasuska *' : 'Select Specialist Doctor *'}
-                </label>
-                <select
-                  value={newAptForm.doctorId}
-                  onChange={e => setNewAptForm({ ...newAptForm, doctorId: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                >
-                  {doctors.map(d => (
-                    <option key={d.id} value={d.id}>
-                      {getDocName(d)} — {d.specialty} (${d.consultationFee})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                  {isSo ? 'Dooro Turjubaanka Caafimaadka' : 'Assign Medical Interpreter'}
-                </label>
-                <select
-                  value={newAptForm.translatorId}
-                  onChange={e => setNewAptForm({ ...newAptForm, translatorId: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                >
-                  <option value="">{isSo ? '-- Turjubaan La\'aan --' : '-- No Interpreter Required --'}</option>
-                  {translators.map(t => (
-                    <option key={t.id} value={t.id}>
-                      {getTransName(t)} ({t.languagePairs.join(', ')})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Taariikhda' : 'Date'}
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={newAptForm.date}
-                    onChange={e => setNewAptForm({ ...newAptForm, date: e.target.value })}
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Waqtiga' : 'Time Slot'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newAptForm.time}
-                    onChange={e => setNewAptForm({ ...newAptForm, time: e.target.value })}
-                    placeholder="10:30 AM"
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Nooca Daryeelka & Ujeeddada Booqashada (Clinical Encounter Scope) *' : 'Clinical Service Scope & Encounter Type *'}
-                  </label>
-                  <select
-                    value={newAptForm.type}
-                    onChange={e => setNewAptForm({ ...newAptForm, type: e.target.value as Appointment['type'] })}
-                    className="w-full px-3 py-2.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  >
-                    <option value="Diagnostic Workup & Clinical Evaluation">
-                      {isSo ? '🔬 Baadhitaan & Qiimeyn Caafimaad (Diagnostic Workup & Evaluation)' : '🔬 Diagnostic Workup & Clinical Evaluation'}
-                    </option>
-                    <option value="Specialized Treatment & Surgery">
-                      {isSo ? '💉 Daweyn & Qalliin Takhasus leh (Specialized Treatment & Surgery)' : '💉 Specialized Treatment & Surgery'}
-                    </option>
-                    <option value="In-Person Hospital Admission">
-                      {isSo ? '🏥 Jiifis & Daaweyn Cisbitaalka Dhexdiisa (In-Patient Admission)' : '🏥 In-Person Hospital Admission'}
-                    </option>
-                    <option value="Post-Treatment Follow-Up & Monitoring">
-                      {isSo ? '📋 Dabagal Caafimaad & La-socodka Xaaladda (Post-Treatment Follow-Up)' : '📋 Post-Treatment Follow-Up & Monitoring'}
-                    </option>
-                    <option value="In-Person Clinic">
-                      {isSo ? '🩺 Booqasho Toos ah oo Dhakhtar (In-Person Clinical Exam)' : '🩺 In-Person Clinical Exam'}
-                    </option>
-                    <option value="Tele-Medicine Video">
-                      {isSo ? '📹 La-talin Muuqaal ah & Turjumaad (Tele-Medicine Video)' : '📹 Tele-Medicine Video & Translation'}
-                    </option>
-                    <option value="International Board Review">
-                      {isSo ? '🌍 Dib-u-eegista Guddiga Caafimaadka ee Caalamiga' : '🌍 International Referral Board Review'}
-                    </option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    {isSo ? 'Qeybta Cisbitaalka / Qolka Qalliinka / Waadhka / Linkiga' : 'Hospital Wing / Operating Room / Ward / Tele-Link'}
-                  </label>
-                  <input
-                    type="text"
-                    value={newAptForm.roomOrLink}
-                    onChange={e => setNewAptForm({ ...newAptForm, roomOrLink: e.target.value })}
-                    placeholder="e.g., Surgery Suite #3, Oncology Ward 4B, or Tele-Link"
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              {/* Comprehensive Care Coordination Note */}
-              <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-900/40 text-xs space-y-2">
-                <div className="flex items-center gap-2 font-bold text-indigo-900 dark:text-indigo-200">
-                  <Stethoscope size={15} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
-                  <span>{isSo ? 'Daryeelka Buuxa ee Bukaanka (Baadhitaan, Daweyn, Qalliin & La-socod)' : 'Full Continuum of Care (Diagnostics, Surgery, Ward & Follow-Up)'}</span>
-                </div>
-                <p className="text-[11px] text-indigo-700 dark:text-indigo-300 leading-relaxed">
-                  {isSo
-                    ? 'Turjubaanka caafimaadka iyo dhakhtarku waxay bukaanka wehelinayaan inta lagu guda jiro baadhitaannada shaybaarka iyo sawirrada (CT/MRI), qalliinka takhasuska ah, jiifiska cisbitaalka, iyo dabagalka joogtada ah ee xaaladdiisa.'
-                    : 'The medical interpreter and specialist doctor accompany the patient through diagnostic labs/imaging, surgical interventions, inpatient recovery, and ongoing post-procedure monitoring.'}
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400 mb-1">
-                      {isSo ? 'Jadwalka Dabagalka & La-socodka Xaaladda' : 'Follow-Up & Monitoring Timeline'}
-                    </label>
-                    <input
-                      type="text"
-                      value={newAptForm.followUpTimeline}
-                      onChange={e => setNewAptForm({ ...newAptForm, followUpTimeline: e.target.value })}
-                      placeholder={isSo ? 'Tusaale: 7 Maalmood kadib qalliinka, dabagal bil kasta' : 'e.g., 7 days post-op, then monthly review'}
-                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+        return (
+          <div
+            dir={isAr ? 'rtl' : 'ltr'}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6"
+            onClick={closeNewModal}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="appointment-registry-title"
+              className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full max-h-[94dvh] sm:max-h-[90vh] shadow-2xl flex flex-col overflow-hidden"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Sticky Executive Header */}
+              <div className="shrink-0 bg-slate-900 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-800 border border-white/15 overflow-hidden shrink-0 shadow-md">
+                    <img
+                      src={previewAvatar}
+                      alt={previewPatName}
+                      className="w-full h-full object-cover"
                     />
                   </div>
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400 mb-1">
-                      {isSo ? 'Qorshaha Daweynta & Ujeeddada Qalliinka' : 'Treatment & Surgical Procedure Scope'}
-                    </label>
-                    <input
-                      type="text"
-                      value={newAptForm.treatmentPlanSummary}
-                      onChange={e => setNewAptForm({ ...newAptForm, treatmentPlanSummary: e.target.value })}
-                      placeholder={isSo ? 'Tusaale: Coronary angioplasty, biopsy, ama physical therapy' : 'e.g., Diagnostic angiogram, stent placement, post-op rehab'}
-                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                    />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300">
+                      <span className="font-mono font-semibold text-indigo-300 tabular-nums">
+                        {nextCodePreview}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{newAptForm.status}</span>
+                      {selectedDoc && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono font-semibold text-emerald-300 tabular-nums">
+                            ${selectedDoc.consultationFee}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <h3
+                      id="appointment-registry-title"
+                      className="text-base sm:text-xl font-bold text-white tracking-tight truncate mt-0.5"
+                    >
+                      {tr(
+                        'Appointment Registry & Clinical Scheduling',
+                        'Diiwaangelinta Ballanta & La-talinta Caafimaadka',
+                        'تسجيل وجدولة الموعد الطبي',
+                        'የህክምና ቀጠሮ ምዝገባ እና መርሃ ግብር'
+                      )}
+                    </h3>
+                    <p className="text-xs text-slate-400 truncate mt-0.5">
+                      {previewPatName}
+                      {selectedDoc ? ` · ${getDocName(selectedDoc)} (${selectedDoc.specialty})` : ''}
+                      {selectedTrans ? ` · ${getTransName(selectedTrans)}` : ''}
+                    </p>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
-                  onClick={() => setShowNewModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                  onClick={closeNewModal}
+                  aria-label={isSo ? 'Xir' : 'Close'}
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors shrink-0 cursor-pointer"
                 >
-                  {isSo ? 'Jooji' : 'Cancel'}
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
-                >
-                  {isSo ? 'Xaqiiji Ballanta' : 'Confirm Appointment'}
+                  <X size={20} />
                 </button>
               </div>
-            </form>
+
+              {/* Scrollable Form Body */}
+              <form onSubmit={handleCreateAppointment} className="flex-1 min-h-0 flex flex-col">
+                <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/70 dark:bg-slate-950/40">
+                  {/* Section 1: Appointment Profile Photo & Care Team */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <Users size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '1. Appointment Profile & Assigned Care Team',
+                          '1. Sawirka Profile-ka Ballanta & Kooxda Daryeelka',
+                          '1. الصورة التعريفية للموعد والفريق الطبي',
+                          '1. የቀጠሮ መገለጫ ፎቶ እና የህክምና ቡድን'
+                        )}
+                      </h4>
+                    </div>
+
+                    {/* Profile Photo Upload Box */}
+                    <div
+                      onDragOver={e => e.preventDefault()}
+                      onDrop={e => {
+                        e.preventDefault();
+                        const file = e.dataTransfer.files?.[0];
+                        if (file) processAvatarFile(file);
+                      }}
+                      className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/40 p-4 transition-colors hover:border-indigo-400 dark:hover:border-indigo-600"
+                    >
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                        onChange={handleAvatarFileChange}
+                        className="hidden"
+                      />
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                        <div className="flex items-center gap-3.5 shrink-0">
+                          <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 overflow-hidden shadow-xs shrink-0">
+                            <img
+                              src={previewAvatar}
+                              alt="Appointment profile preview"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="sm:hidden">
+                            <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                              {isSo ? 'Sawirka Profile-ka Ballanta' : 'Appointment Profile Photo'}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              PNG, JPG, WEBP, SVG
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex-1 min-w-0 w-full space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="hidden sm:block">
+                              <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                                {tr(
+                                  'Appointment Profile Photo',
+                                  'Sawirka Profile-ka Ballanta',
+                                  'الصورة التعريفية للموعد',
+                                  'የቀጠሮ መገለጫ ፎቶ'
+                                )}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {isSo
+                                  ? 'Soo geli sawirka bukaanka ama kiiska ballanta (PNG, JPG, SVG, WEBP — ugu badnaan 5MB) ama geli URL.'
+                                  : 'Drag & drop or upload PNG, JPG, SVG, WEBP (max 5MB), or paste an image URL.'}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => avatarInputRef.current?.click()}
+                                className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <Upload size={14} />
+                                <span>{isSo ? 'Soo Geli Sawir' : 'Upload Photo'}</span>
+                              </button>
+                              {newAptForm.avatarUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setNewAptForm(prev => ({ ...prev, avatarUrl: '' }));
+                                    setAvatarUploadError(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <Trash2 size={13} />
+                                  <span>{isSo ? 'Ka Saar' : 'Remove'}</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="relative">
+                            <ImageIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                            <input
+                              type="text"
+                              value={newAptForm.avatarUrl.startsWith('data:') ? '' : newAptForm.avatarUrl}
+                              onChange={e => {
+                                setAvatarUploadError(null);
+                                setNewAptForm(prev => ({ ...prev, avatarUrl: e.target.value }));
+                              }}
+                              placeholder={
+                                newAptForm.avatarUrl.startsWith('data:')
+                                  ? (isSo ? 'Sawirka profile-ka ballanta waa la soo geliyay ✓' : 'Uploaded photo ready ✓ (paste URL to replace)')
+                                  : (isSo ? 'Ama halkan ku dheji URL-ka sawirka (https://...)' : 'Optional: paste image URL (https://...)')
+                              }
+                              className="w-full min-h-[36px] pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            />
+                          </div>
+
+                          {avatarUploadError && (
+                            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                              {avatarUploadError}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Bukaanka *' : 'Patient *'}
+                        </label>
+                        <select
+                          required
+                          value={newAptForm.patientId}
+                          onChange={e => setNewAptForm({ ...newAptForm, patientId: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          {patients.map(p => (
+                            <option key={p.id} value={p.id}>
+                              {getPatName(p)} ({p.patientCode}{p.requiredSpecialty || p.specialtyRequired ? ` — ${p.requiredSpecialty || p.specialtyRequired}` : ''})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Dhakhtarka Takhasuska *' : 'Specialist Doctor *'}
+                        </label>
+                        <select
+                          required
+                          value={newAptForm.doctorId}
+                          onChange={e => setNewAptForm({ ...newAptForm, doctorId: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          {doctors.map(d => (
+                            <option key={d.id} value={d.id}>
+                              {getDocName(d)} — {d.specialty} (${d.consultationFee})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="sm:col-span-2 lg:col-span-1">
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Turjubaanka Caafimaadka' : 'Medical Interpreter'}
+                        </label>
+                        <select
+                          value={newAptForm.translatorId}
+                          onChange={e => setNewAptForm({ ...newAptForm, translatorId: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <option value="">{isSo ? '-- Turjubaan La\'aan --' : '-- Direct Consult (No Interpreter) --'}</option>
+                          {translators.map(t => (
+                            <option key={t.id} value={t.id}>
+                              {getTransName(t)} ({t.languagePairs.join(', ')})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 2: Date, Time, Encounter Type & Location */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <Calendar size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '2. Schedule, Clinical Scope & Location',
+                          '2. Taariikhda, Nooca Daryeelka & Goobta Ballanta',
+                          '2. الموعد ونطاق الخدمة الطبية والموقع',
+                          '2. ቀን፣ የህክምና አገልግሎት አይነት እና ቦታ'
+                        )}
+                      </h4>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Taariikhda *' : 'Date *'}
+                        </label>
+                        <input
+                          type="date"
+                          required
+                          value={newAptForm.date}
+                          onChange={e => setNewAptForm({ ...newAptForm, date: e.target.value })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Waqtiga *' : 'Time Slot *'}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={newAptForm.time}
+                          onChange={e => setNewAptForm({ ...newAptForm, time: e.target.value })}
+                          placeholder="10:30 AM"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Mudada (Daqiiqado)' : 'Duration (Mins)'}
+                        </label>
+                        <select
+                          value={newAptForm.durationMinutes}
+                          onChange={e => setNewAptForm({ ...newAptForm, durationMinutes: Number(e.target.value) })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <option value={30}>30 mins</option>
+                          <option value={45}>45 mins</option>
+                          <option value={60}>60 mins</option>
+                          <option value={90}>90 mins</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Xaaladda Ballanta' : 'Initial Status'}
+                        </label>
+                        <select
+                          value={newAptForm.status}
+                          onChange={e => setNewAptForm({ ...newAptForm, status: e.target.value as Appointment['status'] })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <option value="Scheduled">Scheduled</option>
+                          <option value="Checked-In">Checked-In</option>
+                          <option value="In Consultation">In Consultation</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Nooca Daryeelka & Booqashada *' : 'Clinical Encounter Type *'}
+                        </label>
+                        <select
+                          value={newAptForm.type}
+                          onChange={e => setNewAptForm({ ...newAptForm, type: e.target.value as Appointment['type'] })}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <option value="Diagnostic Workup & Clinical Evaluation">
+                            {isSo ? 'Baadhitaan & Qiimeyn Caafimaad (Diagnostic Workup)' : 'Diagnostic Workup & Clinical Evaluation'}
+                          </option>
+                          <option value="Specialized Treatment & Surgery">
+                            {isSo ? 'Daweyn & Qalliin Takhasus leh (Treatment & Surgery)' : 'Specialized Treatment & Surgery'}
+                          </option>
+                          <option value="In-Person Hospital Admission">
+                            {isSo ? 'Jiifis & Daaweyn Cisbitaalka (In-Patient Admission)' : 'In-Person Hospital Admission'}
+                          </option>
+                          <option value="Post-Treatment Follow-Up & Monitoring">
+                            {isSo ? 'Dabagal Caafimaad & La-socodka (Follow-Up)' : 'Post-Treatment Follow-Up & Monitoring'}
+                          </option>
+                          <option value="In-Person Clinic">
+                            {isSo ? 'Booqasho Toos ah oo Dhakhtar (In-Person Clinic)' : 'In-Person Clinical Exam'}
+                          </option>
+                          <option value="Tele-Medicine Video">
+                            {isSo ? 'La-talin Muuqaal ah & Turjumaad (Tele-Medicine)' : 'Tele-Medicine Video & Translation'}
+                          </option>
+                          <option value="International Board Review">
+                            {isSo ? 'Dib-u-eegista Guddiga Caafimaadka Caalamiga' : 'International Referral Board Review'}
+                          </option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Qeybta Cisbitaalka / Qolka / Linkiga Muuqaalka' : 'Hospital Wing / Operating Room / Tele-Link'}
+                        </label>
+                        <div className="relative">
+                          <MapPin size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={newAptForm.roomOrLink}
+                            onChange={e => setNewAptForm({ ...newAptForm, roomOrLink: e.target.value })}
+                            placeholder="Surgery Suite #3, Oncology Ward 4B, or Tele-Link"
+                            className="w-full min-h-[42px] pl-10 pr-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 3: Continuum of Care & Treatment Plan */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <ClipboardList size={15} />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr(
+                            '3. Continuum of Care & Treatment Plan',
+                            '3. Qorshaha Daweynta, Dabagalka & Xusuus-qorka',
+                            '3. خطة العلاج والمتابعة والملاحظات السريرية',
+                            '3. የህክምና እቅድ፣ ክትትል እና ማስታወሻ'
+                          )}
+                        </h4>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Qorshaha Daweynta & Qalliinka' : 'Treatment & Procedure Scope'}
+                        </label>
+                        <input
+                          type="text"
+                          value={newAptForm.treatmentPlanSummary}
+                          onChange={e => setNewAptForm({ ...newAptForm, treatmentPlanSummary: e.target.value })}
+                          placeholder={isSo ? 'Tusaale: Coronary angioplasty, biopsy, ama physical therapy' : 'e.g., Diagnostic angiogram, stent placement, post-op rehab'}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {isSo ? 'Jadwalka Dabagalka & La-socodka' : 'Follow-Up & Monitoring Timeline'}
+                        </label>
+                        <input
+                          type="text"
+                          value={newAptForm.followUpTimeline}
+                          onChange={e => setNewAptForm({ ...newAptForm, followUpTimeline: e.target.value })}
+                          placeholder={isSo ? 'Tusaale: 7 maalmood kadib qalliinka' : 'e.g., 7 days post-op, then monthly review'}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                        {isSo ? 'Faahfaahin Dheeraad ah oo Kooxda Caafimaadka ah' : 'Clinical Coordination Notes (Optional)'}
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={newAptForm.notes}
+                        onChange={e => setNewAptForm({ ...newAptForm, notes: e.target.value })}
+                        placeholder={
+                          isSo
+                            ? 'Tilmaamo gaar ah oo loogu talagalay dhakhtarka, turjubaanka, ama qeybta qaabilaadda...'
+                            : 'Special coordination instructions for the attending specialist, interpreter, or hospital desk...'
+                        }
+                        className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                      />
+                    </div>
+                  </section>
+                </div>
+
+                {/* Sticky Modal Footer */}
+                <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                  <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">
+                    {isSo ? '* Meelaha xiddigta leh waa khasab' : '* Required consultation fields'}
+                  </span>
+                  <div className="flex items-center justify-end gap-2.5 w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={closeNewModal}
+                      className="min-h-[42px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                    >
+                      {isSo ? 'Jooji' : 'Cancel'}
+                    </button>
+                    <button
+                      type="submit"
+                      className="min-h-[42px] px-6 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {isSo ? 'Xaqiiji & Keydi Ballanta' : 'Confirm Appointment'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })(), document.body)}
     </div>
   );
 };
