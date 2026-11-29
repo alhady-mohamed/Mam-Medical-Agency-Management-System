@@ -2,30 +2,27 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import {
-  Stethoscope,
   Languages,
   Plus,
   Search,
   ShieldCheck,
   Trash2,
   X,
-  ArrowLeftRight,
   Eye,
   Edit3,
   Phone,
   Mail,
   Users,
-  CheckCircle2,
   FileText,
-  Calendar,
   Award,
   Activity,
-  History,
-  Copy,
   RotateCcw,
-  AlertTriangle,
   Upload,
-  Image as ImageIcon
+  Image as ImageIcon,
+  LayoutGrid,
+  List,
+  ShieldAlert,
+  Check
 } from 'lucide-react';
 import { useData } from '../services/dataService';
 import { MedicalTranslator, DiagnosticReport, Patient } from '../types';
@@ -43,6 +40,37 @@ const getTransCert = (t: MedicalTranslator) =>
 const getReportTranslated = (r?: DiagnosticReport | null) =>
   r?.translatedSummarySo || r?.translatedSummary || '';
 
+const getStatusStyle = (status: MedicalTranslator['status']) => {
+  switch (status) {
+    case 'Available':
+      return {
+        dot: 'bg-emerald-500',
+        text: 'text-emerald-700 dark:text-emerald-400',
+        badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20'
+      };
+    case 'In Live Consult':
+    case 'In Consultation':
+      return {
+        dot: 'bg-blue-500',
+        text: 'text-blue-700 dark:text-blue-400',
+        badge: 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20'
+      };
+    case 'Translating Dossier':
+      return {
+        dot: 'bg-purple-500',
+        text: 'text-purple-700 dark:text-purple-400',
+        badge: 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20'
+      };
+    case 'On Leave':
+    default:
+      return {
+        dot: 'bg-amber-500',
+        text: 'text-amber-700 dark:text-amber-400',
+        badge: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20'
+      };
+  }
+};
+
 export const DoctorsTranslators: React.FC = () => {
   const {
     patients,
@@ -52,7 +80,6 @@ export const DoctorsTranslators: React.FC = () => {
     addTranslator,
     updateTranslator,
     deleteTranslator,
-    updateDiagnosticReport,
     canAccessTab,
     getTabPermissions,
     theme,
@@ -71,94 +98,21 @@ export const DoctorsTranslators: React.FC = () => {
     return en;
   };
 
-  const availableTabs = useMemo(() => {
-    const tabs = [
-      { 
-        id: 'Medical Translators', 
-        label: tr('Certified Medical Interpreters', 'Turjubaannada Caafimaadka', 'المترجمون الطبيون المعتمدون', 'የህክምና ተርጓሚዎች'), 
-        icon: Languages 
-      },
-      { 
-        id: 'Translation Workspace', 
-        label: tr('Translation Studio', 'Qolka Turjumaadda Warbixinnada', 'استوديو الترجمة الطبية', 'የህክምና ትርጉም ስቱዲዮ'), 
-        icon: ArrowLeftRight 
-      }
-    ];
-    return tabs.filter(tab => canAccessTab('doctors-translators', tab.id));
-  }, [canAccessTab, lang]);
+  const hasInterpretersAccess = canAccessTab('doctors-translators', 'Medical Translators');
+  const perms = getTabPermissions('doctors-translators', 'Medical Translators');
 
-  const [activeTab, setActiveTab] = useState<string>(availableTabs[0]?.id || 'Medical Translators');
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'Available' | 'In Live Consult' | 'Translating Dossier' | 'On Leave'>('all');
+  const [languagePairFilter, setLanguagePairFilter] = useState<string>('all');
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  // Modal states for Translator (Add / Edit / View)
+  // Modal states for Interpreter (Add / Edit / View)
   const [showTranslatorFormModal, setShowTranslatorFormModal] = useState(false);
   const [editingTranslator, setEditingTranslator] = useState<MedicalTranslator | null>(null);
   const [viewingTranslator, setViewingTranslator] = useState<MedicalTranslator | null>(null);
 
-  // Side-by-Side Translation Workspace State
-  const [studioSearch, setStudioSearch] = useState('');
-  const [studioFilter, setStudioFilter] = useState<'all' | 'pending' | 'verified'>('all');
-  const [editorMode, setEditorMode] = useState<'edit' | 'preview'>('edit');
-  const [showVersionHistory, setShowVersionHistory] = useState(false);
-  const [copiedSource, setCopiedSource] = useState(false);
-  const [selectedReportId, setSelectedReportId] = useState<string>(diagnosticReports[0]?.id || '');
-
-  const filteredStudioReports = useMemo(() => {
-    const q = studioSearch.trim().toLowerCase();
-    return diagnosticReports.filter(rep => {
-      const isVerified = rep.status === 'Translated & Verified';
-      if (studioFilter === 'pending' && isVerified) return false;
-      if (studioFilter === 'verified' && !isVerified) return false;
-      if (!q) return true;
-      return (
-        rep.reportCode.toLowerCase().includes(q) ||
-        rep.patientName.toLowerCase().includes(q) ||
-        rep.testTitle.toLowerCase().includes(q) ||
-        rep.category.toLowerCase().includes(q) ||
-        (rep.orderingDoctorName || '').toLowerCase().includes(q)
-      );
-    });
-  }, [diagnosticReports, studioSearch, studioFilter]);
-
-  const selectedReport = useMemo(
-    () =>
-      filteredStudioReports.find(r => r.id === selectedReportId) ||
-      filteredStudioReports[0] ||
-      diagnosticReports.find(r => r.id === selectedReportId) ||
-      null,
-    [filteredStudioReports, diagnosticReports, selectedReportId]
-  );
-
-  const [translatedDraft, setTranslatedDraft] = useState<string>(getReportTranslated(selectedReport));
-  const [targetLanguage, setTargetLanguage] = useState<string>(
-    selectedReport?.translatedLanguage || 'Somali'
-  );
-  const [activeTranslatorId, setActiveTranslatorId] = useState<string>(
-    selectedReport?.translatorId || translators[0]?.id || ''
-  );
-
-  interface TranslationVersionEntry {
-    id: string;
-    timestamp: string;
-    translatorName: string;
-    language: string;
-    wordCount: number;
-    content: string;
-  }
-
-  const [versionHistory, setVersionHistory] = useState<Record<string, TranslationVersionEntry[]>>(() => {
-    if (typeof window === 'undefined') return {};
-    try {
-      const raw = localStorage.getItem('mb_translation_versions_v1');
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  });
-
-
-
-  // Add / Edit Translator Form State
+  // Add / Edit Interpreter Form State
   const [avatarUploadError, setAvatarUploadError] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [transForm, setTransForm] = useState({
@@ -197,17 +151,23 @@ export const DoctorsTranslators: React.FC = () => {
     setAvatarUploadError(null);
     if (!file.type.startsWith('image/')) {
       setAvatarUploadError(
-        isSo
-          ? 'Fadlan dooro fayl sawir ah (PNG, JPG, SVG, WEBP).'
-          : 'Please select a valid image file (PNG, JPG, SVG, or WEBP).'
+        tr(
+          'Please select a valid image file (PNG, JPG, SVG, or WEBP).',
+          'Fadlan dooro fayl sawir ah (PNG, JPG, SVG, WEBP).',
+          'يرجى اختيار ملف صورة صالح (PNG أو JPG أو SVG أو WEBP).',
+          'እባክዎ ትክክለኛ የምስል ፋይል ይምረጡ (PNG, JPG, SVG, WEBP)።'
+        )
       );
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
       setAvatarUploadError(
-        isSo
-          ? 'Cabirka sawirku wuxuu ka weyn yahay 5MB. Fadlan dooro mid yar.'
-          : 'Image exceeds 5MB limit. Please choose a smaller photo.'
+        tr(
+          'Image exceeds 5MB limit. Please choose a smaller photo.',
+          'Cabirka sawirku wuxuu ka weyn yahay 5MB. Fadlan dooro mid yar.',
+          'يتجاوز حجم الصورة 5 ميجابايت. يرجى اختيار صورة أصغر.',
+          'የምስሉ መጠን ከ5MB ይበልጣል። እባክዎ አነስተኛ ፎቶ ይምረጡ።'
+        )
       );
       return;
     }
@@ -263,7 +223,7 @@ export const DoctorsTranslators: React.FC = () => {
     setTransForm({
       fullName: '',
       avatarUrl: '',
-      certificationNumber: 'CMI-SO-2025-88',
+      certificationNumber: `CMI-SO-${new Date().getFullYear()}-${translators.length + 88}`,
       certificationLevel: 'Certified Medical Interpreter (CMI)',
       languagePairs: 'Somali <-> Turkish, Somali <-> English',
       medicalDomains: 'Cardiology, Oncology, Radiology',
@@ -271,7 +231,7 @@ export const DoctorsTranslators: React.FC = () => {
       phone: '+252 61 ',
       ratePerWord: 0.08,
       consultationRate: 45,
-      completedTranslations: 18,
+      completedTranslations: 0,
       status: 'Available'
     });
     setShowTranslatorFormModal(true);
@@ -296,83 +256,6 @@ export const DoctorsTranslators: React.FC = () => {
     });
     setShowTranslatorFormModal(true);
   };
-
-  const handleSelectReportForTranslation = (repId: string) => {
-    setSelectedReportId(repId);
-    const found = diagnosticReports.find(r => r.id === repId);
-    if (found) {
-      setTranslatedDraft(getReportTranslated(found));
-      setTargetLanguage(found.translatedLanguage || 'Somali');
-      setActiveTranslatorId(found.translatorId || translators[0]?.id || '');
-      setEditorMode('edit');
-    }
-  };
-
-  const handleSaveTranslation = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedReport || !translatedDraft.trim()) return;
-    const tr = translators.find(t => t.id === activeTranslatorId);
-    const trName = tr ? getTransName(tr) : 'Certified Interpreter';
-    const wordCount = translatedDraft.trim().split(/\s+/).filter(Boolean).length;
-
-    updateDiagnosticReport({
-      ...selectedReport,
-      translatedLanguage: targetLanguage,
-      translatedSummarySo: targetLanguage === 'Somali' ? translatedDraft : selectedReport.translatedSummarySo,
-      translatedSummary: translatedDraft,
-      translatorId: tr?.id,
-      translatorName: trName,
-      status: 'Translated & Verified'
-    });
-
-    const newVersion: TranslationVersionEntry = {
-      id: `ver_${Date.now()}`,
-      timestamp: new Date().toLocaleString(),
-      translatorName: trName,
-      language: targetLanguage,
-      wordCount,
-      content: translatedDraft
-    };
-    setVersionHistory(prev => {
-      const existing = prev[selectedReport.id] || [];
-      const next = { ...prev, [selectedReport.id]: [newVersion, ...existing].slice(0, 10) };
-      try {
-        localStorage.setItem('mb_translation_versions_v1', JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-
-    addNotification({
-      title: isSo ? 'Turjumaadda Caafimaadka Waa La Xaqiijiyay' : 'Medical Translation Verified & Saved',
-      message: `Report ${selectedReport.reportCode} (${selectedReport.patientName}) translated to ${targetLanguage} by ${trName}.`,
-      type: 'success'
-    });
-  };
-
-  const handleCopySourceToDraft = () => {
-    if (!selectedReport) return;
-    const sections = [
-      selectedReport.clinicalIndication || selectedReport.clinicalSummary
-        ? `Clinical Summary:\n${selectedReport.clinicalIndication || selectedReport.clinicalSummary}`
-        : '',
-      selectedReport.radiologyFindings ? `Findings:\n${selectedReport.radiologyFindings}` : '',
-      selectedReport.conclusionDiagnosis ? `Conclusion:\n${selectedReport.conclusionDiagnosis}` : ''
-    ].filter(Boolean);
-    setTranslatedDraft(sections.join('\n\n'));
-    setEditorMode('edit');
-    setCopiedSource(true);
-    setTimeout(() => setCopiedSource(false), 1800);
-  };
-
-  const insertSectionTemplate = (heading: string) => {
-    setEditorMode('edit');
-    setTranslatedDraft(prev => {
-      const prefix = prev.trim() ? `${prev.trimEnd()}\n\n` : '';
-      return `${prefix}${heading}:\n`;
-    });
-  };
-
-
 
   const handleSaveTranslator = (e: React.FormEvent) => {
     e.preventDefault();
@@ -403,15 +286,20 @@ export const DoctorsTranslators: React.FC = () => {
       }
       closeTranslatorFormModal();
       addNotification({
-        title: isSo ? 'Xogta Turjubaanka Waa La Cusboonaysiiyay' : 'Medical Interpreter Updated',
-        message: `${updatedTr.fullName} (${updatedTr.certificationNumber}) profile updated.`,
+        title: tr(
+          'Medical Interpreter Updated',
+          'Xogta Turjubaanka Waa La Cusboonaysiiyay',
+          'تم تحديث ملف المترجم الطبي',
+          'የህክምና ተርጓሚ መረጃ ታድሷል'
+        ),
+        message: `${updatedTr.fullName} (${updatedTr.certificationNumber})`,
         type: 'success'
       });
     } else {
       const nextNum = translators.length + 305;
       const newTr: MedicalTranslator = {
-        id: `TRN-${nextNum}`,
-        translatorCode: `TR-MB-${nextNum}`,
+        id: `TRN-${Date.now()}`,
+        translatorCode: `MB-TRN-${nextNum}`,
         fullName: cleanName,
         certificationNumber: transForm.certificationNumber.trim(),
         certificationLevel: transForm.certificationLevel.trim(),
@@ -428,801 +316,759 @@ export const DoctorsTranslators: React.FC = () => {
       addTranslator(newTr);
       closeTranslatorFormModal();
       addNotification({
-        title: isSo ? 'Turjubaan Caafimaad Waa Lagu Daray' : 'Medical Interpreter Added',
-        message: `${newTr.fullName} (${newTr.certificationNumber}) added to registry.`,
+        title: tr(
+          'Medical Interpreter Added',
+          'Turjubaan Caafimaad Waa Lagu Daray',
+          'تمت إضافة مترجم طبي جديد',
+          'አዲስ የህክምና ተርጓሚ ተመዝግቧል'
+        ),
+        message: `${newTr.fullName} (${newTr.certificationNumber})`,
         type: 'success'
       });
     }
   };
 
+  const handleQuickStatusChange = (trItem: MedicalTranslator, nextStatus: MedicalTranslator['status']) => {
+    if (!perms.update || trItem.status === nextStatus) return;
+    const updated: MedicalTranslator = { ...trItem, status: nextStatus };
+    updateTranslator(updated);
+    if (viewingTranslator?.id === trItem.id) {
+      setViewingTranslator(updated);
+    }
+    addNotification({
+      title: tr('Availability Updated', 'Xaaladda Waa La Beddelay', 'تم تحديث الحالة', 'ሁኔታ ታድሷል'),
+      message: `${getTransName(trItem)} → ${nextStatus}`,
+      type: 'info'
+    });
+  };
 
-
-  const filteredTranslators = useMemo(() => {
-    const q = searchQuery.toLowerCase();
-    return translators.filter(
-      t =>
-        !q ||
-        getTransName(t).toLowerCase().includes(q) ||
-        t.languagePairs.join(' ').toLowerCase().includes(q) ||
-        getTransCert(t).toLowerCase().includes(q)
-    );
-  }, [translators, searchQuery]);
-
-  const perms = getTabPermissions('doctors-translators', activeTab);
-
-
+  const handleConfirmDelete = (trItem: MedicalTranslator) => {
+    deleteTranslator(trItem.id);
+    setConfirmDeleteId(null);
+    if (viewingTranslator?.id === trItem.id) {
+      setViewingTranslator(null);
+    }
+    addNotification({
+      title: tr('Interpreter Removed', 'Turjubaanka Waa La Saaray', 'تمت إزالة المترجم', 'ተርጓሚ ተሰርዟል'),
+      message: `${getTransName(trItem)} (${trItem.translatorCode})`,
+      type: 'warning'
+    });
+  };
 
   // Helper to get translator's linked patients, appointments, and reports
-  const getTranslatorRecords = (tr: MedicalTranslator) => {
-    const trName = getTransName(tr);
-    const trPatients = (patients || []).filter(
-      p => p.assignedTranslatorId === tr.id
-    );
+  const getTranslatorRecords = (trItem: MedicalTranslator) => {
+    const trName = getTransName(trItem);
+    const trPatients = (patients || []).filter(p => p.assignedTranslatorId === trItem.id);
     const trAppointments = (appointments || []).filter(
-      a => a.translatorId === tr.id || a.translatorName === trName
+      a => a.translatorId === trItem.id || a.translatorName === trName
     );
     const trReports = (diagnosticReports || []).filter(
-      r => r.translatorId === tr.id || r.translatorName === trName
+      r => r.translatorId === trItem.id || r.translatorName === trName
     );
-    const resolvedCases = trPatients.filter(p => p.caseStatus === 'Completed').length +
+    const resolvedCases =
+      trPatients.filter(p => p.caseStatus === 'Completed').length +
       trReports.filter(r => r.status === 'Translated & Verified' || r.status === 'Completed').length;
     return { trPatients, trAppointments, trReports, resolvedCases };
   };
 
+  const availableLanguagePairs = useMemo(() => {
+    const set = new Set<string>();
+    translators.forEach(t => (t.languagePairs || []).forEach(lp => set.add(lp)));
+    return Array.from(set).sort();
+  }, [translators]);
+
+  const kpiStats = useMemo(() => {
+    const total = translators.length;
+    const available = translators.filter(t => t.status === 'Available').length;
+    const activeBusy = translators.filter(
+      t => t.status === 'In Live Consult' || t.status === 'Translating Dossier' || t.status === 'In Consultation'
+    ).length;
+    const totalCompleted = translators.reduce(
+      (sum, t) => sum + (t.completedTranslations ?? t.completedCases ?? 0),
+      0
+    );
+    return { total, available, activeBusy, totalCompleted };
+  }, [translators]);
+
+  const filteredTranslators = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return translators.filter(t => {
+      if (statusFilter !== 'all') {
+        if (statusFilter === 'In Live Consult') {
+          if (t.status !== 'In Live Consult' && t.status !== 'In Consultation') return false;
+        } else if (t.status !== statusFilter) {
+          return false;
+        }
+      }
+      if (languagePairFilter !== 'all') {
+        if (!(t.languagePairs || []).includes(languagePairFilter)) return false;
+      }
+      if (!q) return true;
+      const domains = (t.medicalDomains || []).join(' ').toLowerCase();
+      return (
+        getTransName(t).toLowerCase().includes(q) ||
+        (t.translatorCode || '').toLowerCase().includes(q) ||
+        (t.languagePairs || []).join(' ').toLowerCase().includes(q) ||
+        getTransCert(t).toLowerCase().includes(q) ||
+        domains.includes(q) ||
+        (t.email || '').toLowerCase().includes(q)
+      );
+    });
+  }, [translators, searchQuery, statusFilter, languagePairFilter]);
+
+  const hasActiveFilters = searchQuery.trim() !== '' || statusFilter !== 'all' || languagePairFilter !== 'all';
+
+  const resetAllFilters = () => {
+    setSearchQuery('');
+    setStatusFilter('all');
+    setLanguagePairFilter('all');
+  };
+
+  const formatStatusLabel = (status: MedicalTranslator['status'] | 'all') => {
+    switch (status) {
+      case 'all':
+        return tr('All', 'Dhammaan', 'الكل', 'ሁሉም');
+      case 'Available':
+        return tr('Available', 'Diyaar Ah', 'متاح', 'ዝግጁ');
+      case 'In Live Consult':
+      case 'In Consultation':
+        return tr('In Live Consult', 'Wada-tashi Toos Ah', 'في استشارة مباشرة', 'በቀጥታ ምክክር');
+      case 'Translating Dossier':
+        return tr('Translating Dossier', 'Turjumaya Fayl', 'ترجمة ملف طبي', 'ሰነድ በመተርጎም ላይ');
+      case 'On Leave':
+        return tr('On Leave', 'Fasax Ku Jira', 'في إجازة', 'በእረፍት ላይ');
+      default:
+        return status;
+    }
+  };
+
+  if (!hasInterpretersAccess) {
+    return (
+      <div dir={isAr ? 'rtl' : 'ltr'} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">
+        <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+          <ShieldAlert size={24} />
+        </div>
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+          {tr('Interpreter Registry Access Restricted', 'Ogolaanshaha Turjubaannada Waa Xaddidan Yahay', 'الوصول إلى سجل المترجمين مقيد', 'የተርጓሚዎች መዝገብ መዳረሻ የተገደበ ነው')}
+        </h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+          {tr(
+            'Your current role does not have permission to view the Medical Interpreters directory.',
+            'Doorkaaga hadda ma laha ogolaansho uu ku eego diiwaanka turjubaannada caafimaadka.',
+            'لا يمتلك دورك الحالي صلاحية عرض سجل المترجمين الطبيين.',
+            'የአሁኑ ሚናዎ የህክምና ተርጓሚዎችን መዝገብ የማየት ፈቃድ የለውም።'
+          )}
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3.5 sm:gap-5 bg-white dark:bg-slate-900 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+    <div dir={isAr ? 'rtl' : 'ltr'} className="space-y-5 sm:space-y-6">
+      {/* Executive Header Banner */}
+      <div className="bg-white dark:bg-slate-900 p-4 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <HeaderBannerWatermarkBg />
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5 sm:gap-5 relative z-10">
-          <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
-            <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 shrink-0 ring-2 sm:ring-4 ring-emerald-500/10 mt-0.5 sm:mt-0">
-              <Stethoscope size={22} className="sm:w-7 sm:h-7" />
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 relative z-10">
+          <div className="flex flex-row items-start sm:items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
+            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-purple-600/10 text-purple-600 dark:text-purple-400 shrink-0 border border-purple-500/15 mt-0.5 sm:mt-0">
+              <Languages size={24} className="sm:w-7 sm:h-7" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  {tr('Accredited Specialist Faculty', 'Guddiga Dhakhaatiirta Takhasuska', 'كادر الأطباء الاستشاريين المعتمدين', 'የተረጋገጡ ስፔሻሊስት ሐኪሞች')}
-                </span>
-                <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
-                  <ShieldCheck size={11} className="text-emerald-500" />
-                  <span>Licensed & Board Certified</span>
+              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-1">
+                <ShieldCheck size={13} className="shrink-0" />
+                <span className="truncate">
+                  {tr(
+                    'Certified Medical Language Operations · CMI Network',
+                    'Adeegga Luuqadaha Caafimaadka · Diiwaanka CMI',
+                    'عمليات الترجمة الطبية المعتمدة · شبكة CMI',
+                    'የተረጋገጡ የህክምና ቋንቋ አገልግሎቶች · CMI መዝገብ'
+                  )}
                 </span>
               </div>
-              <h1 className="text-base sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
+              <h1 className="text-lg sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-snug">
                 {tr(
-                  'Specialists & Medical Interpreters',
-                  'Dhakhaatiirta & Turjubaannada Caafimaadka',
-                  'الأطباء والمترجمون الطبيون',
-                  'ስፔሻሊስቶች እና የህክምና ተርጓሚዎች'
+                  'Medical Interpreters',
+                  'Turjubaannada Caafimaadka',
+                  'المترجمون الطبيون',
+                  'የህክምና ተርጓሚዎች'
                 )}
               </h1>
-              <p className="text-[11px] sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-1 max-w-3xl">
                 {tr(
-                  'Global doctor network in cardiology, oncology, neurosurgery, orthopedics, alongside certified bilingual interpreters for consultations and side-by-side medical dossier translation.',
-                  'Shabakadda dhakhaatiirta takhasuska caalamiga ah ee wadnaha, kansarka, neerfaha, lafaha, iyo turjubaannada caafimaadka ee labada luuqadood u turjuma galka caafimaad.',
-                  'شبكة دولية تضم نخبة الاستشاريين في جراحة القلب والأورام والأعصاب والعظام، مع توفير مترجمين طبيين معتمدين للاستشارات السريرية وترجمة الملفات الطبية بدقة متناهية.',
-                  'የዓለም አቀፍ የልብ፣ ካንሰር፣ ነርቭ እና አጥንት ስፔሻሊስቶች ኔትወርክ ከሁለት ቋንቋ የህክምና ተርጓሚዎች እና የሰነድ ትርጉም አገልግሎት ጋር።'
+                  'Certified bilingual medical interpreters supporting live specialist consultations, patient triage intake, and verified diagnostic dossier interpretation.',
+                  'Turjubaanno caafimaad oo shahaado leh oo taageera wada-tashiyada dhakhaatiirta tooska ah, qaabilaadda bukaanka, iyo turjumidda warbixinada caafimaad ee labada luuqadood.',
+                  'مترجمون طبيون معتمدون لدعم الاستشارات السريرية المباشرة، وفرز المرضى، وتفسير التقارير الطبية والتشخيصية بدقة.',
+                  'ለቀጥታ የህክምና ምክክር፣ ለታካሚ ልየታ እና ለምርመራ ሰነዶች ትርጉም ድጋፍ የሚሰጡ የተረጋገጡ የህክምና ተርጓሚዎች።'
                 )}
               </p>
             </div>
           </div>
-          <HeaderBannerImage badgeText={tr('Medical Specialists & CMI', 'Dhakhaatiirta & CMI', 'الاستشاريون والمترجمون', 'ስፔሻሊስቶች እና ተርጓሚዎች')} />
-        </div>
 
-        <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] relative z-10">
-          {availableTabs.map(tab => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                style={isActive ? { backgroundColor: theme.primaryColor || '#059669', boxShadow: `0 4px 14px ${(theme.primaryColor || '#059669')}40` } : {}}
-                className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${
-                  isActive
-                    ? 'text-white'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/50'
-                }`}
-              >
-                <Icon size={16} className="shrink-0" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+          <HeaderBannerImage
+            badgeText={tr('CMI Interpreters', 'Turjubaannada CMI', 'المترجمون الطبيون', 'CMI ተርጓሚዎች')}
+          />
         </div>
       </div>
 
-      {/* TAB 1: MEDICAL TRANSLATORS */}
-      {activeTab === 'Medical Translators' && (
-        <div className="space-y-4">
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="relative flex-1">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+      {/* Single-Elevation 4-Metric KPI Summary Strip */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              {tr('Registered Interpreters', 'Wadarta Turjubaannada', 'إجمالي المترجمين', 'ጠቅላላ ተርጓሚዎች')}
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
+                {kpiStats.total}
+              </span>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {availableLanguagePairs.length} {tr('pairs', 'lammaane', 'أزواج', 'ጥንዶች')}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              {tr('Available Now', 'Diyaar Hadda', 'متاحون الآن', 'አሁን ዝግጁ')}
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                {kpiStats.available}
+              </span>
+              <span className="text-[11px] font-medium text-emerald-600/80 dark:text-emerald-400/80">
+                {tr('Ready for consult', 'Diyaar u ah ballan', 'جاهز للاستشارة', 'ለምክክር ዝግጁ')}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              {tr('Active Sessions', 'Hawl Ku Jira', 'في جلسات نشطة', 'በስራ ላይ ያሉ')}
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-black text-blue-600 dark:text-blue-400 tabular-nums">
+                {kpiStats.activeBusy}
+              </span>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {tr('Consults & dossiers', 'Ballamo & faylal', 'استشارات وملفات', 'ምክክር እና ሰነዶች')}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              {tr('Completed Cases', 'Kiisaska La Turjumay', 'الحالات المكتملة', 'የተጠናቀቁ ጉዳዮች')}
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-black text-purple-600 dark:text-purple-400 tabular-nums">
+                {kpiStats.totalCompleted}
+              </span>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {tr('Verified cumulative', 'Isugeyn rasmi ah', 'إجمالي معتمد', 'ጠቅላላ የተረጋገጠ')}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Unified Search, Filter & Action Toolbar */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs divide-y divide-slate-200 dark:divide-slate-800">
+        {/* Top Row: Search, Language Filter, View Switcher & Add CTA */}
+        <div className="p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
+            <div className="relative flex-1 min-w-0">
+              <Search size={16} className={`absolute ${isAr ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder={isSo ? 'Raadi turjubaan caafimaad ama lammaanaha luuqadaha...' : 'Search interpreter by name, CMI license, or language pair...'}
-                className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                placeholder={tr(
+                  'Search interpreter by name, CMI license, domain, or language pair...',
+                  'Raadi turjubaan: magaca, lambarka CMI, qaybta, ama lammaanaha luuqadaha...',
+                  'ابحث باسم المترجم أو الرخصة أو التخصص أو زوج اللغات...',
+                  'በስም፣ በCMI ፈቃድ፣ በዘርፍ ወይም በቋንቋ ጥንድ ይፈልጉ...'
+                )}
+                className={`w-full min-h-[42px] ${isAr ? 'pr-10 pl-9' : 'pl-10 pr-9'} py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500`}
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label={tr('Clear search', 'Nadiifi raadinta', 'مسح البحث', 'ፍለጋ አጽዳ')}
+                  className={`absolute ${isAr ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer`}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            <select
+              value={languagePairFilter}
+              onChange={e => setLanguagePairFilter(e.target.value)}
+              aria-label={tr('Filter by language pair', 'Ku shaandhee luuqadda', 'تصفية حسب اللغات', 'በቋንቋ አጣራ')}
+              className="min-h-[42px] sm:w-56 px-3.5 py-2 text-xs sm:text-sm font-medium bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
+            >
+              <option value="all">{tr('All Language Pairs', 'Dhammaan Luuqadaha', 'جميع أزواج اللغات', 'ሁሉም የቋንቋ ጥንዶች')}</option>
+              {availableLanguagePairs.map(pair => (
+                <option key={pair} value={pair}>{pair}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0">
+            {/* Grid / Table Toggle */}
+            <div className="inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                title={tr('Card View', 'Muuqaalka Kaarka', 'عرض البطاقات', 'የካርድ እይታ')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  viewMode === 'grid'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <LayoutGrid size={14} />
+                <span className="hidden sm:inline">{tr('Cards', 'Kaarar', 'بطاقات', 'ካርዶች')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                title={tr('Table View', 'Muuqaalka Shaxda', 'عرض الجدول', 'የሰንጠረዥ እይታ')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  viewMode === 'table'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <List size={14} />
+                <span className="hidden sm:inline">{tr('Table', 'Shax', 'جدول', 'ሰንጠረዥ')}</span>
+              </button>
             </div>
 
             {perms.write && (
               <button
+                type="button"
                 onClick={openNewTranslatorModal}
-                className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors"
+                className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Plus size={15} />
-                <span>{isSo ? 'Ku Dar Turjubaan Caafimaad' : 'Add Medical Interpreter'}</span>
+                <span>{tr('Add Medical Interpreter', 'Ku Dar Turjubaan Caafimaad', 'إضافة مترجم طبي', 'የህክምና ተርጓሚ ጨምር')}</span>
               </button>
             )}
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {filteredTranslators.map(tr => {
-              const trName = getTransName(tr);
-              const trCert = getTransCert(tr);
-              const { trPatients, trAppointments, trReports, resolvedCases } = getTranslatorRecords(tr);
+        {/* Bottom Row: Status Filter Chips & Filtered Count */}
+        <div className="px-4 py-3 bg-slate-50/60 dark:bg-slate-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+            {(['all', 'Available', 'In Live Consult', 'Translating Dossier', 'On Leave'] as const).map(status => {
+              const active = statusFilter === status;
               return (
-                <div
-                  key={tr.id}
-                  onClick={() => setViewingTranslator(tr)}
-                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:border-purple-500/50 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4 group"
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setStatusFilter(status)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-slate-900 dark:bg-purple-600 text-white shadow-xs'
+                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-purple-400'
+                  }`}
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={tr.avatarUrl || getInitialsAvatar(trName)}
-                          alt={trName}
-                          className="w-12 h-12 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-                        />
-                        <div>
-                          <span className="font-mono text-[11px] font-bold text-purple-600 dark:text-purple-400">
-                            {tr.translatorCode} • {trCert}
-                          </span>
-                          <h3 className="text-base font-black text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
-                            {trName}
-                          </h3>
-                          <p className="text-xs text-slate-500">
-                            {tr.certificationLevel || 'Certified Medical Interpreter (CMI)'}
-                          </p>
+                  {formatStatusLabel(status)}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap shrink-0">
+            <span>
+              {tr(
+                `Showing ${filteredTranslators.length} of ${translators.length} interpreters`,
+                `Waxaa muuqda ${filteredTranslators.length} / ${translators.length} turjubaan`,
+                `عرض ${filteredTranslators.length} من أصل ${translators.length} مترجم`,
+                `${filteredTranslators.length} / ${translators.length} ተርጓሚዎች`
+              )}
+            </span>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="inline-flex items-center gap-1 text-purple-600 dark:text-purple-400 font-semibold hover:underline cursor-pointer"
+              >
+                <RotateCcw size={12} />
+                <span>{tr('Reset', 'Dib u deji', 'إعادة ضبط', 'አጽዳ')}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Empty State */}
+      {filteredTranslators.length === 0 ? (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+            <Languages size={24} />
+          </div>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            {tr('No Medical Interpreters Found', 'Turjubaan Caafimaad Lama Helin', 'لم يتم العثور على مترجمين', 'ምንም የህክምና ተርጓሚ አልተገኘም')}
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            {hasActiveFilters
+              ? tr(
+                  'No interpreters match your active search or language filters. Reset filters or add a new certified interpreter.',
+                  'Majiro turjubaan u dhigma raadintaada ama shaandhaynta. Dib u deji ama ku dar turjubaan cusub.',
+                  'لا يوجد مترجمون مطابقون لمعايير البحث الحالية. أعد الضبط أو أضف مترجماً جديداً.',
+                  'ከፍለጋዎ ጋር የሚዛመድ ተርጓሚ የለም። ማጣሪያውን ያጽዱ ወይም አዲስ ተርጓሚ ያስመዝግቡ።'
+                )
+              : tr(
+                  'Your interpreter registry is currently empty. Register your first certified medical interpreter.',
+                  'Diiwaanka turjubaannadu hadda waa madhan yahay. Diiwaangeli turjubaankii ugu horreeyay.',
+                  'سجل المترجمين فارغ حالياً. قم بتسجيل أول مترجم طبي معتمد.',
+                  'የተርጓሚዎች መዝገብ ባዶ ነው። የመጀመሪያውን የህክምና ተርጓሚ ይመዝግቡ።'
+                )}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+              >
+                <RotateCcw size={14} />
+                <span>{tr('Reset Filters', 'Dib u Deji', 'إعادة ضبط', 'ማጣሪያ አጽዳ')}</span>
+              </button>
+            )}
+            {perms.write && (
+              <button
+                type="button"
+                onClick={openNewTranslatorModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer"
+              >
+                <Plus size={14} />
+                <span>{tr('Add Medical Interpreter', 'Ku Dar Turjubaan', 'إضافة مترجم', 'ተርጓሚ ጨምር')}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      ) : viewMode === 'grid' ? (
+        /* GRID CARD VIEW */
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filteredTranslators.map(trItem => {
+            const trName = getTransName(trItem);
+            const trCert = getTransCert(trItem);
+            const statusStyle = getStatusStyle(trItem.status);
+            const { trPatients, trAppointments, trReports, resolvedCases } = getTranslatorRecords(trItem);
+            const isConfirmingDelete = confirmDeleteId === trItem.id;
+
+            return (
+              <div
+                key={trItem.id}
+                onClick={() => setViewingTranslator(trItem)}
+                className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs hover:border-purple-500/50 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4 group"
+              >
+                <div>
+                  {/* Card Top Identity & Status */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <img
+                        src={trItem.avatarUrl || getInitialsAvatar(trName)}
+                        alt={trName}
+                        referrerPolicy="no-referrer"
+                        className="w-12 h-12 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-mono text-[11px] font-bold text-purple-600 dark:text-purple-400 truncate tabular-nums">
+                          {trItem.translatorCode} · {trCert}
                         </div>
+                        <h3 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors truncate">
+                          {trName}
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {trItem.certificationLevel || 'Certified Medical Interpreter (CMI)'}
+                        </p>
                       </div>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0">
-                        {tr.status}
+                    </div>
+
+                    <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold shrink-0 whitespace-nowrap ${statusStyle.text}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
+                      <span>{formatStatusLabel(trItem.status)}</span>
+                    </span>
+                  </div>
+
+                  {/* Language Pairs */}
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {(trItem.languagePairs || []).map((lp, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/15 text-xs font-semibold whitespace-nowrap"
+                      >
+                        {lp}
                       </span>
-                    </div>
+                    ))}
+                  </div>
 
-                    <div className="mt-4 flex flex-wrap gap-1.5">
-                      {tr.languagePairs.map((lp, idx) => (
-                        <span
-                          key={idx}
-                          className="px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-300 border border-purple-500/20 text-xs font-bold"
-                        >
-                          {lp}
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="mt-3 text-xs text-slate-500">
+                  {/* Clinical Domains & Direct Contact */}
+                  <div className="mt-3 space-y-1 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="truncate">
                       <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        {isSo ? 'Qaybaha Caafimaadka:' : 'Domains:'}
+                        {tr('Domains:', 'Qaybaha:', 'التخصصات:', 'ዘርፎች:')}
                       </span>{' '}
-                      {(tr.medicalDomains || ['Cardiology', 'Oncology', 'Radiology']).join(', ')}
+                      {(trItem.medicalDomains || ['Cardiology', 'Oncology', 'Radiology']).join(', ')}
                     </div>
-
-                    {/* Translator Case & Dossier Summary Pills */}
-                    <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800/80 grid grid-cols-3 gap-2 text-center text-[11px]">
-                      <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                        <div className="font-black text-slate-900 dark:text-white text-sm">{trPatients.length}</div>
-                        <div className="text-slate-500">{isSo ? 'Bukaanno' : 'Patients'}</div>
-                      </div>
-                      <div className="p-2 rounded-xl bg-purple-500/10">
-                        <div className="font-black text-purple-600 dark:text-purple-400 text-sm">
-                          {resolvedCases || (tr.completedTranslations ?? tr.completedCases ?? 18)}
-                        </div>
-                        <div className="text-purple-700 dark:text-purple-300">{isSo ? 'Kiis Turjumay' : 'Translated'}</div>
-                      </div>
-                      <div className="p-2 rounded-xl bg-blue-500/10">
-                        <div className="font-black text-blue-600 dark:text-blue-400 text-sm">
-                          {trAppointments.length + trReports.length}
-                        </div>
-                        <div className="text-blue-700 dark:text-blue-300">{isSo ? 'Diiwaanno' : 'Records'}</div>
-                      </div>
+                    <div className="flex items-center gap-3 truncate text-[11px]">
+                      <span className="inline-flex items-center gap-1 truncate">
+                        <Phone size={11} className="text-slate-400 shrink-0" />
+                        <span className="tabular-nums">{trItem.phone || '—'}</span>
+                      </span>
+                      {trItem.email && (
+                        <span className="inline-flex items-center gap-1 truncate">
+                          <Mail size={11} className="text-slate-400 shrink-0" />
+                          <span className="truncate">{trItem.email}</span>
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  {/* Card Footer: Rates + View / Edit / Delete Actions */}
-                  <div
-                    className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
-                    onClick={e => e.stopPropagation()}
-                  >
-                    <div>
-                      <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                        ${tr.consultationRate ?? tr.ratePerConsult ?? 45}/consult • ${tr.ratePerWord}/w
-                      </span>
+                  {/* Hairline-Divided 3-Metric Row */}
+                  <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-800 text-center">
+                    <div className="px-2">
+                      <div className="font-bold text-slate-900 dark:text-white text-sm tabular-nums">{trPatients.length}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('Patients', 'Bukaanno', 'المرضى', 'ታካሚዎች')}</div>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => setViewingTranslator(tr)}
-                        title={isSo ? 'Eeg Xogta Turjubaanka, Bukaannada & Kiisaska' : 'View Full Interpreter Profile, Patients & Translated Cases'}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600/10 text-purple-600 hover:bg-purple-600 hover:text-white dark:bg-purple-500/15 dark:text-purple-400 dark:hover:bg-purple-600 dark:hover:text-white transition-all"
-                      >
-                        <Eye size={14} />
-                        <span>{isSo ? 'Eeg Xogta' : 'View'}</span>
-                      </button>
-                      {perms.update && (
-                        <button
-                          onClick={() => openEditTranslatorModal(tr)}
-                          title={isSo ? 'Wax ka beddel Turjubaanka' : 'Edit Medical Interpreter'}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
-                        >
-                          <Edit3 size={14} />
-                        </button>
-                      )}
-                      {perms.write && (
-                        <button
-                          onClick={() => deleteTranslator(tr.id)}
-                          title={isSo ? 'Tirtir' : 'Delete Interpreter'}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      )}
+                    <div className="px-2">
+                      <div className="font-bold text-purple-600 dark:text-purple-400 text-sm tabular-nums">
+                        {resolvedCases || (trItem.completedTranslations ?? trItem.completedCases ?? 18)}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('Completed', 'Dhammaaday', 'مكتملة', 'የተጠናቀቁ')}</div>
+                    </div>
+                    <div className="px-2">
+                      <div className="font-bold text-blue-600 dark:text-blue-400 text-sm tabular-nums">
+                        {trAppointments.length + trReports.length}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr('Sessions', 'Ballamo', 'جلسات', 'ክፍለ ጊዜያት')}</div>
                     </div>
                   </div>
                 </div>
-              );
-            })}
+
+                {/* Card Footer */}
+                <div
+                  className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
+                  onClick={e => e.stopPropagation()}
+                >
+                  <span className="font-mono font-semibold text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                    ${trItem.consultationRate ?? trItem.ratePerConsult ?? 45}/consult · ${trItem.ratePerWord}/w
+                  </span>
+
+                  <div className="flex items-center gap-1.5">
+                    {isConfirmingDelete ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmDelete(trItem)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-rose-600 text-white hover:bg-rose-700 transition-colors cursor-pointer"
+                        >
+                          <Check size={12} />
+                          <span>{tr('Confirm', 'Xaqiiji', 'تأكيد', 'አረጋግጥ')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                        >
+                          {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setViewingTranslator(trItem)}
+                          title={tr('View Interpreter Profile & Assignments', 'Eeg Xogta Turjubaanka', 'عرض ملف المترجم', 'የተርጓሚ መገለጫ ይመልከቱ')}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-600/10 text-purple-600 hover:bg-purple-600 hover:text-white dark:bg-purple-500/15 dark:text-purple-400 dark:hover:bg-purple-600 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <Eye size={14} />
+                          <span>{tr('View', 'Eeg', 'عرض', 'እይ')}</span>
+                        </button>
+                        {perms.update && (
+                          <button
+                            type="button"
+                            onClick={() => openEditTranslatorModal(trItem)}
+                            title={tr('Edit Medical Interpreter', 'Wax ka beddel', 'تعديل', 'አርትዕ')}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                          >
+                            <Edit3 size={14} />
+                          </button>
+                        )}
+                        {perms.write && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(trItem.id)}
+                            title={tr('Remove Interpreter', 'Tirtir', 'حذف', 'ሰርዝ')}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        /* HIGH-DENSITY TABLE VIEW */
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th className="py-3.5 px-4">{tr('Interpreter', 'Turjubaanka', 'المترجم', 'ተርጓሚ')}</th>
+                  <th className="py-3.5 px-4">{tr('CMI License & Level', 'Shahaadada CMI', 'الشهادة والرخصة', 'ፈቃድ እና ደረጃ')}</th>
+                  <th className="py-3.5 px-4">{tr('Language Pairs', 'Lammaanaha Luuqadaha', 'أزواج اللغات', 'የቋንቋ ጥንዶች')}</th>
+                  <th className="py-3.5 px-4">{tr('Status', 'Xaaladda', 'الحالة', 'ሁኔታ')}</th>
+                  <th className="py-3.5 px-4 text-right">{tr('Cases', 'Kiisaska', 'الحالات', 'ጉዳዮች')}</th>
+                  <th className="py-3.5 px-4 text-right">{tr('Rates', 'Khidmadda', 'التعرفة', 'ተመን')}</th>
+                  <th className="py-3.5 px-4 text-right">{tr('Actions', 'Ficilada', 'الإجراءات', 'እርምጃዎች')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                {filteredTranslators.map(trItem => {
+                  const trName = getTransName(trItem);
+                  const trCert = getTransCert(trItem);
+                  const statusStyle = getStatusStyle(trItem.status);
+                  const { trPatients, resolvedCases } = getTranslatorRecords(trItem);
+                  const isConfirmingDelete = confirmDeleteId === trItem.id;
+
+                  return (
+                    <tr
+                      key={trItem.id}
+                      onClick={() => setViewingTranslator(trItem)}
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
+                    >
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-3 min-w-[200px]">
+                          <img
+                            src={trItem.avatarUrl || getInitialsAvatar(trName)}
+                            alt={trName}
+                            referrerPolicy="no-referrer"
+                            className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 dark:text-white truncate">{trName}</div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+                              {trItem.phone || trItem.email || trItem.translatorCode}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <div className="font-mono font-semibold text-purple-600 dark:text-purple-400 tabular-nums">
+                          {trItem.translatorCode}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[200px]">
+                          {trCert}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex flex-wrap gap-1 max-w-[240px]">
+                          {(trItem.languagePairs || []).map((lp, idx) => (
+                            <span
+                              key={idx}
+                              className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-700 dark:text-purple-300 text-[11px] font-semibold whitespace-nowrap"
+                            >
+                              {lp}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className={`inline-flex items-center gap-1.5 font-semibold ${statusStyle.text}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
+                          <span>{formatStatusLabel(trItem.status)}</span>
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap tabular-nums">
+                        <div className="font-bold text-slate-900 dark:text-white">
+                          {resolvedCases || (trItem.completedTranslations ?? trItem.completedCases ?? 18)}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {trPatients.length} {tr('active', 'hadda', 'نشط', 'ንቁ')}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                        ${trItem.consultationRate ?? trItem.ratePerConsult ?? 45} / ${trItem.ratePerWord}w
+                      </td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {isConfirmingDelete ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleConfirmDelete(trItem)}
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
+                              >
+                                {tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                              >
+                                {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setViewingTranslator(trItem)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-purple-600/10 text-purple-600 dark:text-purple-400 hover:bg-purple-600 hover:text-white transition-colors cursor-pointer"
+                              >
+                                <Eye size={13} />
+                                <span>{tr('View', 'Eeg', 'عرض', 'እይ')}</span>
+                              </button>
+                              {perms.update && (
+                                <button
+                                  type="button"
+                                  onClick={() => openEditTranslatorModal(trItem)}
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 cursor-pointer"
+                                  title={tr('Edit', 'Wax ka beddel', 'تعديل', 'አርትዕ')}
+                                >
+                                  <Edit3 size={14} />
+                                </button>
+                              )}
+                              {perms.write && (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(trItem.id)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer"
+                                  title={tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
-      {/* TAB 2: SIDE-BY-SIDE BILINGUAL MEDICAL TRANSLATION WORKSPACE */}
-      {activeTab === 'Translation Workspace' && (() => {
-        const activeTranslator = translators.find(t => t.id === activeTranslatorId) || translators[0];
-        const wordCount = translatedDraft.trim() ? translatedDraft.trim().split(/\s+/).filter(Boolean).length : 0;
-        const ratePerWord = activeTranslator?.ratePerWord ?? 0.08;
-        const estimatedFee = (wordCount * ratePerWord).toFixed(2);
-        const totalReports = diagnosticReports.length;
-        const verifiedCount = diagnosticReports.filter(r => r.status === 'Translated & Verified').length;
-        const pendingCount = totalReports - verifiedCount;
-        const reportVersions = selectedReport ? (versionHistory[selectedReport.id] || []) : [];
-
-        return (
-          <div className="space-y-5">
-            {/* Control & Dossier Queue Bar */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800">
-              {/* Row 1: Search, Status Segmented Filter & Summary Telemetry */}
-              <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-                <div className="relative flex-1 min-w-0">
-                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={studioSearch}
-                    onChange={e => setStudioSearch(e.target.value)}
-                    placeholder={tr(
-                      'Search dossier by code, patient name, test title, or doctor...',
-                      'Raadi warbixin: koodhka, magaca bukaanka, baadhitaanka, ama dhakhtarka...',
-                      'ابحث برمز التقرير أو اسم المريض أو نوع الفحص...',
-                      'በመዝገብ ቁጥር፣ በታካሚ ስም ወይም በምርመራ ይፈልጉ...'
-                    )}
-                    className="w-full min-h-[42px] pl-10 pr-4 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3">
-                  <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-x-auto max-w-full">
-                    {[
-                      { id: 'all' as const, label: tr('All', 'Dhammaan', 'الكل', 'ሁሉም'), count: totalReports },
-                      { id: 'pending' as const, label: tr('Pending', 'Sugaya', 'قيد الانتظار', 'በመጠባበቅ'), count: pendingCount },
-                      { id: 'verified' as const, label: tr('Verified', 'La Xaqiijiyay', 'معتمد', 'የተረጋገጠ'), count: verifiedCount }
-                    ].map(f => {
-                      const active = studioFilter === f.id;
-                      return (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => setStudioFilter(f.id)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums ${
-                            active
-                              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                          }`}
-                        >
-                          {f.label} ({f.count})
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="hidden xl:flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
-                    <span>{filteredStudioReports.length} {tr('dossiers', 'fayl', 'ملفات', 'መዝገቦች')}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Row 2: Dossier, Interpreter & Target Language Controls */}
-              <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-3.5 items-end">
-                <div className="xl:col-span-5 min-w-0">
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                    {tr('Clinical / Diagnostic Dossier', 'Warbixinta Shaybaarka / Raajada', 'الملف الطبي / التقرير السريري', 'የህክምና / የምርመራ መዝገብ')}
-                  </label>
-                  <select
-                    value={selectedReport?.id || ''}
-                    onChange={e => handleSelectReportForTranslation(e.target.value)}
-                    disabled={filteredStudioReports.length === 0}
-                    className="w-full min-h-[42px] px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                  >
-                    {filteredStudioReports.length === 0 ? (
-                      <option value="">{isSo ? 'Warbixin lama helin' : 'No matching dossiers'}</option>
-                    ) : (
-                      filteredStudioReports.map(rep => (
-                        <option key={rep.id} value={rep.id}>
-                          {rep.reportCode} · {rep.patientName} — {rep.testTitle}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-
-                <div className="xl:col-span-4 min-w-0">
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                    {tr('Certifying Medical Interpreter', 'Turjubaanka Masuulka Ah', 'المترجم الطبي المعتمد', 'አረጋጋጭ የህክምና ተርጓሚ')}
-                  </label>
-                  <select
-                    value={activeTranslatorId}
-                    onChange={e => setActiveTranslatorId(e.target.value)}
-                    className="w-full min-h-[42px] px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                  >
-                    {translators.map(trn => (
-                      <option key={trn.id} value={trn.id}>
-                        {getTransName(trn)} ({getTransCert(trn)})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="md:col-span-2 xl:col-span-3 min-w-0">
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                    {tr('Target Language', 'Luuqadda Loo Turjumayo', 'اللغة المستهدفة', 'የትርጉም ቋንቋ')}
-                  </label>
-                  <select
-                    value={targetLanguage}
-                    onChange={e => setTargetLanguage(e.target.value)}
-                    className="w-full min-h-[42px] px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                  >
-                    <option value="Somali">Somali (Af-Soomaali)</option>
-                    <option value="Arabic">Arabic (العربية)</option>
-                    <option value="English">English (Clinical)</option>
-                    <option value="Amharic">Amharic (አማርኛ)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Row 3: Quick Dossier Queue Switcher */}
-              {filteredStudioReports.length > 0 && (
-                <div className="px-4 sm:px-5 py-3 bg-slate-50/60 dark:bg-slate-950/30 flex items-center gap-2 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                  {filteredStudioReports.map(rep => {
-                    const isCurrent = selectedReport?.id === rep.id;
-                    const isDone = rep.status === 'Translated & Verified';
-                    return (
-                      <button
-                        key={rep.id}
-                        type="button"
-                        onClick={() => handleSelectReportForTranslation(rep.id)}
-                        className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-left transition-colors shrink-0 cursor-pointer ${
-                          isCurrent
-                            ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
-                            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-purple-400/60'
-                        }`}
-                      >
-                        <span className={`font-mono text-xs font-bold tabular-nums whitespace-nowrap ${isCurrent ? 'text-purple-100' : 'text-slate-500 dark:text-slate-400'}`}>
-                          {rep.reportCode}
-                        </span>
-                        <span className="text-xs font-semibold whitespace-nowrap max-w-[140px] truncate">
-                          {rep.patientName}
-                        </span>
-                        <span className={`text-[11px] font-medium whitespace-nowrap ${
-                          isCurrent
-                            ? 'text-white/90'
-                            : isDone
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-amber-600 dark:text-amber-400'
-                        }`}>
-                          {isDone ? (isSo ? 'La Xaqiijiyay' : 'Verified') : (isSo ? 'Sugaya' : 'Pending')}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Empty State when search/filter matches nothing */}
-            {!selectedReport ? (
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">
-                <FileText size={32} className="mx-auto text-slate-400" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {tr('No Diagnostic Dossiers Found', 'Warbixino Shaybaar Lama Helin', 'لم يتم العثور على تقارير', 'ምንም የምርመራ መዝገብ አልተገኘም')}
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                  {tr(
-                    'Adjust your search query or status filter to access pending or verified diagnostic reports.',
-                    'Beddel raadinta ama shaandhaynta si aad u hesho warbixinada sugaya turjumaadda.',
-                    'قم بتعديل كلمات البحث أو الفلتر للوصول إلى التقارير الطبية.',
-                    'መዝገቦችን ለማግኘት የፍለጋ ቃሉን ወይም ማጣሪያውን ይቀይሩ።'
-                  )}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStudioSearch('');
-                    setStudioFilter('all');
-                  }}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold cursor-pointer"
-                >
-                  <RotateCcw size={14} />
-                  <span>{tr('Reset Filters', 'Dib u Deji', 'إعادة ضبط', 'ማጣሪያ አጽዳ')}</span>
-                </button>
-              </div>
-            ) : (
-              /* Side-by-Side Clinical Translation Workbench */
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-                {/* LEFT PANE: ORIGINAL CLINICAL & DIAGNOSTIC REPORT */}
-                <div className="flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-                  {/* Source Header */}
-                  <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
-                        {tr('Source Clinical Dossier', 'Warbixinta Asalka Ah ee Dhakhtarka', 'التقرير الطبي الأصلي', 'ዋናው የህክምና መዝገብ')} · {selectedReport.originalLanguage || 'English'}
-                      </span>
-                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        {selectedReport.category}
-                      </span>
-                    </div>
-                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mt-1 leading-snug" style={{ textWrap: 'balance' }}>
-                      {selectedReport.testTitle}
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-                      <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
-                        {selectedReport.reportCode}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{selectedReport.patientName} ({selectedReport.patientCode})</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{selectedReport.orderingDoctorName}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">{selectedReport.resultDate}</span>
-                    </div>
-                  </div>
-
-                  {/* Source Clinical Sections (Hairline Divided, Single-Elevation) */}
-                  <div className="p-5 flex-1 divide-y divide-slate-200/80 dark:divide-slate-800 space-y-4 text-sm">
-                    <div className="pt-0">
-                      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                        {tr('Clinical Indication & Summary', 'Sababta Baadhitaanka & Xogta Guud', 'الدواعي السريرية والملخص', 'የክሊኒካል ምርመራ ማጠቃለያ')}
-                      </div>
-                      <p className="text-slate-800 dark:text-slate-200 leading-relaxed text-[13px] sm:text-sm">
-                        {selectedReport.clinicalIndication || selectedReport.clinicalSummary || 'Comprehensive specialist evaluation.'}
-                      </p>
-                    </div>
-
-                    {selectedReport.radiologyFindings && (
-                      <div className="pt-4">
-                        <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                          {tr('Imaging & Radiology Findings', 'Natiijooyinka Sawirrada & Raajada', 'نتائج الأشعة والتصوير', 'የራጅ እና የምስል ምርመራ ውጤቶች')}
-                        </div>
-                        <p className="text-slate-800 dark:text-slate-200 leading-relaxed text-[13px] sm:text-sm">
-                          {selectedReport.radiologyFindings}
-                        </p>
-                      </div>
-                    )}
-
-                    {selectedReport.parameters && selectedReport.parameters.length > 0 && (
-                      <div className="pt-4">
-                        <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">
-                          {tr('Laboratory Parameters', 'Cabirrada Shaybaarka', 'نتائج الفحوصات المخبرية', 'የላቦራቶሪ መለኪያዎች')}
-                        </div>
-                        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                          <table className="w-full text-left text-xs">
-                            <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400">
-                              <tr>
-                                <th className="px-3 py-2 font-semibold">{isSo ? 'Baadhitaanka' : 'Parameter'}</th>
-                                <th className="px-3 py-2 font-semibold text-right">{isSo ? 'Natiijada' : 'Result'}</th>
-                                <th className="px-3 py-2 font-semibold">{isSo ? 'Xadka Caadiga' : 'Reference'}</th>
-                                <th className="px-3 py-2 font-semibold">{isSo ? 'Xaaladda' : 'Flag'}</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800">
-                              {selectedReport.parameters.map((param, idx) => {
-                                const isAbnormal = param.flag && param.flag !== 'Normal';
-                                return (
-                                  <tr key={`${param.name}-${idx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                                    <td className="px-3 py-2 font-medium text-slate-800 dark:text-slate-200">{param.name}</td>
-                                    <td className="px-3 py-2 font-mono font-semibold text-right tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
-                                      {param.value} {param.unit}
-                                    </td>
-                                    <td className="px-3 py-2 font-mono text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
-                                      {param.referenceRange}
-                                    </td>
-                                    <td className="px-3 py-2 whitespace-nowrap">
-                                      <span className={`inline-flex items-center gap-1 font-semibold ${
-                                        isAbnormal ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'
-                                      }`}>
-                                        {isAbnormal && <AlertTriangle size={11} />}
-                                        <span>{param.flag || 'Normal'}</span>
-                                      </span>
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="pt-4">
-                      <div className="p-4 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/50">
-                        <div className="text-xs font-semibold text-blue-700 dark:text-blue-400 mb-1">
-                          {tr('Specialist Conclusion & Diagnosis', 'Go\'aanka & Baadhitaanka Dhakhtarka', 'التشخيص النهائي للاستشاري', 'የስፔሻሊስት ሐኪም የመጨረሻ ምርመራ')}
-                        </div>
-                        <p className="text-slate-900 dark:text-white font-semibold leading-relaxed text-[13px] sm:text-sm">
-                          {selectedReport.conclusionDiagnosis}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Source Footer */}
-                  <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-                    <span className="font-mono text-slate-500 dark:text-slate-400 truncate max-w-full sm:max-w-[60%]">
-                      {selectedReport.doctorDigitalSignature || selectedReport.verifiedByStamp || 'STAMP-MB-VERIFIED'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleCopySourceToDraft}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-400 font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <Copy size={13} />
-                      <span>
-                        {copiedSource
-                          ? tr('Copied to Editor', 'Waa La Koobiyeeyay', 'تم النسخ', 'ተቀድቷል')
-                          : tr('Copy Source to Draft', 'U Koobiyee Qoraalka', 'نسخ النص للمحرر', 'ወደ አርታዒው ቅዳ')}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* RIGHT PANE: TRANSLATED BILINGUAL PATIENT-READY EDITOR */}
-                <form
-                  onSubmit={handleSaveTranslation}
-                  className="flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden"
-                >
-                  {/* Editor Header */}
-                  <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-start sm:items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-purple-600 dark:text-purple-400">
-                          {tr('Target Translation', 'Turjumaadda La Diyaarinayo', 'الترجمة المستهدفة', 'የትርጉም ውጤት')} · {targetLanguage}
-                        </span>
-                        <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-                        <span className={`inline-flex items-center gap-1 text-xs font-semibold ${
-                          selectedReport.status === 'Translated & Verified'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-amber-600 dark:text-amber-400'
-                        }`}>
-                          <CheckCircle2 size={12} />
-                          <span>{selectedReport.status}</span>
-                        </span>
-                      </div>
-                      <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mt-1 leading-snug">
-                        {tr('Certified Bilingual Editor', 'Qoraalka Turjumaadda Rasmiga Ah', 'محرر الترجمة الطبية المعتمدة', 'የተረጋገጠ የህክምና ትርጉም አርታዒ')}
-                      </h3>
-                    </div>
-
-                    {/* Edit / Preview Segmented Switch */}
-                    <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setEditorMode('edit')}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                          editorMode === 'edit'
-                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                        }`}
-                      >
-                        <Edit3 size={12} />
-                        <span>{tr('Edit', 'Qor', 'تحرير', 'አርትዕ')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditorMode('preview')}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                          editorMode === 'preview'
-                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                        }`}
-                      >
-                        <Eye size={12} />
-                        <span>{tr('Preview', 'Muuqaal', 'معاينة', 'ቅድመ እይታ')}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Quick Structure Toolbar & Live Metrics */}
-                  <div className="px-5 py-2.5 bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => insertSectionTemplate(isSo ? 'Go\'aanka Baadhitaanka (Diagnosis)' : 'Translated Diagnosis')}
-                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:border-purple-400 cursor-pointer whitespace-nowrap"
-                      >
-                        + {isSo ? 'Go\'aanka' : 'Diagnosis'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => insertSectionTemplate(isSo ? 'Natiijooyinka Muhiimka ah (Findings)' : 'Key Clinical Findings')}
-                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:border-purple-400 cursor-pointer whitespace-nowrap"
-                      >
-                        + {isSo ? 'Natiijooyinka' : 'Findings'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => insertSectionTemplate(isSo ? 'Talooyinka Dhakhtarka & Bukaanka' : 'Patient Care Guidance')}
-                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:border-purple-400 cursor-pointer whitespace-nowrap"
-                      >
-                        + {isSo ? 'Talooyinka' : 'Guidance'}
-                      </button>
-                      {translatedDraft && (
-                        <button
-                          type="button"
-                          onClick={() => setTranslatedDraft(getReportTranslated(selectedReport))}
-                          className="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap"
-                          title={isSo ? 'Ku celi sidii hore' : 'Revert to saved text'}
-                        >
-                          {isSo ? 'Dib u celi' : 'Revert'}
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
-                      <span>{wordCount} {isSo ? 'erey' : 'words'}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">${estimatedFee}</span>
-                    </div>
-                  </div>
-
-                  {/* Editor / Preview Body */}
-                  <div className="p-5 flex-1 flex flex-col gap-4">
-                    {editorMode === 'edit' ? (
-                      <textarea
-                        rows={11}
-                        required
-                        value={translatedDraft}
-                        onChange={e => setTranslatedDraft(e.target.value)}
-                        placeholder={tr(
-                          'Write the certified patient-facing medical translation here, covering key diagnostic findings, specialist conclusion, and next-step guidance...',
-                          'Ku qor halkan turjumaadda rasmiga ah ee warbixinta bukaanka si ay u fahmaan bukaanka iyo qoyskiisa...',
-                          'اكتب هنا الترجمة الطبية المعتمدة للمريض والأسرة متضمنة التشخيص والتوصيات...',
-                          'የታካሚውን እና የቤተሰቡን ግንዛቤ የሚያረጋግጥ የተረጋገጠ የህክምና ትርጉም እዚህ ይጻፉ...'
-                        )}
-                        className="w-full flex-1 min-h-[260px] lg:min-h-[320px] p-4 text-sm leading-relaxed rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/40 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 resize-y"
-                      />
-                    ) : (
-                      <div className="flex-1 min-h-[260px] lg:min-h-[320px] p-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 space-y-4 overflow-y-auto">
-                        <div className="pb-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <div className="text-xs font-semibold text-purple-600 dark:text-purple-400">
-                              {targetLanguage} Certified Patient Dossier
-                            </div>
-                            <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
-                              {selectedReport.patientName} · {selectedReport.testTitle}
-                            </div>
-                          </div>
-                          <span className="font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                            {selectedReport.reportCode}
-                          </span>
-                        </div>
-                        {translatedDraft.trim() ? (
-                          <div className="text-sm leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
-                            {translatedDraft}
-                          </div>
-                        ) : (
-                          <p className="text-xs text-slate-400 italic">
-                            {isSo ? 'Weli qoraal turjumaad ah lama gelin.' : 'No translation text entered yet.'}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Collapsible Immutable Version History */}
-                    <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
-                      <button
-                        type="button"
-                        onClick={() => setShowVersionHistory(v => !v)}
-                        className="w-full flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-purple-600 dark:hover:text-purple-400 cursor-pointer py-1"
-                      >
-                        <span className="inline-flex items-center gap-1.5">
-                          <History size={14} />
-                          <span>
-                            {tr('Immutable Version History', 'Taariikhda Isbeddellada Turjumaadda', 'سجل الإصدارات المحفوظة', 'የትርጉም ታሪክ')}
-                          </span>
-                          <span className="font-mono text-slate-400 tabular-nums">({reportVersions.length})</span>
-                        </span>
-                        <span className="text-[11px] text-slate-400">
-                          {showVersionHistory ? (isSo ? 'Qari' : 'Hide') : (isSo ? 'Muuji' : 'View')}
-                        </span>
-                      </button>
-
-                      {showVersionHistory && (
-                        <div className="mt-2.5 max-h-40 overflow-y-auto divide-y divide-slate-200/70 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/30">
-                          {reportVersions.length === 0 ? (
-                            <div className="p-3 text-xs text-slate-400 text-center">
-                              {isSo ? 'Noqoshadii ugu horreysay lama kaydin weli.' : 'No revisions recorded for this dossier yet. Saving creates an immutable snapshot.'}
-                            </div>
-                          ) : (
-                            reportVersions.map((ver, idx) => (
-                              <div key={ver.id} className="p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <div className="min-w-0">
-                                  <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                                    v{reportVersions.length - idx} · {ver.translatorName} ({ver.language})
-                                  </div>
-                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                                    {ver.timestamp} · {ver.wordCount} {isSo ? 'erey' : 'words'}
-                                  </div>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setTranslatedDraft(ver.content);
-                                    setTargetLanguage(ver.language);
-                                    setEditorMode('edit');
-                                  }}
-                                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-purple-600 dark:text-purple-400 hover:border-purple-400 cursor-pointer whitespace-nowrap"
-                                >
-                                  {isSo ? 'Soo Celi' : 'Restore'}
-                                </button>
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Action Footer */}
-                  <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                      {activeTranslator ? `${getTransName(activeTranslator)} · ${getTransCert(activeTranslator)}` : 'CMI Verified Workflow'}
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={!perms.write && !perms.update}
-                      className="inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <CheckCircle2 size={15} />
-                      <span>{tr('Certify & Save Translation', 'Xaqiiji & Keydi Turjumaadda', 'اعتماد وحفظ الترجمة', 'አረጋግጥ እና አስቀምጥ')}</span>
-                    </button>
-                  </div>
-                </form>
-              </div>
-            )}
-          </div>
-        );
-      })()}
-
-
-
-      {/* MODAL: COMPREHENSIVE MEDICAL TRANSLATOR DOSSIER VIEW (Portaled above Header & Sidebar) */}
+      {/* MODAL: COMPREHENSIVE MEDICAL INTERPRETER DOSSIER VIEW (Portaled above Header & Sidebar) */}
       {viewingTranslator && typeof document !== 'undefined' && createPortal((() => {
         const trName = getTransName(viewingTranslator);
         const trCert = getTransCert(viewingTranslator);
         const { trPatients, trAppointments, trReports, resolvedCases } = getTranslatorRecords(viewingTranslator);
+        const statusStyle = getStatusStyle(viewingTranslator.status);
 
         return (
           <div
@@ -1237,45 +1083,74 @@ export const DoctorsTranslators: React.FC = () => {
               className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col relative"
               onClick={e => e.stopPropagation()}
             >
-              {/* Top Executive Translator Banner */}
-              <div className="bg-gradient-to-r from-slate-900 via-purple-950 to-slate-900 text-white p-4 sm:p-6 rounded-t-2xl border-b border-slate-800">
+              {/* Top Executive Interpreter Banner */}
+              <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 sm:p-6 rounded-t-2xl border-b border-slate-800">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 pr-10 sm:pr-0">
                   <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
                     <img
                       src={viewingTranslator.avatarUrl || getInitialsAvatar(trName)}
                       alt={trName}
+                      referrerPolicy="no-referrer"
                       className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-purple-400/40 shadow-lg shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <span className="px-2 py-0.5 rounded-md bg-purple-500/20 border border-purple-400/30 font-mono text-[11px] sm:text-xs font-bold text-purple-300">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-mono font-bold text-purple-300 tabular-nums">
                           {viewingTranslator.translatorCode}
                         </span>
-                        <span className="px-2 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/30 font-mono text-[11px] sm:text-xs font-bold text-blue-300">
-                          {trCert}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[11px] sm:text-xs font-bold">
-                          {viewingTranslator.status}
+                        <span aria-hidden="true" className="text-slate-600">·</span>
+                        <span className="font-mono font-semibold text-blue-300">{trCert}</span>
+                        <span aria-hidden="true" className="text-slate-600">·</span>
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
+                          <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
+                          <span>{formatStatusLabel(viewingTranslator.status)}</span>
                         </span>
                       </div>
-                      <h3 className="text-xl sm:text-2xl font-black text-white mt-1 sm:mt-1.5 break-words">{trName}</h3>
+                      <h3 className="text-xl sm:text-2xl font-black text-white mt-1 break-words">{trName}</h3>
                       <p className="text-[11px] sm:text-xs text-slate-300 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span>{viewingTranslator.certificationLevel || 'Certified Medical Interpreter (CMI)'}</span>
-                        <span className="hidden sm:inline">•</span>
-                        <span className="font-mono text-purple-300 font-bold">
-                          ${viewingTranslator.consultationRate ?? viewingTranslator.ratePerConsult ?? 45}/consult • ${viewingTranslator.ratePerWord}/word
+                        <span className="hidden sm:inline">·</span>
+                        <span className="font-mono text-purple-300 font-bold tabular-nums">
+                          ${viewingTranslator.consultationRate ?? viewingTranslator.ratePerConsult ?? 45}/consult · ${viewingTranslator.ratePerWord}/word
                         </span>
                       </p>
                     </div>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setViewingTranslator(null)}
                     className="absolute top-4 right-4 sm:relative sm:top-0 sm:right-0 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
-                    title={isSo ? 'Xir' : 'Close'}
+                    title={tr('Close', 'Xir', 'إغلاق', 'ዝጋ')}
                   >
                     <X size={18} className="sm:w-5 sm:h-5" />
                   </button>
                 </div>
+
+                {/* Quick Status Switcher inside Dossier Modal */}
+                {perms.update && (
+                  <div className="mt-4 pt-3.5 border-t border-white/10 flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-semibold text-slate-400 mr-1">
+                      {tr('Availability:', 'Xaaladda:', 'الحالة:', 'ሁኔታ:')}
+                    </span>
+                    {(['Available', 'In Live Consult', 'Translating Dossier', 'On Leave'] as const).map(st => {
+                      const isCurrent = viewingTranslator.status === st;
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => handleQuickStatusChange(viewingTranslator, st)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                            isCurrent
+                              ? 'bg-purple-600 text-white'
+                              : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                          }`}
+                        >
+                          {formatStatusLabel(st)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Body Content */}
@@ -1284,11 +1159,20 @@ export const DoctorsTranslators: React.FC = () => {
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-3 flex items-center gap-2">
                     <Languages size={15} />
-                    <span>{isSo ? '1. Shahaadada CMI, Lammaanaha Luuqadaha & Xiriirka Turjubaanka' : '1. CMI Certification, Language Pairs, Clinical Domains & Contact'}</span>
+                    <span>
+                      {tr(
+                        '1. CMI Certification, Language Pairs, Clinical Domains & Contact',
+                        '1. Shahaadada CMI, Lammaanaha Luuqadaha & Xiriirka Turjubaanka',
+                        '1. الشهادة المهنية وأزواج اللغات والتواصل المباشر',
+                        '1. የCMI ማረጋገጫ፣ የቋንቋ ጥንዶች እና የመገኛ አድራሻ'
+                      )}
+                    </span>
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 text-xs">
                     <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Shahaadada & Heerka' : 'CMI Certification'}</div>
+                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">
+                        {tr('CMI Certification', 'Shahaadada & Heerka', 'الشهادة المهنية', 'የCMI ማረጋገጫ')}
+                      </div>
                       <div className="font-mono font-bold text-slate-900 dark:text-white mt-1 text-xs sm:text-sm">{trCert}</div>
                       <div className="text-purple-600 dark:text-purple-400 font-semibold mt-0.5 text-[11px] sm:text-xs truncate">
                         {viewingTranslator.certificationLevel || 'Certified Medical Interpreter'}
@@ -1296,22 +1180,28 @@ export const DoctorsTranslators: React.FC = () => {
                     </div>
 
                     <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Lammaanaha Luuqadaha' : 'Language Pairs'}</div>
-                      <div className="font-bold text-slate-900 dark:text-white mt-1 text-xs sm:text-sm truncate">
-                        {viewingTranslator.languagePairs.join(' • ')}
+                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">
+                        {tr('Language Pairs', 'Lammaanaha Luuqadaha', 'أزواج اللغات', 'የቋንቋ ጥንዶች')}
+                      </div>
+                      <div className="font-bold text-slate-900 dark:text-white mt-1 text-xs sm:text-sm">
+                        {(viewingTranslator.languagePairs || []).join(' · ')}
                       </div>
                     </div>
 
                     <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Qaybaha Takhasuska' : 'Medical Domains'}</div>
-                      <div className="font-bold text-slate-900 dark:text-white mt-1 text-xs sm:text-sm truncate">
+                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">
+                        {tr('Medical Domains', 'Qaybaha Takhasuska', 'التخصصات الطبية', 'የህክምና ዘርፎች')}
+                      </div>
+                      <div className="font-bold text-slate-900 dark:text-white mt-1 text-xs sm:text-sm">
                         {(viewingTranslator.medicalDomains || ['Cardiology', 'Oncology', 'Radiology']).join(', ')}
                       </div>
                     </div>
 
                     <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">{isSo ? 'Telefoonka & Email-ka' : 'Direct Contact'}</div>
-                      <div className="font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-1.5 text-xs sm:text-sm">
+                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">
+                        {tr('Direct Contact', 'Telefoonka & Email-ka', 'التواصل المباشر', 'ቀጥታ አድራሻ')}
+                      </div>
+                      <div className="font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-1.5 text-xs sm:text-sm tabular-nums">
                         <Phone size={12} className="text-purple-500 shrink-0" />
                         <span>{viewingTranslator.phone || '+252 61 000 0000'}</span>
                       </div>
@@ -1323,11 +1213,11 @@ export const DoctorsTranslators: React.FC = () => {
                   </div>
                 </div>
 
-                {/* SECTION 2: TRANSLATION & INTERPRETING METRICS */}
+                {/* SECTION 2: INTERPRETING METRICS */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-xs">
                   <div className="p-3 sm:p-4 rounded-xl bg-blue-500/10 border border-blue-500/20">
                     <div className="text-[10px] sm:text-[11px] font-bold uppercase text-blue-600 dark:text-blue-400 truncate">
-                      {isSo ? 'Bukaannada' : 'Assigned Patients'}
+                      {tr('Assigned Patients', 'Bukaannada', 'المرضى المعيّنون', 'የተመደቡ ታካሚዎች')}
                     </div>
                     <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1 tabular-nums">
                       {trPatients.length}
@@ -1335,7 +1225,7 @@ export const DoctorsTranslators: React.FC = () => {
                   </div>
                   <div className="p-3 sm:p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
                     <div className="text-[10px] sm:text-[11px] font-bold uppercase text-purple-600 dark:text-purple-400 truncate">
-                      {isSo ? 'Kiis Turjumay' : 'Completed Cases'}
+                      {tr('Completed Cases', 'Kiis Turjumay', 'الحالات المكتملة', 'የተጠናቀቁ ጉዳዮች')}
                     </div>
                     <div className="text-xl sm:text-2xl font-black text-purple-600 dark:text-purple-400 mt-1 tabular-nums">
                       {resolvedCases || (viewingTranslator.completedTranslations ?? viewingTranslator.completedCases ?? 18)}
@@ -1343,7 +1233,7 @@ export const DoctorsTranslators: React.FC = () => {
                   </div>
                   <div className="p-3 sm:p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
                     <div className="text-[10px] sm:text-[11px] font-bold uppercase text-indigo-600 dark:text-indigo-400 truncate">
-                      {isSo ? 'Ballamaha' : 'Live Consults'}
+                      {tr('Live Consults', 'Ballamaha', 'الاستشارات المباشرة', 'ቀጥታ ምክክሮች')}
                     </div>
                     <div className="text-xl sm:text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
                       {trAppointments.length}
@@ -1351,7 +1241,7 @@ export const DoctorsTranslators: React.FC = () => {
                   </div>
                   <div className="p-3 sm:p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
                     <div className="text-[10px] sm:text-[11px] font-bold uppercase text-emerald-600 dark:text-emerald-400 truncate">
-                      {isSo ? 'Shaybaarada' : 'Lab Reports'}
+                      {tr('Diagnostic Reports', 'Warbixinada', 'التقارير الطبية', 'የምርመራ ሪፖርቶች')}
                     </div>
                     <div className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
                       {trReports.length}
@@ -1363,11 +1253,23 @@ export const DoctorsTranslators: React.FC = () => {
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-3 flex items-center gap-2">
                     <Users size={15} />
-                    <span>{isSo ? '2. Bukaannada & Kiisaska Uu Turjumayo ama Xalliyay' : '2. Assigned Patients & Medical Cases Interpreted'}</span>
+                    <span>
+                      {tr(
+                        '2. Assigned Patients & Medical Cases Interpreted',
+                        '2. Bukaannada & Kiisaska Uu Turjumayo ama Xalliyay',
+                        '2. المرضى والحالات الطبية المسندة',
+                        '2. የተመደቡ ታካሚዎች እና የህክምና ጉዳዮች'
+                      )}
+                    </span>
                   </h4>
                   {trPatients.length === 0 ? (
                     <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-center text-xs text-slate-400">
-                      {isSo ? 'Weli bukaan toos ah looma qoondeyn turjubaankan.' : 'No patients currently assigned to this medical interpreter.'}
+                      {tr(
+                        'No patients currently assigned to this medical interpreter.',
+                        'Weli bukaan toos ah looma qoondeyn turjubaankan.',
+                        'لا يوجد مرضى معيّنون لهذا المترجم حالياً.',
+                        'ለዚህ የህክምና ተርጓሚ የተመደበ ታካሚ የለም።'
+                      )}
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 text-xs">
@@ -1380,15 +1282,16 @@ export const DoctorsTranslators: React.FC = () => {
                             <img
                               src={pat.avatarUrl || getInitialsAvatar(getPatName(pat))}
                               alt={getPatName(pat)}
+                              referrerPolicy="no-referrer"
                               className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                             />
                             <div className="min-w-0">
                               <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm truncate">{getPatName(pat)}</div>
                               <div className="font-mono text-[10px] sm:text-[11px] text-purple-600 dark:text-purple-400 truncate">
-                                {pat.patientCode} • {pat.requiredLanguagePair || pat.languagePairRequired || 'Somali <-> Turkish'}
+                                {pat.patientCode} · {pat.requiredLanguagePair || pat.languagePairRequired || 'Somali <-> Turkish'}
                               </div>
                               <div className="text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-1 text-[11px] sm:text-xs">
-                                <strong>{isSo ? 'Kiiska:' : 'Case:'}</strong> {pat.chiefComplaint || pat.primaryCondition}
+                                <strong>{tr('Case:', 'Kiiska:', 'الحالة:', 'ጉዳይ:')}</strong> {pat.chiefComplaint || pat.primaryCondition}
                               </div>
                             </div>
                           </div>
@@ -1407,15 +1310,27 @@ export const DoctorsTranslators: React.FC = () => {
                   )}
                 </div>
 
-                {/* SECTION 4: INTERPRETED CONSULTATIONS & TRANSLATED DIAGNOSTIC REPORTS */}
+                {/* SECTION 4: INTERPRETED CONSULTATIONS & DIAGNOSTIC DOSSIERS */}
                 <div>
                   <h4 className="text-xs font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-3 flex items-center gap-2">
                     <FileText size={15} />
-                    <span>{isSo ? '3. Ballamaha La Turjumay & Warbixinada Shaybaarka ee La Turjumay' : '3. Live Consultations Interpreted & Translated Clinical Reports'}</span>
+                    <span>
+                      {tr(
+                        '3. Live Consultations Interpreted & Clinical Reports',
+                        '3. Ballamaha La Turjumay & Warbixinada Shaybaarka',
+                        '3. الاستشارات المباشرة والتقارير الطبية المترجمة',
+                        '3. የተተረጎሙ ቀጥታ ምክክሮች እና የምርመራ ሪፖርቶች'
+                      )}
+                    </span>
                   </h4>
                   {trAppointments.length === 0 && trReports.length === 0 ? (
                     <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-center text-xs text-slate-400">
-                      {isSo ? 'Majiraan ballamo ama warbixino shaybaar oo ku diiwaangashan turjubaankan.' : 'No live consultations or translated diagnostic dossiers logged yet.'}
+                      {tr(
+                        'No live consultations or translated diagnostic dossiers logged yet.',
+                        'Majiraan ballamo ama warbixino shaybaar oo ku diiwaangashan turjubaankan.',
+                        'لا توجد استشارات أو تقارير طبية مسجلة لهذا المترجم حتى الآن.',
+                        'እስካሁን ምንም የተመዘገቡ ምክክሮች ወይም ሪፖርቶች የሉም።'
+                      )}
                     </div>
                   ) : (
                     <div className="space-y-2 sm:space-y-2.5 text-xs">
@@ -1431,7 +1346,7 @@ export const DoctorsTranslators: React.FC = () => {
                               <span className="text-slate-500 text-[11px] sm:text-xs">with {apt.doctorName}</span>
                             </div>
                             <div className="text-slate-600 dark:text-slate-300 mt-0.5 text-[11px] sm:text-xs">
-                              {apt.date} ({apt.time}) • {apt.type} • {apt.roomOrLink}
+                              {apt.date} ({apt.time}) · {apt.type} · {apt.roomOrLink}
                             </div>
                           </div>
                           <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 shrink-0 self-start sm:self-center">
@@ -1452,27 +1367,13 @@ export const DoctorsTranslators: React.FC = () => {
                               <span className="text-slate-500 text-[11px] sm:text-xs">— {rep.testTitle}</span>
                             </div>
                             <div className="text-slate-600 dark:text-slate-300 mt-0.5 text-[11px] sm:text-xs line-clamp-2">
-                              <strong>{isSo ? 'Turjumaadda:' : 'Translated Summary:'}</strong>{' '}
+                              <strong>{tr('Summary:', 'Nuxurka:', 'الملخص:', 'ማጠቃለያ:')}</strong>{' '}
                               {getReportTranslated(rep) || rep.conclusionDiagnosis}
                             </div>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
-                            <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                              {rep.status}
-                            </span>
-                            {canAccessTab('doctors-translators', 'Translation Workspace') && (
-                              <button
-                                onClick={() => {
-                                  handleSelectReportForTranslation(rep.id);
-                                  setViewingTranslator(null);
-                                  setActiveTab('Translation Workspace');
-                                }}
-                                className="px-2.5 py-1 rounded-lg bg-purple-600 text-white text-[10px] font-bold hover:bg-purple-700 cursor-pointer"
-                              >
-                                {isSo ? 'Fur Turjumaadda' : 'Open Editor'}
-                              </button>
-                            )}
-                          </div>
+                          <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0 self-start sm:self-center">
+                            {rep.status}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -1483,11 +1384,12 @@ export const DoctorsTranslators: React.FC = () => {
               {/* Modal Footer */}
               <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-50 dark:bg-slate-800/50 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <div className="text-[11px] sm:text-xs text-slate-500 font-mono truncate">
-                  {viewingTranslator.translatorCode} • {trCert}
+                  {viewingTranslator.translatorCode} · {trCert}
                 </div>
                 <div className="flex items-center justify-end gap-2">
                   {perms.update && (
                     <button
+                      type="button"
                       onClick={() => {
                         const t = viewingTranslator;
                         setViewingTranslator(null);
@@ -1496,14 +1398,15 @@ export const DoctorsTranslators: React.FC = () => {
                       className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 border border-amber-500/20 transition-colors cursor-pointer flex-1 sm:flex-none"
                     >
                       <Edit3 size={14} />
-                      <span>{isSo ? 'Wax ka beddel' : 'Edit Profile'}</span>
+                      <span>{tr('Edit Profile', 'Wax ka beddel', 'تعديل الملف', 'መገለጫ አርትዕ')}</span>
                     </button>
                   )}
                   <button
+                    type="button"
                     onClick={() => setViewingTranslator(null)}
                     className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors cursor-pointer flex-1 sm:flex-none"
                   >
-                    {isSo ? 'Xir' : 'Close'}
+                    {tr('Close', 'Xir', 'إغلاق', 'ዝጋ')}
                   </button>
                 </div>
               </div>
@@ -1512,10 +1415,10 @@ export const DoctorsTranslators: React.FC = () => {
         );
       })(), document.body)}
 
-      {/* MODAL: ADD OR EDIT TRANSLATOR (Portaled above Header & Sidebar) */}
+      {/* MODAL: ADD OR EDIT INTERPRETER (Portaled above Header & Sidebar) */}
       {showTranslatorFormModal && typeof document !== 'undefined' && createPortal((() => {
         const previewAvatar = transForm.avatarUrl.trim() || getInitialsAvatar(transForm.fullName.trim() || 'Interpreter');
-        const interpreterCodeLabel = editingTranslator?.translatorCode || `TR-MB-${translators.length + 305}`;
+        const interpreterCodeLabel = editingTranslator?.translatorCode || `MB-TRN-${translators.length + 305}`;
 
         return (
           <div
@@ -1532,15 +1435,12 @@ export const DoctorsTranslators: React.FC = () => {
             >
               {/* Sticky Executive Modal Header */}
               <div className="shrink-0 bg-slate-900 dark:bg-slate-950 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 relative overflow-hidden">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-20 -right-20 w-64 h-64 rounded-full bg-purple-500/20 blur-3xl"
-                />
                 <div className="relative flex items-start sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5 min-w-0 flex-1 pr-10 sm:pr-0">
                     <img
                       src={previewAvatar}
                       alt={transForm.fullName || 'Interpreter'}
+                      referrerPolicy="no-referrer"
                       className="w-12 h-12 rounded-xl object-cover border border-white/20 bg-slate-800 shrink-0 shadow-sm"
                     />
                     <div className="min-w-0">
@@ -1566,8 +1466,8 @@ export const DoctorsTranslators: React.FC = () => {
                   <button
                     type="button"
                     onClick={closeTranslatorFormModal}
-                    aria-label={isSo ? 'Xir' : 'Close'}
-                    title={isSo ? 'Xir (Esc)' : 'Close (Esc)'}
+                    aria-label={tr('Close', 'Xir', 'إغلاق', 'ዝጋ')}
+                    title={tr('Close (Esc)', 'Xir (Esc)', 'إغلاق (Esc)', 'ዝጋ (Esc)')}
                     className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
                   >
                     <X size={17} />
@@ -1589,9 +1489,12 @@ export const DoctorsTranslators: React.FC = () => {
                           {tr('1. Profile Photo & CMI Credentials', '1. Sawirka Profile-ka & Shahaadada CMI', '1. الصورة الشخصية والشهادة المهنية', '1. የመገለጫ ፎቶ እና ማረጋገጫ')}
                         </h4>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {isSo
-                            ? 'Soo geli sawirka turjubaanka, magaca oo buuxa, iyo lambarka shahaadada.'
-                            : 'Upload an interpreter headshot, full legal name, and CMI certification details.'}
+                          {tr(
+                            'Upload an interpreter headshot, full legal name, and CMI certification details.',
+                            'Soo geli sawirka turjubaanka, magaca oo buuxa, iyo lambarka shahaadada.',
+                            'ارفع صورة المترجم والاسم الكامل وبيانات شهادة CMI.',
+                            'የተርጓሚ ፎቶ፣ ሙሉ ስም እና የCMI ማረጋገጫ መረጃ ያስገቡ።'
+                          )}
                         </p>
                       </div>
                     </div>
@@ -1619,12 +1522,13 @@ export const DoctorsTranslators: React.FC = () => {
                             <img
                               src={previewAvatar}
                               alt="Interpreter profile preview"
+                              referrerPolicy="no-referrer"
                               className="w-full h-full object-cover"
                             />
                           </div>
                           <div className="sm:hidden">
                             <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                              {isSo ? 'Sawirka Profile-ka' : 'Interpreter Photo'}
+                              {tr('Interpreter Photo', 'Sawirka Profile-ka', 'صورة المترجم', 'የተርጓሚ ፎቶ')}
                             </p>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400">
                               PNG, JPG, WEBP
@@ -1639,9 +1543,12 @@ export const DoctorsTranslators: React.FC = () => {
                                 {tr('Interpreter Profile Photo', 'Sawirka Profile-ka Turjubaanka', 'الصورة الشخصية للمترجم', 'የተርጓሚ መገለጫ ፎቶ')}
                               </p>
                               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                {isSo
-                                  ? 'Soo geli sawir (PNG, JPG, SVG, WEBP — ugu badnaan 5MB) ama geli URL.'
-                                  : 'Drag & drop or upload PNG, JPG, SVG, WEBP (max 5MB), or paste a photo URL.'}
+                                {tr(
+                                  'Drag & drop or upload PNG, JPG, SVG, WEBP (max 5MB), or paste a photo URL.',
+                                  'Soo geli sawir (PNG, JPG, SVG, WEBP — ugu badnaan 5MB) ama geli URL.',
+                                  'اسحب وأفلت أو ارفع صورة بحد أقصى 5 ميجابايت أو الصق رابطاً.',
+                                  'ምስል ይጎትቱ ወይም ይጫኑ (ከ5MB በታች) ወይም URL ያስገቡ።'
+                                )}
                               </p>
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
@@ -1651,7 +1558,7 @@ export const DoctorsTranslators: React.FC = () => {
                                 className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-lg bg-slate-900 dark:bg-purple-600 hover:bg-slate-800 dark:hover:bg-purple-700 text-white text-xs font-semibold transition-colors cursor-pointer"
                               >
                                 <Upload size={14} />
-                                <span>{isSo ? 'Soo Geli Sawir' : 'Upload Photo'}</span>
+                                <span>{tr('Upload Photo', 'Soo Geli Sawir', 'رفع صورة', 'ፎቶ ጫን')}</span>
                               </button>
                               {transForm.avatarUrl && (
                                 <button
@@ -1663,14 +1570,14 @@ export const DoctorsTranslators: React.FC = () => {
                                   className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-xs font-semibold transition-colors cursor-pointer"
                                 >
                                   <Trash2 size={13} />
-                                  <span>{isSo ? 'Ka Saar' : 'Remove'}</span>
+                                  <span>{tr('Remove', 'Ka Saar', 'إزالة', 'አስወግድ')}</span>
                                 </button>
                               )}
                             </div>
                           </div>
 
                           <div className="relative">
-                            <ImageIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                            <ImageIcon size={14} className={`absolute ${isAr ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
                             <input
                               type="text"
                               value={transForm.avatarUrl.startsWith('data:') ? '' : transForm.avatarUrl}
@@ -1680,10 +1587,10 @@ export const DoctorsTranslators: React.FC = () => {
                               }}
                               placeholder={
                                 transForm.avatarUrl.startsWith('data:')
-                                  ? (isSo ? 'Sawirka profile-ka waa la soo geliyay ✓' : 'Uploaded photo ready ✓ (paste URL to replace)')
-                                  : (isSo ? 'Ama halkan ku dheji URL-ka sawirka (https://...)' : 'Optional: paste image URL (https://...)')
+                                  ? tr('Uploaded photo ready (paste URL to replace)', 'Sawirka waa la soo geliyay', 'الصورة مرفوعة وجاهزة', 'ፎቶ ተጭኗል')
+                                  : tr('Optional: paste image URL (https://...)', 'Ama halkan ku dheji URL-ka sawirka (https://...)', 'اختياري: الصق رابط الصورة (https://...)', 'አማራጭ: የምስል URL ያስገቡ (https://...)')
                               }
-                              className="w-full min-h-[36px] pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                              className={`w-full min-h-[36px] ${isAr ? 'pr-9 pl-3' : 'pl-9 pr-3'} py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500`}
                             />
                           </div>
 
@@ -1699,7 +1606,7 @@ export const DoctorsTranslators: React.FC = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                       <div className="sm:col-span-2 lg:col-span-1">
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Magaca Oo Dhamaystiran *' : 'Full Name *'}
+                          {tr('Full Name *', 'Magaca Oo Dhamaystiran *', 'الاسم الكامل *', 'ሙሉ ስም *')}
                         </label>
                         <input
                           type="text"
@@ -1713,7 +1620,7 @@ export const DoctorsTranslators: React.FC = () => {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Lambarka Shahaadada (CMI)' : 'CMI License Number'}
+                          {tr('CMI License Number', 'Lambarka Shahaadada (CMI)', 'رقم شهادة CMI', 'የCMI ፈቃድ ቁጥር')}
                         </label>
                         <input
                           type="text"
@@ -1726,7 +1633,7 @@ export const DoctorsTranslators: React.FC = () => {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Heerka Shahaadada' : 'Certification Level'}
+                          {tr('Certification Level', 'Heerka Shahaadada', 'مستوى الشهادة', 'የምስክር ወረቀት ደረጃ')}
                         </label>
                         <input
                           type="text"
@@ -1755,7 +1662,7 @@ export const DoctorsTranslators: React.FC = () => {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Lammaanaha Luuqadaha (ku kala saar hakad)' : 'Language Pairs (comma-separated)'}
+                          {tr('Language Pairs (comma-separated)', 'Lammaanaha Luuqadaha (ku kala saar hakad)', 'أزواج اللغات (مفصولة بفاصلة)', 'የቋንቋ ጥንዶች (በኮማ የተለዩ)')}
                         </label>
                         <input
                           type="text"
@@ -1768,7 +1675,7 @@ export const DoctorsTranslators: React.FC = () => {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Qaybaha Caafimaadka (Medical Domains)' : 'Specialized Medical Domains'}
+                          {tr('Specialized Medical Domains', 'Qaybaha Caafimaadka (Medical Domains)', 'التخصصات الطبية', 'የህክምና ዘርፎች')}
                         </label>
                         <input
                           type="text"
@@ -1781,7 +1688,7 @@ export const DoctorsTranslators: React.FC = () => {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Telefoonka' : 'Phone Number'}
+                          {tr('Phone Number', 'Telefoonka', 'رقم الهاتف', 'ስልክ ቁጥር')}
                         </label>
                         <input
                           type="text"
@@ -1794,7 +1701,7 @@ export const DoctorsTranslators: React.FC = () => {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Email-ka' : 'Email Address'}
+                          {tr('Email Address', 'Email-ka', 'البريد الإلكتروني', 'ኢሜይል')}
                         </label>
                         <input
                           type="email"
@@ -1823,7 +1730,7 @@ export const DoctorsTranslators: React.FC = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Khidmadda Ballanta ($)' : 'Consult Rate ($)'}
+                          {tr('Consult Rate ($)', 'Khidmadda Ballanta ($)', 'رسوم الاستشارة ($)', 'የምክክር ክፍያ ($)')}
                         </label>
                         <input
                           type="number"
@@ -1836,7 +1743,7 @@ export const DoctorsTranslators: React.FC = () => {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Qiimaha Ereyga ($)' : 'Rate / Word ($)'}
+                          {tr('Rate / Word ($)', 'Qiimaha Ereyga ($)', 'السعر / كلمة ($)', 'ክፍያ / ቃል ($)')}
                         </label>
                         <input
                           type="number"
@@ -1850,7 +1757,7 @@ export const DoctorsTranslators: React.FC = () => {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Kiisaska La Turjumay' : 'Completed Cases'}
+                          {tr('Completed Cases', 'Kiisaska La Turjumay', 'الحالات المكتملة', 'የተጠናቀቁ ጉዳዮች')}
                         </label>
                         <input
                           type="number"
@@ -1863,17 +1770,17 @@ export const DoctorsTranslators: React.FC = () => {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Xaaladda' : 'Status'}
+                          {tr('Status', 'Xaaladda', 'الحالة', 'ሁኔታ')}
                         </label>
                         <select
                           value={transForm.status}
                           onChange={e => setTransForm({ ...transForm, status: e.target.value as MedicalTranslator['status'] })}
                           className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
                         >
-                          <option value="Available">Available</option>
-                          <option value="In Live Consult">In Live Consult</option>
-                          <option value="Translating Dossier">Translating Dossier</option>
-                          <option value="On Leave">On Leave</option>
+                          <option value="Available">{formatStatusLabel('Available')}</option>
+                          <option value="In Live Consult">{formatStatusLabel('In Live Consult')}</option>
+                          <option value="Translating Dossier">{formatStatusLabel('Translating Dossier')}</option>
+                          <option value="On Leave">{formatStatusLabel('On Leave')}</option>
                         </select>
                       </div>
                     </div>
@@ -1883,7 +1790,7 @@ export const DoctorsTranslators: React.FC = () => {
                 {/* Sticky Modal Footer */}
                 <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                   <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">
-                    {isSo ? '* Meelaha xiddigta leh waa khasab' : '* Required interpreter fields'}
+                    {tr('* Required interpreter fields', '* Meelaha xiddigta leh waa khasab', '* الحقول المطلوبة للمترجم', '* አስፈላጊ የተርጓሚ መረጃዎች')}
                   </span>
                   <div className="flex items-center justify-end gap-2.5 w-full sm:w-auto">
                     <button
@@ -1891,15 +1798,15 @@ export const DoctorsTranslators: React.FC = () => {
                       onClick={closeTranslatorFormModal}
                       className="min-h-[42px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                     >
-                      {isSo ? 'Jooji' : 'Cancel'}
+                      {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
                     </button>
                     <button
                       type="submit"
                       className="min-h-[42px] px-6 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition-colors cursor-pointer whitespace-nowrap"
                     >
                       {editingTranslator
-                        ? (isSo ? 'Keydi Isbeddelka' : 'Save Changes')
-                        : (isSo ? 'Keydi Turjubaanka' : 'Save Interpreter')}
+                        ? tr('Save Changes', 'Keydi Isbeddelka', 'حفظ التعديلات', 'ለውጦችን አስቀምጥ')
+                        : tr('Save Interpreter', 'Keydi Turjubaanka', 'حفظ المترجم', 'ተርጓሚ አስቀምጥ')}
                     </button>
                   </div>
                 </div>

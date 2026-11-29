@@ -22,7 +22,8 @@ import {
   Building2,
   Clock,
   Play,
-  Square
+  Square,
+  Languages
 } from 'lucide-react';
 import { DataProvider, useData } from './services/dataService';
 import { getInitialsAvatar } from './constants';
@@ -169,7 +170,7 @@ const LayoutContent = () => {
     { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard, category: t('overview') },
     { id: 'patients', label: t('patients'), icon: Users, category: t('academic') },
     { id: 'appointments', label: t('appointments'), icon: CalendarDays, category: t('academic') },
-    { id: 'doctors-translators', label: t('doctors-translators'), icon: Stethoscope, category: t('academic') },
+    { id: 'doctors-translators', label: t('doctors-translators'), icon: Languages, category: t('academic') },
     { id: 'hospitals', label: t('hospitals'), icon: Building2, category: t('academic') },
     { id: 'finance', label: t('finance'), icon: Wallet, category: t('operations') },
     { id: 'hr', label: t('hr'), icon: Briefcase, category: t('operations') },
@@ -300,7 +301,7 @@ const LayoutContent = () => {
             subtitle: `${tr.translatorId} • ${(tr.languagePairs || []).join(', ')}`,
             badge: t('doctors-translators'),
             view: 'doctors-translators',
-            icon: Stethoscope
+            icon: Languages
           });
         });
     }

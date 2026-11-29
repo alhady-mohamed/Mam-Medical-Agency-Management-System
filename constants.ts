@@ -27,7 +27,7 @@ export const SYSTEM_PAGES = [
   { id: 'dashboard', label: 'Dashboard', tabs: ['Summary'] },
   { id: 'patients', label: 'Patients (Bukaanka)', tabs: ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'] },
   { id: 'appointments', label: 'Appointments (Ballamaha)', tabs: ['Schedule & Queue'] },
-  { id: 'doctors-translators', label: 'Doctors & Translators', tabs: ['Specialist Doctors', 'Medical Translators', 'Translation Workspace'] },
+  { id: 'doctors-translators', label: 'Medical Interpreters (Turjubaannada)', tabs: ['Medical Translators'] },
   { id: 'hospitals', label: 'Hospitals (Cisbitaallada)', tabs: ['Hospital Network', 'Partner Registration'] },
   { id: 'hr', label: 'Human Resources (Shaqaalaha)', tabs: ['Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Recruitment', 'Payroll'] },
   { id: 'finance', label: 'Finance (Maaliyadda)', tabs: ['Money Summary', 'Current Payments', 'Closing the Month', 'Find Trans History', 'Settings'] },
@@ -49,7 +49,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
       'dashboard': ['Summary'],
       'patients': ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'],
       'appointments': ['Schedule & Queue'],
-      'doctors-translators': ['Specialist Doctors', 'Medical Translators', 'Translation Workspace'],
+      'doctors-translators': ['Medical Translators'],
       'hospitals': ['Hospital Network', 'Partner Registration'],
       'hr': ['Dashboard', 'Employees', 'Attendance']
     }
@@ -61,7 +61,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
       'dashboard': ['Summary'],
       'patients': ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'],
       'appointments': ['Schedule & Queue'],
-      'doctors-translators': ['Specialist Doctors', 'Medical Translators'],
+      'doctors-translators': ['Medical Translators'],
       'hospitals': ['Hospital Network', 'Partner Registration']
     }
   },
@@ -82,7 +82,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
       'dashboard': ['Summary'],
       'patients': ['Patient Registry'],
       'appointments': ['Schedule & Queue'],
-      'doctors-translators': ['Medical Translators', 'Translation Workspace'],
+      'doctors-translators': ['Medical Translators'],
       'hospitals': ['Hospital Network']
     }
   },
@@ -101,7 +101,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
     capabilities: {
       'dashboard': ['Summary'],
       'hr': ['Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Recruitment', 'Payroll'],
-      'doctors-translators': ['Specialist Doctors', 'Medical Translators']
+      'doctors-translators': ['Medical Translators'],
     }
   }
 ];
