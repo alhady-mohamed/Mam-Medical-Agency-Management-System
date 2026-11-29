@@ -406,39 +406,64 @@ export const Appointments: React.FC = () => {
         </div>
       </div>
 
-      {/* Single-Elevation Summary Strip */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-slate-800">
-        <div className="p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {tr('Total Encounters', 'Wadarta Ballamaha', 'إجمالي المواعيد', 'ጠቅላላ ቀጠሮዎች')}
-          </p>
-          <p className="text-2xl font-black font-mono tabular-nums text-slate-900 dark:text-white mt-1">
-            {statusMetrics.total}
-          </p>
-        </div>
-        <div className="p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {tr('Scheduled & Checked-In', 'Sugaya & Soo Galay', 'مجدول وحاضر', 'የተያዙ እና የደረሱ')}
-          </p>
-          <p className="text-2xl font-black font-mono tabular-nums text-indigo-600 dark:text-indigo-400 mt-1">
-            {statusMetrics.upcoming}
-          </p>
-        </div>
-        <div className="p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {tr('In Consultation', 'La-talin Ku Jira', 'في الاستشارة', 'በምክክር ላይ')}
-          </p>
-          <p className="text-2xl font-black font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-1">
-            {statusMetrics.active}
-          </p>
-        </div>
-        <div className="p-4 sm:p-5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {tr('Completed', 'Dhammaystiran', 'مكتملة', 'የተጠናቀቁ')}
-          </p>
-          <p className="text-2xl font-black font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-1">
-            {statusMetrics.completed}
-          </p>
+      {/* Single-Elevation 4-Metric KPI Summary Strip */}
+      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-slate-200 dark:divide-slate-800">
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+              {tr('Total Encounters', 'Wadarta Ballamaha', 'إجمالي المواعيد', 'ጠቅላላ ቀጠሮዎች')}
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
+                {statusMetrics.total}
+              </span>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                {tr('All bookings', 'Dhammaan ballamaha', 'كل الحجوزات', 'ሁሉም ቀጠሮዎች')}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+              {tr('Scheduled & Checked-In', 'Sugaya & Soo Galay', 'مجدول وحاضر', 'የተያዙ እና የደረሱ')}
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                {statusMetrics.upcoming}
+              </span>
+              <span className="text-[11px] font-medium text-emerald-600/80 dark:text-emerald-400/80 truncate">
+                {tr('Ready for queue', 'Diyaar u ah safka', 'جاهز للدور', 'ለተራ ዝግጁ')}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+              {tr('In Consultation', 'La-talin Ku Jira', 'في الاستشارة', 'በምክክር ላይ')}
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-black text-blue-600 dark:text-blue-400 tabular-nums">
+                {statusMetrics.active}
+              </span>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                {tr('Active sessions', 'La-tashiyo socda', 'جلسات نشطة', 'ንቁ ምክክሮች')}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+              {tr('Completed', 'Dhammaystiran', 'مكتملة', 'የተጠናቀቁ')}
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-black text-purple-600 dark:text-purple-400 tabular-nums">
+                {statusMetrics.completed}
+              </span>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                {tr('Verified visits', 'La dhammaystiray', 'زيارات مكتملة', 'የተረጋገጡ')}
+              </span>
+            </div>
+          </div>
         </div>
       </section>
 

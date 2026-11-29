@@ -34,14 +34,12 @@ import {
   ArrowLeft,
   Printer,
   Check,
-  KeyRound,
   Upload,
   FileImage,
   FilePlus2,
   Download,
   Camera,
   FolderOpen,
-  Lock,
   Plus,
   FlaskConical,
   Image as ImageIcon,
@@ -209,6 +207,7 @@ export const Patients: React.FC = () => {
     deletePatient,
     canAccessTab,
     getTabPermissions,
+    currentUser,
     theme,
     addNotification
   } = useData();
@@ -225,28 +224,7 @@ export const Patients: React.FC = () => {
     return en;
   };
 
-  const availableTabs = useMemo(() => {
-    const tabs = [
-      { 
-        id: 'Patient Registry', 
-        label: tr('Patient Registry', 'Diiwaanka Bukaannada', 'سجل المرضى', 'የታካሚዎች መዝገብ'), 
-        icon: Users 
-      },
-      { 
-        id: 'Case Triage & Assignment', 
-        label: tr('Case Triage & Doctor Assignment', 'Kala-soocidda & U-qoondeynta', 'الفرز الطبي وتعيين الاستشاري', 'የህክምና ልየታ እና ሐኪም ምደባ'), 
-        icon: Activity 
-      },
-      { 
-        id: 'New Patient Intake', 
-        label: tr('New Patient Registration', 'Diiwaan-gelin Bukaan Cusub', 'تسجيل مريض جديد', 'አዲስ ታካሚ ምዝገባ'), 
-        icon: UserPlus 
-      }
-    ];
-    return tabs.filter(tab => canAccessTab('patients', tab.id));
-  }, [canAccessTab, lang]);
-
-  const [activeTab, setActiveTab] = useState<string>(availableTabs[0]?.id || 'Patient Registry');
+  const canViewRegistry = canAccessTab('patients', 'Patient Registry');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [specialtyFilter, setSpecialtyFilter] = useState<string>('All');
@@ -273,20 +251,10 @@ export const Patients: React.FC = () => {
   const [showPatientFormModal, setShowPatientFormModal] = useState(false);
 
   useEffect(() => {
-    setPatientViewTab('overview');
     setDossierPreviewAtt(null);
   }, [selectedPatient?.id]);
 
-  // Interpreter Case Triage Portal State
-  const [interpreterCodeInput, setInterpreterCodeInput] = useState('');
-  const [activeInterpreterCode, setActiveInterpreterCode] = useState('');
-  const [interpreterCodeError, setInterpreterCodeError] = useState<string | null>(null);
-  const [showAllCoordinatorCases, setShowAllCoordinatorCases] = useState(false);
-  const [triageSearchQuery, setTriageSearchQuery] = useState('');
-  const [consultStateFilter, setConsultStateFilter] = useState<'All' | InterpreterConsultState>('All');
-
-  // Interpreter Patient Working Page State
-  const [activeInterpreterPatientId, setActiveInterpreterPatientId] = useState<string | null>(null);
+  // Patient View Multi-Department & Clinical File Upload State
   const [workingCaseStatus, setWorkingCaseStatus] = useState<CaseStatus>('In Translation');
   const [workingConsultState, setWorkingConsultState] = useState<InterpreterConsultState>('Waiting for Doctor');
   const [activeDepartmentTab, setActiveDepartmentTab] = useState<string>('All');
@@ -333,21 +301,9 @@ export const Patients: React.FC = () => {
   const interpreterFileInputRef = React.useRef<HTMLInputElement | null>(null);
   const editCaseFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
-  const matchedInterpreter = useMemo(() => {
-    const clean = activeInterpreterCode.trim().toLowerCase();
-    if (!clean) return null;
-    return (
-      translators.find(
-        t =>
-          (t.translatorCode || '').trim().toLowerCase() === clean ||
-          (t.id || '').trim().toLowerCase() === clean
-      ) || null
-    );
-  }, [translators, activeInterpreterCode]);
-
-  const activeInterpreterPatient = useMemo(
-    () => patients.find(p => p.id === activeInterpreterPatientId) || null,
-    [patients, activeInterpreterPatientId]
+  const liveSelectedPatient = useMemo(
+    () => (selectedPatient ? patients.find(p => p.id === selectedPatient.id) || selectedPatient : null),
+    [patients, selectedPatient]
   );
 
   const getConsultStateLabel = (state?: InterpreterConsultState) => {
@@ -373,53 +329,6 @@ export const Patients: React.FC = () => {
         {getConsultStateLabel(resolved)}
       </span>
     );
-  };
-
-  const handleInterpreterCodeSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = interpreterCodeInput.trim();
-    if (!cleaned) {
-      setInterpreterCodeError(
-        tr(
-          'Please enter your interpreter code.',
-          'Fadlan geli code-kaaga turjubaanka.',
-          'يرجى إدخال رمز المترجم الخاص بك.',
-          'እባክዎ የአስተርጓሚ ኮድዎን ያስገቡ።'
-        )
-      );
-      return;
-    }
-
-    const found = translators.find(
-      t =>
-        (t.translatorCode || '').trim().toLowerCase() === cleaned.toLowerCase() ||
-        (t.id || '').trim().toLowerCase() === cleaned.toLowerCase()
-    );
-
-    if (!found) {
-      setInterpreterCodeError(
-        tr(
-          `No interpreter found matching code "${cleaned}".`,
-          `Lama helin turjubaan leh code-ka "${cleaned}". Hubi lambarkaaga oo isku day mar kale.`,
-          `لم يتم العثور على مترجم بالرمز "${cleaned}".`,
-          `በ"${cleaned}" ኮድ የተመዘገበ አስተርጓሚ አልተገኘም።`
-        )
-      );
-      setActiveInterpreterCode('');
-      return;
-    }
-
-    setInterpreterCodeError(null);
-    setActiveInterpreterCode(found.translatorCode || cleaned);
-    setShowAllCoordinatorCases(false);
-  };
-
-  const handleClearInterpreterCode = () => {
-    setInterpreterCodeInput('');
-    setActiveInterpreterCode('');
-    setInterpreterCodeError(null);
-    setTriageSearchQuery('');
-    setConsultStateFilter('All');
   };
 
   const getDepartmentDisplayLabel = (deptName: string) => {
@@ -466,16 +375,20 @@ export const Patients: React.FC = () => {
     return baseTracks;
   };
 
-  const openInterpreterWorkspace = (patient: Patient) => {
+  const openPatientView = (
+    patient: Patient,
+    initialTab: 'overview' | 'care' | 'clinical' | 'billing' = 'overview',
+    openUploadImmediately = false
+  ) => {
     const primarySpec = getPatSpecialty(patient);
     const tracks = getPatientDepartmentTracks(patient);
     const initialDept = tracks[0]?.department || primarySpec;
-    setSelectedPatient(null);
     setTriagePatient(null);
-    setActiveInterpreterPatientId(patient.id);
+    setSelectedPatient(patient);
+    setPatientViewTab(initialTab);
     setWorkingCaseStatus(patient.caseStatus);
     setWorkingConsultState(tracks[0]?.consultState || patient.interpreterConsultState || 'Waiting for Doctor');
-    setActiveDepartmentTab(initialDept);
+    setActiveDepartmentTab('All');
     setUploadDepartment(initialDept);
     setIsAddDepartmentOpen(false);
     setNewDeptSelection('Dental & Oral Surgery');
@@ -483,7 +396,7 @@ export const Patients: React.FC = () => {
     setNewDeptDoctorName('');
     setNewDeptConsultState('Waiting for Doctor');
     setNewDeptNotes('');
-    setIsAddUploadOpen(false);
+    setIsAddUploadOpen(openUploadImmediately);
     setUploadTitle('');
     setUploadCategory('Doctor Photo & Clinical Notes');
     setUploadFileFormat('mixed');
@@ -495,10 +408,11 @@ export const Patients: React.FC = () => {
     setDeleteConfirmCaseGroup(null);
     setUploadFeedback(null);
     setPreviewAttachment(null);
+    setDossierPreviewAtt(null);
   };
 
-  const closeInterpreterWorkspace = () => {
-    setActiveInterpreterPatientId(null);
+  const closePatientView = () => {
+    setSelectedPatient(null);
     setIsAddDepartmentOpen(false);
     setIsAddUploadOpen(false);
     setUploadTitle('');
@@ -510,6 +424,7 @@ export const Patients: React.FC = () => {
     setStagedEditFiles([]);
     setDeleteConfirmCaseGroup(null);
     setPreviewAttachment(null);
+    setDossierPreviewAtt(null);
     setUploadFeedback(null);
   };
 
@@ -552,7 +467,7 @@ export const Patients: React.FC = () => {
 
   const handleAddDepartmentTrack = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeInterpreterPatient) return;
+    if (!liveSelectedPatient) return;
 
     const chosenName =
       newDeptSelection === '__CUSTOM__'
@@ -572,7 +487,7 @@ export const Patients: React.FC = () => {
       return;
     }
 
-    const currentTracks = getPatientDepartmentTracks(activeInterpreterPatient);
+    const currentTracks = getPatientDepartmentTracks(liveSelectedPatient);
     const existing = currentTracks.find(t => t.department.trim().toLowerCase() === chosenName.toLowerCase());
     if (existing) {
       setActiveDepartmentTab(existing.department);
@@ -600,14 +515,15 @@ export const Patients: React.FC = () => {
       consultState: newDeptConsultState,
       ...(newDeptNotes.trim() ? { notes: newDeptNotes.trim() } : {}),
       addedAt: new Date().toISOString(),
-      addedByCode: matchedInterpreter?.translatorCode || activeInterpreterCode || 'COORD'
+      addedByCode: currentUser?.username || currentUser?.role || 'STAFF'
     };
 
     const updatedPatient: Patient = {
-      ...activeInterpreterPatient,
+      ...liveSelectedPatient,
       careDepartments: [...currentTracks, newVisit]
     };
     updatePatient(updatedPatient);
+    setSelectedPatient(updatedPatient);
 
     setActiveDepartmentTab(newVisit.department);
     setUploadDepartment(newVisit.department);
@@ -634,7 +550,7 @@ export const Patients: React.FC = () => {
 
   const handleConfirmUploadSection = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeInterpreterPatient) return;
+    if (!liveSelectedPatient) return;
     if (stagedUploadFiles.length === 0) {
       setUploadFeedback({
         type: 'error',
@@ -645,14 +561,14 @@ export const Patients: React.FC = () => {
       return;
     }
 
-    const primarySpec = getPatSpecialty(activeInterpreterPatient);
+    const primarySpec = getPatSpecialty(liveSelectedPatient);
     const targetDept = (uploadDepartment || (activeDepartmentTab !== 'All' ? activeDepartmentTab : primarySpec)).trim();
 
     setIsUploadingFile(true);
     setUploadFeedback(null);
 
     try {
-      const existingList = [...(activeInterpreterPatient.medicalAttachments || [])];
+      const existingList = [...(liveSelectedPatient.medicalAttachments || [])];
       let runningAttachments = [...existingList];
       const uploadedBatch: PatientMedicalAttachment[] = [];
       const batchId = `CASE-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -668,8 +584,8 @@ export const Patients: React.FC = () => {
           category: uploadCategory,
           notes: uploadDescription,
           existingAttachments: runningAttachments,
-          uploadedByCode: matchedInterpreter?.translatorCode || activeInterpreterCode || 'COORD',
-          uploadedByName: matchedInterpreter ? getTransName(matchedInterpreter) : 'Triage / Interpreter'
+          uploadedByCode: currentUser?.username || currentUser?.role || 'STAFF',
+          uploadedByName: currentUser?.fullName || currentUser?.username || 'Clinical Coordinator'
         });
         uploadedBatch.push(attachment);
         runningAttachments = [...runningAttachments, attachment];
@@ -679,7 +595,7 @@ export const Patients: React.FC = () => {
 
       const updatedAttachments = [...uploadedBatch, ...existingList];
 
-      const currentTracks = getPatientDepartmentTracks(activeInterpreterPatient);
+      const currentTracks = getPatientDepartmentTracks(liveSelectedPatient);
       const hasTrack = currentTracks.some(t => t.department.trim().toLowerCase() === targetDept.toLowerCase());
       const updatedTracks = hasTrack
         ? currentTracks
@@ -690,16 +606,17 @@ export const Patients: React.FC = () => {
               department: targetDept,
               consultState: 'Waiting for Doctor' as InterpreterConsultState,
               addedAt: new Date().toISOString(),
-              addedByCode: matchedInterpreter?.translatorCode || activeInterpreterCode || 'COORD'
+              addedByCode: currentUser?.username || currentUser?.role || 'STAFF'
             }
           ];
 
       const updatedPatient: Patient = {
-        ...activeInterpreterPatient,
+        ...liveSelectedPatient,
         careDepartments: updatedTracks,
         medicalAttachments: updatedAttachments
       };
       updatePatient(updatedPatient);
+      setSelectedPatient(updatedPatient);
 
       const count = stagedUploadFiles.length;
       setStagedUploadFiles([]);
@@ -731,7 +648,7 @@ export const Patients: React.FC = () => {
       setUploadFeedback({ type: 'success', message: msg });
       addNotification({
         title: tr('Diagnostic File Uploaded', 'Faylka Baadhitaanka Waa La Soo Geliyay', 'تم رفع الملف التشخيصي', 'የምርመራ ፋይል ተጭኗል'),
-        message: `${getPatName(activeInterpreterPatient)} • ${deptLabel} · ${uploadCategory} (+${count})`,
+        message: `${getPatName(liveSelectedPatient)} • ${deptLabel} · ${uploadCategory} (+${count})`,
         type: 'success'
       });
     } catch (err: any) {
@@ -785,15 +702,17 @@ export const Patients: React.FC = () => {
   };
 
   const handleDeleteAttachment = async (att: PatientMedicalAttachment) => {
-    if (!activeInterpreterPatient) return;
+    if (!liveSelectedPatient) return;
     if (att.localBlobKey) {
       await deleteLocalAttachmentBlob(att.localBlobKey);
     }
-    const remaining = (activeInterpreterPatient.medicalAttachments || []).filter(item => item.id !== att.id);
-    updatePatient({
-      ...activeInterpreterPatient,
+    const remaining = (liveSelectedPatient.medicalAttachments || []).filter(item => item.id !== att.id);
+    const updatedPatient: Patient = {
+      ...liveSelectedPatient,
       medicalAttachments: remaining
-    });
+    };
+    updatePatient(updatedPatient);
+    setSelectedPatient(updatedPatient);
     if (previewAttachment?.attachment.id === att.id) {
       setPreviewAttachment(null);
     }
@@ -827,7 +746,7 @@ export const Patients: React.FC = () => {
 
   const handleSaveCaseEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeInterpreterPatient || !editingCaseGroup) return;
+    if (!liveSelectedPatient || !editingCaseGroup) return;
 
     setIsSavingCaseEdit(true);
     setUploadFeedback(null);
@@ -835,11 +754,11 @@ export const Patients: React.FC = () => {
     try {
       const targetIds = new Set(editingCaseGroup.attachmentIds);
       const cleanTitle = editingCaseGroup.title.trim();
-      const cleanDept = editingCaseGroup.department.trim() || getPatSpecialty(activeInterpreterPatient);
+      const cleanDept = editingCaseGroup.department.trim() || getPatSpecialty(liveSelectedPatient);
       const cleanNotes = editingCaseGroup.notes.trim();
       const batchId = editingCaseGroup.batchId;
 
-      const existingList = activeInterpreterPatient.medicalAttachments || [];
+      const existingList = liveSelectedPatient.medicalAttachments || [];
       const updatedExisting: PatientMedicalAttachment[] = existingList.map(item => {
         if (!targetIds.has(item.id)) return item;
         const { title: _oldTitle, notes: _oldNotes, batchId: _oldBatch, ...rest } = item;
@@ -865,15 +784,15 @@ export const Patients: React.FC = () => {
           category: editingCaseGroup.category,
           notes: cleanNotes,
           existingAttachments: runningList,
-          uploadedByCode: matchedInterpreter?.translatorCode || activeInterpreterCode || 'COORD',
-          uploadedByName: matchedInterpreter ? getTransName(matchedInterpreter) : 'Triage / Interpreter'
+          uploadedByCode: currentUser?.username || currentUser?.role || 'STAFF',
+          uploadedByName: currentUser?.fullName || currentUser?.username || 'Clinical Coordinator'
         });
         addedAttachments.push(attachment);
         runningList = [...runningList, attachment];
       }
 
       const finalAttachments = [...updatedExisting, ...addedAttachments];
-      const currentTracks = getPatientDepartmentTracks(activeInterpreterPatient);
+      const currentTracks = getPatientDepartmentTracks(liveSelectedPatient);
       const hasTrack = currentTracks.some(t => t.department.trim().toLowerCase() === cleanDept.toLowerCase());
       const updatedTracks = hasTrack
         ? currentTracks
@@ -884,15 +803,17 @@ export const Patients: React.FC = () => {
               department: cleanDept,
               consultState: 'Waiting for Doctor' as InterpreterConsultState,
               addedAt: new Date().toISOString(),
-              addedByCode: matchedInterpreter?.translatorCode || activeInterpreterCode || 'COORD'
+              addedByCode: currentUser?.username || currentUser?.role || 'STAFF'
             }
           ];
 
-      updatePatient({
-        ...activeInterpreterPatient,
+      const updatedPatient: Patient = {
+        ...liveSelectedPatient,
         careDepartments: updatedTracks,
         medicalAttachments: finalAttachments
-      });
+      };
+      updatePatient(updatedPatient);
+      setSelectedPatient(updatedPatient);
 
       if (activeCaseGroupKey === editingCaseGroup.groupKey && batchId) {
         setActiveCaseGroupKey(`batch:${batchId}`);
@@ -920,7 +841,7 @@ export const Patients: React.FC = () => {
   };
 
   const handleConfirmDeleteCaseGroup = async () => {
-    if (!activeInterpreterPatient || !deleteConfirmCaseGroup) return;
+    if (!liveSelectedPatient || !deleteConfirmCaseGroup) return;
     setIsDeletingCaseGroup(true);
     try {
       const idsToDelete = new Set(deleteConfirmCaseGroup.attachments.map(a => a.id));
@@ -929,11 +850,13 @@ export const Patients: React.FC = () => {
           await deleteLocalAttachmentBlob(att.localBlobKey);
         }
       }
-      const remaining = (activeInterpreterPatient.medicalAttachments || []).filter(item => !idsToDelete.has(item.id));
-      updatePatient({
-        ...activeInterpreterPatient,
+      const remaining = (liveSelectedPatient.medicalAttachments || []).filter(item => !idsToDelete.has(item.id));
+      const updatedPatient: Patient = {
+        ...liveSelectedPatient,
         medicalAttachments: remaining
-      });
+      };
+      updatePatient(updatedPatient);
+      setSelectedPatient(updatedPatient);
 
       if (activeCaseGroupKey === deleteConfirmCaseGroup.groupKey) {
         setActiveCaseGroupKey(null);
@@ -960,12 +883,12 @@ export const Patients: React.FC = () => {
 
   const handleConsultStateChange = (newState: InterpreterConsultState, targetDeptName?: string) => {
     setWorkingConsultState(newState);
-    if (!activeInterpreterPatient) return;
+    if (!liveSelectedPatient) return;
 
-    const currentTracks = getPatientDepartmentTracks(activeInterpreterPatient);
+    const currentTracks = getPatientDepartmentTracks(liveSelectedPatient);
     const deptToUpdate =
       targetDeptName ||
-      (activeDepartmentTab !== 'All' ? activeDepartmentTab : currentTracks[0]?.department || getPatSpecialty(activeInterpreterPatient));
+      (activeDepartmentTab !== 'All' ? activeDepartmentTab : currentTracks[0]?.department || getPatSpecialty(liveSelectedPatient));
 
     const updatedTracks = currentTracks.map(track =>
       track.department.trim().toLowerCase() === deptToUpdate.trim().toLowerCase()
@@ -974,7 +897,7 @@ export const Patients: React.FC = () => {
     );
 
     const isPrimaryDept =
-      deptToUpdate.trim().toLowerCase() === (currentTracks[0]?.department || getPatSpecialty(activeInterpreterPatient)).trim().toLowerCase();
+      deptToUpdate.trim().toLowerCase() === (currentTracks[0]?.department || getPatSpecialty(liveSelectedPatient)).trim().toLowerCase();
 
     const mappedStatus: CaseStatus =
       newState === 'Completed' && workingCaseStatus === 'Pending Triage'
@@ -982,12 +905,13 @@ export const Patients: React.FC = () => {
         : workingCaseStatus;
 
     const updated: Patient = {
-      ...activeInterpreterPatient,
+      ...liveSelectedPatient,
       caseStatus: mappedStatus,
       careDepartments: updatedTracks,
       ...(isPrimaryDept ? { interpreterConsultState: newState } : {})
     };
     updatePatient(updated);
+    setSelectedPatient(updated);
     addNotification({
       title: tr('Consultation State Updated', 'Xaaladda Bukaanka Waa La Cusboonaysiiyay', 'تم تحديث حالة المعاينة', 'የምክክር ሁኔታ ተዘምኗል'),
       message: `${getPatName(updated)} (${getDepartmentDisplayLabel(deptToUpdate)}) · ${getConsultStateLabel(newState)}`,
@@ -1335,7 +1259,7 @@ export const Patients: React.FC = () => {
     setShowPatientFormModal(true);
   };
 
-  const perms = getTabPermissions('patients', activeTab);
+  const perms = getTabPermissions('patients', 'Patient Registry');
 
   // KPI summary counts
   const emergencyCount = patients.filter(p => {
@@ -1346,25 +1270,25 @@ export const Patients: React.FC = () => {
   const underReviewCount = patients.filter(p => p.caseStatus === 'Under Medical Review' || p.caseStatus === 'Consultation Scheduled').length;
   const completedCount = patients.filter(p => p.caseStatus === 'Completed').length;
 
-  const listViewVisible = !selectedPatient && !triagePatient && !activeInterpreterPatient;
+  const listViewVisible = !selectedPatient && !triagePatient;
 
   return (
     <div className="max-w-[1440px] mx-auto w-full space-y-6" dir={isAr ? 'rtl' : 'ltr'}>
       {listViewVisible && (
         <>
       {/* Header Banner */}
-      <div className="flex flex-col gap-3.5 sm:gap-5 bg-white dark:bg-slate-900 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 p-4 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <HeaderBannerWatermarkBg />
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5 sm:gap-5 relative z-10">
           <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
-            <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400 shrink-0 ring-2 sm:ring-4 ring-blue-500/10 mt-0.5 sm:mt-0">
+            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400 shrink-0 border border-blue-500/15 mt-0.5 sm:mt-0">
               <HeartPulse size={22} className="sm:w-7 sm:h-7" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60">
                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                  {tr('Clinical Triage Unit', 'Qaybta Kala-soocidda Bukaanka', 'وحدة الفرز الطبي السريري', 'የታካሚዎች ልየታ ክፍል')}
+                  {tr('Patient Care Operations', 'Qaybta Diiwaanka Bukaannada', 'وحدة سجل ورعاية المرضى', 'የታካሚዎች መዝገብ ክፍል')}
                 </span>
                 <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
                   <ShieldCheck size={11} className="text-emerald-500" />
@@ -1373,135 +1297,91 @@ export const Patients: React.FC = () => {
               </div>
               <h1 className="text-base sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
                 {tr(
-                  'Patient Registry & Triage',
-                  'Diiwaanka & Kala-soocidda Bukaanka',
-                  'سجل وفرز المرضى',
-                  'የታካሚዎች መዝገብ እና ልየታ'
+                  'Patient Registry',
+                  'Diiwaanka Bukaannada',
+                  'سجل المرضى',
+                  'የታካሚዎች መዝገብ'
                 )}
               </h1>
               <p className="text-[11px] sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">
                 {tr(
-                  'Comprehensive management of patient intakes, clinical history review, specialist doctor allocation, and medical interpreter assignment.',
-                  'Maamulka guud ee diiwaan-gelinta bukaanada, eegista taariikhda caafimaad, u-qoondeynta dhakhaatiirta takhasuska ah, iyo turjubaannada caafimaadka.',
-                  'إدارة شاملة لتسجيل المرضى، تدقيق التاريخ الطبي، تعيين الأطباء الاستشاريين، وتخصيص المترجمين الطبيين المعتمدين.',
-                  'የታካሚዎች ምዝገባ አስተዳደር፣ የህክምና ታሪክ ክትትል፣ የስፔሻሊስት ሐኪሞች ድልድል እና የህክምና ተርጓሚዎች ምደባ።'
+                  'Comprehensive management of patient intakes, complete clinical dossiers, multi-department diagnostic uploads, and specialist care coordination.',
+                  'Maamulka guud ee diiwaan-gelinta bukaannada, galalka caafimaadka oo dhammaystiran, soo gelinta faylasha baadhitaanka, iyo isku-xirka daryeelka takhasuska leh.',
+                  'إدارة شاملة لتسجيل المرضى، والملفات السريرية الكاملة، ورفع المستندات التشخيصية، وتنسيق الرعاية التخصصية.',
+                  'የታካሚዎች ምዝገባ፣ የተሟላ የህክምና መዝገብ፣ የምርመራ ፋይሎች አያያዝ እና የስፔሻሊስት እንክብካቤ ቅንጅት አስተዳደር።'
                 )}
               </p>
             </div>
           </div>
-          <HeaderBannerImage badgeText={tr('Patient Triage', 'Kala-soocidda Bukaanka', 'الفرز الطبي', 'የታካሚ ልየታ')} />
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] relative z-10">
-          {availableTabs.filter(tab => tab.id !== 'New Patient Intake').map(tab => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => {
-                  setEditingPatient(null);
-                  setActiveTab(tab.id);
-                }}
-                style={isActive ? { backgroundColor: theme.primaryColor || '#2563eb', boxShadow: `0 4px 14px ${(theme.primaryColor || '#2563eb')}40` } : {}}
-                className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${
-                  isActive
-                    ? 'text-white'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/50'
-                }`}
-              >
-                <Icon size={16} className="shrink-0" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+          <HeaderBannerImage badgeText={tr('Patient Registry', 'Diiwaanka Bukaannada', 'سجل المرضى', 'የታካሚዎች መዝገብ')} />
         </div>
       </div>
 
-      {/* KPI Strip - Shown exclusively on Patient Registry tab */}
-      {activeTab === 'Patient Registry' && (
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
-        {/* Card 1: Total Patients */}
-        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex items-start sm:items-center justify-between gap-3 min-w-0 group relative overflow-hidden">
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 truncate">
-              {isSo ? 'Wadarta Bukaannada' : 'Total Patients'}
-            </p>
-            <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1 font-mono tracking-tight tabular-nums">
-              {patients.length}
-            </p>
-            <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 animate-pulse"></span>
-              <span className="truncate">{isSo ? 'Galalka Firfircoon' : 'Active PHI Dossiers'}</span>
+      {/* Single-Elevation 4-Metric KPI Summary Strip */}
+      {canViewRegistry && (
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-slate-200 dark:divide-slate-800">
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+              {tr('Total Patients', 'Wadarta Bukaannada', 'إجمالي المرضى', 'ጠቅላላ ታካሚዎች')}
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
+                {patients.length}
+              </span>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                {tr('Active dossiers', 'Galal firfircoon', 'ملفات نشطة', 'ንቁ መዝገቦች')}
+              </span>
             </div>
           </div>
-          <div className="p-3 sm:p-3.5 rounded-xl sm:rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0 group-hover:scale-105 transition-transform">
-            <Users size={22} className="sm:w-6 sm:h-6" />
-          </div>
-        </div>
 
-        {/* Card 2: Emergency Cases */}
-        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex items-start sm:items-center justify-between gap-3 min-w-0 group relative overflow-hidden">
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 truncate">
-              {isSo ? 'Xaaladaha Degdegga Ah' : 'Emergency Cases'}
-            </p>
-            <p className="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400 mt-1 font-mono tracking-tight tabular-nums">
-              {emergencyCount}
-            </p>
-            <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-rose-500 dark:text-rose-400 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
-              <span className="truncate">{isSo ? 'Mudnaanta 1aad' : 'Immediate Priority'}</span>
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+              {tr('Emergency Cases', 'Xaaladaha Degdegga Ah', 'الحالات الطارئة', 'አስቸኳይ ጉዳዮች')}
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-black text-rose-600 dark:text-rose-400 tabular-nums">
+                {emergencyCount}
+              </span>
+              <span className="text-[11px] font-medium text-rose-600/80 dark:text-rose-400/80 truncate">
+                {tr('Immediate priority', 'Mudnaanta 1aad', 'أولوية قصوى', 'ቅድሚያ የሚሰጣቸው')}
+              </span>
             </div>
           </div>
-          <div className="p-3 sm:p-3.5 rounded-xl sm:rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 shrink-0 group-hover:scale-105 transition-transform">
-            <AlertTriangle size={22} className="sm:w-6 sm:h-6" />
-          </div>
-        </div>
 
-        {/* Card 3: Triage & Translation */}
-        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex items-start sm:items-center justify-between gap-3 min-w-0 group relative overflow-hidden">
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 truncate">
-              {isSo ? 'Kala-soocid & Turjumaad' : 'Triage & Translation'}
-            </p>
-            <p className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 mt-1 font-mono tracking-tight tabular-nums">
-              {pendingTriageCount}
-            </p>
-            <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
-              <span className="truncate">{isSo ? 'Diyaarinta Galalka' : 'Dossier Preparation'}</span>
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+              {tr('File Preparation', 'Diyaarinta & Turjumaadda', 'تجهيز وترجمة الملفات', 'የፋይል ዝግጅት')}
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-black text-amber-600 dark:text-amber-400 tabular-nums">
+                {pendingTriageCount}
+              </span>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                {tr('In progress', 'Diyaarin socota', 'قيد التجهيز', 'በዝግጅት ላይ')}
+              </span>
             </div>
           </div>
-          <div className="p-3.5 rounded-xl sm:rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 shrink-0 group-hover:scale-105 transition-transform">
-            <Languages size={22} className="sm:w-6 sm:h-6" />
-          </div>
-        </div>
 
-        {/* Card 4: Medical Review / Completed */}
-        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md transition-all flex items-start sm:items-center justify-between gap-3 min-w-0 group relative overflow-hidden">
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 truncate">
-              {isSo ? 'Dib-u-eegis & Dhammaystir' : 'Review & Completed'}
-            </p>
-            <p className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1 font-mono tracking-tight tabular-nums">
-              {underReviewCount + completedCount}
-            </p>
-            <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-              <span className="truncate">{completedCount} {isSo ? 'La Dhammaystiray' : 'Discharged / Cleared'}</span>
+          <div className="p-4 sm:p-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+              {tr('Review & Completed', 'Dib-u-eegis & Dhammaystir', 'المراجعة والمكتمل', 'ግምገማ እና የተጠናቀቁ')}
             </div>
-          </div>
-          <div className="p-3 sm:p-3.5 rounded-xl sm:rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0 group-hover:scale-105 transition-transform">
-            <CheckCircle2 size={22} className="sm:w-6 sm:h-6" />
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                {underReviewCount + completedCount}
+              </span>
+              <span className="text-[11px] font-medium text-emerald-600/80 dark:text-emerald-400/80 truncate">
+                {completedCount} {tr('cleared', 'dhammaystiray', 'مكتمل', 'የተጠናቀቁ')}
+              </span>
+            </div>
           </div>
         </div>
       </div>
       )}
 
-      {/* TAB 1: PATIENT REGISTRY */}
-      {activeTab === 'Patient Registry' && (
+      {/* PATIENT REGISTRY */}
+      {canViewRegistry ? (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
           {/* Filters Toolbar */}
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
@@ -1585,7 +1465,7 @@ export const Patients: React.FC = () => {
                   return (
                     <tr
                       key={patient.id}
-                      onClick={() => setSelectedPatient(patient)}
+                      onClick={() => openPatientView(patient, 'overview')}
                       className="hover:bg-blue-50/40 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group"
                     >
                       {/* Col 1: General Identity (Avatar, Full Name, Code) */}
@@ -1657,7 +1537,7 @@ export const Patients: React.FC = () => {
                       <td className="py-3 px-4 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
                           <button
-                            onClick={() => setSelectedPatient(patient)}
+                            onClick={() => openPatientView(patient, 'overview')}
                             title={isSo ? 'Eeg Xogta Bukaanka oo Dhamaystiran' : 'View Complete Patient Dossier'}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600/10 text-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-500/15 dark:text-blue-400 dark:hover:bg-blue-600 dark:hover:text-white transition-all"
                           >
@@ -1707,375 +1587,24 @@ export const Patients: React.FC = () => {
             </table>
           </div>
         </div>
-      )}
-
-      {/* TAB 2: CASE TRIAGE & INTERPRETER WORKSPACE */}
-      {activeTab === 'Case Triage & Assignment' && (() => {
-        const visiblePatients = matchedInterpreter
-          ? patients.filter(p => p.assignedTranslatorId === matchedInterpreter.id)
-          : showAllCoordinatorCases
-          ? patients
-          : [];
-
-        const countWaiting = visiblePatients.filter(p => (p.interpreterConsultState || 'Waiting for Doctor') === 'Waiting for Doctor').length;
-        const countInConsult = visiblePatients.filter(p => p.interpreterConsultState === 'In Consultation').length;
-        const countDone = visiblePatients.filter(p => p.interpreterConsultState === 'Completed').length;
-
-        const filteredTriagePatients = visiblePatients.filter(p => {
-          const resolvedState: InterpreterConsultState = p.interpreterConsultState || 'Waiting for Doctor';
-          const matchesConsultState = consultStateFilter === 'All' || resolvedState === consultStateFilter;
-          const q = triageSearchQuery.trim().toLowerCase();
-          if (!q) return matchesConsultState;
-          const matchesQuery =
-            getPatName(p).toLowerCase().includes(q) ||
-            (p.patientCode || '').toLowerCase().includes(q) ||
-            getPatComplaint(p).toLowerCase().includes(q) ||
-            getPatSpecialty(p).toLowerCase().includes(q);
-          return matchesConsultState && matchesQuery;
-        });
-
-        return (
-          <div className="space-y-6">
-            {/* Unified Interpreter Access & Triage Control Card */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-              <div className="p-5 sm:p-6 space-y-5">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  <div className="flex items-start gap-3.5 min-w-0">
-                    <div className="w-11 h-11 rounded-xl bg-slate-900 dark:bg-purple-600/20 text-white dark:text-purple-300 border border-slate-800 dark:border-purple-500/30 flex items-center justify-center shrink-0">
-                      <Languages size={20} />
-                    </div>
-                    <div className="min-w-0 space-y-1">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
-                        {tr(
-                          'Interpreter Case Workspace & Triage Access',
-                          'Qaybta Turjubaanka & Maaraynta Kiisaska Bukaanka',
-                          'بوابة المترجم الطبي وفرز الحالات',
-                          'የህክምና ተርጓሚ እና የታካሚ ልየታ መስሪያ'
-                        )}
-                      </div>
-                      <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
-                        {tr(
-                          'Enter Interpreter Code to View Assigned Patients',
-                          'Geli Code-kaaga Turjubaanka si aad u Hesho Bukaannada Lagugu Qoondeeyay',
-                          'أدخل رمز المترجم لعرض المرضى المسندين إليك',
-                          'የተመደቡልዎትን ታካሚዎች ለማየት የአስተርጓሚ ኮድዎን ያስገቡ'
-                        )}
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 max-w-2xl leading-relaxed">
-                        {tr(
-                          'Enter your assigned code (e.g., MB-TRN-201) to filter your cases, update consultation progress, and upload doctor photos or PDF documents.',
-                          'Geli lambarkaaga gaarka ah (tusaale: MB-TRN-201) si ay kuugu soo baxaan bukaannada laguu xilsaaray, una soo geliso sawirrada dhakhtarka iyo waraaqaha PDF/Image.',
-                          'أدخل رمزك المخصص لعرض المرضى المسندين إليك وتحديث حالة المعاينة ورفع الصور ومستندات PDF.',
-                          'የተሰጠዎትን ኮድ ያስገቡና የተመደቡልዎትን ታካሚዎች ይክፈቱ፣ ሁኔታውን ያዘምኑ፣ ፎቶዎችን እና የPDF ሰነዶችን ይጫኑ።'
-                        )}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (matchedInterpreter) handleClearInterpreterCode();
-                      setShowAllCoordinatorCases(prev => !prev);
-                    }}
-                    className={`px-4 py-2.5 rounded-xl text-xs font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start lg:self-center ${
-                      showAllCoordinatorCases && !matchedInterpreter
-                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-blue-600 dark:border-blue-600'
-                        : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    {showAllCoordinatorCases && !matchedInterpreter
-                      ? tr('Coordinator View: All Cases (On)', 'Muuqaalka Maamulka: Dhammaan Kiisaska (Furman)', 'عرض المنسق: جميع الحالات', 'የአስተባባሪ እይታ፡ ሁሉም ጉዳዮች')
-                      : tr('Coordinator: Show All Cases', 'Maamulka: Eeg Dhammaan Kiisaska', 'عرض جميع الحالات للمنسق', 'ሁሉንም ጉዳዮች አሳይ')}
-                  </button>
-                </div>
-
-                {/* Code Input Form */}
-                <form onSubmit={handleInterpreterCodeSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                  <div className="relative flex-1">
-                    <KeyRound size={16} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-purple-600 dark:text-purple-400 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={interpreterCodeInput}
-                      onChange={e => {
-                        setInterpreterCodeInput(e.target.value);
-                        if (interpreterCodeError) setInterpreterCodeError(null);
-                      }}
-                      placeholder={tr(
-                        'Enter Interpreter Code (e.g., MB-TRN-201)...',
-                        'Halkan ku qor Code-ka Turjubaanka (tusaale: MB-TRN-201)...',
-                        'أدخل رمز المترجم هنا (مثال: MB-TRN-201)...',
-                        'የአስተርጓሚ ኮድ ያስገቡ (ለምሳሌ፡ MB-TRN-201)...'
-                      )}
-                      className="w-full pl-11 pr-4 rtl:pl-4 rtl:pr-11 py-3 text-sm font-mono font-bold tracking-wide bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-all"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="submit"
-                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <Search size={15} />
-                      <span>{tr('Load My Patients', 'Soo Saar Bukaannadayda', 'عرض مرضاي', 'ታካሚዎቼን አምጣ')}</span>
-                    </button>
-                    {(activeInterpreterCode || interpreterCodeInput) && (
-                      <button
-                        type="button"
-                        onClick={handleClearInterpreterCode}
-                        className="px-4 py-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        {tr('Clear', 'Masax', 'مسح', 'አጽዳ')}
-                      </button>
-                    )}
-                  </div>
-                </form>
-
-                {interpreterCodeError && (
-                  <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
-                    <AlertTriangle size={15} className="shrink-0" />
-                    <span>{interpreterCodeError}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Integrated Footer State 1: Quick Interpreter Code Selection (No second stacked box) */}
-              {!matchedInterpreter && !showAllCoordinatorCases && (
-                <div className="px-5 sm:px-6 py-4 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300">
-                    <Lock size={15} className="text-purple-600 dark:text-purple-400 shrink-0" />
-                    <span className="font-semibold">
-                      {tr(
-                        'Interpreter Verification Required · Select or type an assigned code:',
-                        'Xaqiijinta Turjubaanka · Dooro ama ku qor mid ka mid ah koodhadhkan:',
-                        'التحقق من المترجم · اختر أو أدخل رمز المترجم:',
-                        'የአስተርጓሚ ማረጋገጫ · ኮድ ይምረጡ ወይም ያስገቡ፡'
-                      )}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {translators.slice(0, 4).map(trn => (
-                      <button
-                        key={trn.id}
-                        type="button"
-                        onClick={() => {
-                          setInterpreterCodeInput(trn.translatorCode);
-                          setActiveInterpreterCode(trn.translatorCode);
-                          setInterpreterCodeError(null);
-                        }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-purple-400 hover:text-purple-700 dark:hover:text-purple-300 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        {trn.translatorCode} · {getTransName(trn)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Integrated Footer State 2: Active Interpreter Identity + Consultation State Filter & Search */}
-              {(matchedInterpreter || showAllCoordinatorCases) && (
-                <div className="px-5 sm:px-6 py-4 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-                  {/* Left: Identity & Case Count */}
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs min-w-0">
-                    {matchedInterpreter ? (
-                      <>
-                        <span className="font-black text-sm text-slate-900 dark:text-white">
-                          {getTransName(matchedInterpreter)}
-                        </span>
-                        <span className="text-slate-300 dark:text-slate-600">·</span>
-                        <span className="font-mono font-bold text-purple-600 dark:text-purple-400 tabular-nums">
-                          {matchedInterpreter.translatorCode}
-                        </span>
-                        <span className="text-slate-300 dark:text-slate-600">·</span>
-                        <span className="text-slate-600 dark:text-slate-300">
-                          {matchedInterpreter.languagePairs.join(' · ')}
-                        </span>
-                        <span className="text-slate-300 dark:text-slate-600">·</span>
-                        <span className="font-bold text-slate-900 dark:text-white tabular-nums">
-                          {visiblePatients.length} {isSo ? 'Bukaan' : 'Assigned'}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="font-black text-sm text-slate-900 dark:text-white">
-                          {tr('All Agency Cases (Coordinator Mode)', 'Dhammaan Kiisaska Hay’adda (Maamulka)', 'جميع الحالات (وضع المنسق)', 'ሁሉም ጉዳዮች (የአስተባባሪ እይታ)')}
-                        </span>
-                        <span className="text-slate-300 dark:text-slate-600">·</span>
-                        <span className="font-bold text-slate-600 dark:text-slate-300 tabular-nums">
-                          {visiblePatients.length} {isSo ? 'Bukaan' : 'Patients'}
-                        </span>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Right: Consultation State Segmented Filter + Search */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
-                    <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                      {(
-                        [
-                          { id: 'All', label: `${isSo ? 'Dhammaan' : 'All'} (${visiblePatients.length})` },
-                          { id: 'Waiting for Doctor', label: `${isSo ? 'Sugaya' : 'Waiting'} (${countWaiting})` },
-                          { id: 'In Consultation', label: `${isSo ? 'U Galay' : 'In Consult'} (${countInConsult})` },
-                          { id: 'Completed', label: `${isSo ? 'Dhameeyay' : 'Done'} (${countDone})` }
-                        ] as const
-                      ).map(tabOpt => (
-                        <button
-                          key={tabOpt.id}
-                          type="button"
-                          onClick={() => setConsultStateFilter(tabOpt.id)}
-                          className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
-                            consultStateFilter === tabOpt.id
-                              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                          }`}
-                        >
-                          {tabOpt.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    {visiblePatients.length > 0 && (
-                      <div className="relative w-full sm:w-60 shrink-0">
-                        <Search size={14} className="absolute left-3 rtl:left-auto rtl:right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                        <input
-                          type="text"
-                          value={triageSearchQuery}
-                          onChange={e => setTriageSearchQuery(e.target.value)}
-                          placeholder={isSo ? 'Raadi bukaan...' : 'Filter patients...'}
-                          className="w-full pl-9 pr-3 rtl:pl-3 rtl:pr-9 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                        />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Assigned Interpreter Patients Grid OR Coordinator All-Cases Grid */}
-            {(matchedInterpreter || showAllCoordinatorCases) && (
-              <>
-                {filteredTriagePatients.length === 0 ? (
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-2.5">
-                    <FolderOpen size={28} className="mx-auto text-slate-400" />
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                      {isSo ? 'Bukaan ku habboon lama helin' : 'No matching assigned patients'}
-                    </h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                      {matchedInterpreter
-                        ? (isSo
-                          ? `Majiro bukaan u diiwaangashan ${getTransName(matchedInterpreter)} (${matchedInterpreter.translatorCode}) oo buuxiya shaandhayntan.`
-                          : `No patients assigned to ${getTransName(matchedInterpreter)} (${matchedInterpreter.translatorCode}) match your current filter.`)
-                        : (isSo ? 'Ma jiraan bukaanno buuxiya raadinta.' : 'No patient records match your filter.')}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                    {filteredTriagePatients.map(patient => {
-                      const doc = doctors.find(d => d.id === patient.assignedDoctorId);
-                      const trans = translators.find(t => t.id === patient.assignedTranslatorId);
-                      const attachments = patient.medicalAttachments || [];
-                      const imgCount = attachments.filter(a => a.fileType === 'image').length;
-                      const pdfCount = attachments.filter(a => a.fileType === 'pdf').length;
-
-                      return (
-                        <div
-                          key={patient.id}
-                          onClick={() => openInterpreterWorkspace(patient)}
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={e => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              openInterpreterWorkspace(patient);
-                            }
-                          }}
-                          className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-purple-500/50 dark:hover:border-purple-500/60 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4 cursor-pointer group text-left rtl:text-right focus:outline-none focus:ring-2 focus:ring-purple-500"
-                        >
-                          <div className="space-y-4">
-                            {/* Card Top Row: Identity + Priority */}
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="flex items-center gap-3 min-w-0">
-                                <img
-                                  src={patient.avatarUrl || getInitialsAvatar(getPatName(patient))}
-                                  alt={getPatName(patient)}
-                                  className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-                                />
-                                <div className="min-w-0">
-                                  <div className="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 tabular-nums">
-                                    {patient.patientCode} · {patient.age} {isSo ? 'Jir' : 'Yrs'}
-                                  </div>
-                                  <h4 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors truncate">
-                                    {getPatName(patient)}
-                                  </h4>
-                                </div>
-                              </div>
-                              <div className="shrink-0">
-                                {getPriorityBadge(getPatPriority(patient))}
-                              </div>
-                            </div>
-
-                            {/* Clinical Summary (Clean unboxed typography, no nested card) */}
-                            <div className="space-y-1">
-                              <div className="text-xs font-bold text-blue-600 dark:text-blue-400 truncate">
-                                {getPatSpecialty(patient)} · {getPatComplaint(patient)}
-                              </div>
-                              <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                                {getPatSummary(patient) || (isSo ? 'Faahfaahin dheeri ah laguma qorin.' : 'Awaiting clinical summary notes.')}
-                              </p>
-                            </div>
-
-                            {/* Clean Hairline-Divided Metadata Rows */}
-                            <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800 text-xs">
-                              <div className="flex items-center justify-between py-2 gap-2">
-                                <span className="text-slate-500 dark:text-slate-400">{isSo ? 'Xaaladda Dhakhtarka' : 'Consultation State'}</span>
-                                {getConsultStateBadge(patient.interpreterConsultState)}
-                              </div>
-                              <div className="flex items-center justify-between py-2 gap-2">
-                                <span className="text-slate-500 dark:text-slate-400">{isSo ? 'Dhakhtarka' : 'Doctor'}</span>
-                                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[180px]">
-                                  {doc ? getDocName(doc) : (isSo ? 'Sugaya Dhakhtar' : 'Pending Assignment')}
-                                </span>
-                              </div>
-                              <div className="flex items-center justify-between py-2 gap-2">
-                                <span className="text-slate-500 dark:text-slate-400">{isSo ? 'Luuqadda & Faylasha' : 'Pair & Files'}</span>
-                                <span className="font-medium text-slate-700 dark:text-slate-300 tabular-nums truncate max-w-[200px]">
-                                  {trans ? trans.translatorCode : getPatLangPair(patient)} · {imgCount} {isSo ? 'Sawir' : 'Img'} · {pdfCount} PDF
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Card Action Footer */}
-                          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2" onClick={e => e.stopPropagation()}>
-                            <button
-                              type="button"
-                              onClick={() => openInterpreterWorkspace(patient)}
-                              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-purple-600 dark:bg-purple-600 dark:hover:bg-purple-700 text-white transition-colors whitespace-nowrap cursor-pointer"
-                            >
-                              <Upload size={14} />
-                              <span>{isSo ? 'Fur Daaqadda & Soo Geli Faylal' : 'Open Workspace & Upload'}</span>
-                            </button>
-                            {showAllCoordinatorCases && !matchedInterpreter && (
-                              <button
-                                type="button"
-                                onClick={() => openTriageModal(patient)}
-                                title={isSo ? 'U-qoondee Dhakhtar & Turjubaan' : 'Assign Doctor & Interpreter'}
-                                className="px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-600 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
-                              >
-                                <Activity size={14} />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            )}
+      ) : (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+            <ShieldCheck size={24} />
           </div>
-        );
-      })()}
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            {tr('Patient Registry Access Restricted', 'Ogolaanshaha Diiwaanka Bukaannada Waa Xaddidan Yahay', 'الوصول إلى سجل المرضى مقيد', 'የታካሚዎች መዝገብ መዳረሻ የተገደበ ነው')}
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            {tr(
+              'Your current role does not have permission to view the Patient Registry.',
+              'Doorkaaga hadda ma laha ogolaansho uu ku eego diiwaanka bukaannada.',
+              'لا يمتلك دورك الحالي صلاحية عرض سجل المرضى.',
+              'የአሁኑ ሚናዎ የታካሚዎችን መዝገብ የማየት ፈቃድ የለውም።'
+            )}
+          </p>
+        </div>
+      )}
         </>
       )}
 
@@ -2624,7 +2153,7 @@ export const Patients: React.FC = () => {
 
       {/* FULL PAGE VIEW: COMPREHENSIVE & RESPONSIVE PATIENT DOSSIER */}
       {selectedPatient && !triagePatient && (() => {
-        const livePatient = patients.find(p => p.id === selectedPatient.id) || selectedPatient;
+        const livePatient = liveSelectedPatient || selectedPatient;
         const patName = getPatName(livePatient);
         const patPriority = getPatPriority(livePatient);
         const patSpec = getPatSpecialty(livePatient);
@@ -2643,6 +2172,71 @@ export const Patients: React.FC = () => {
           r => r.patientId === livePatient.id || r.patientCode === livePatient.patientCode
         );
         const dossierAttachments = livePatient.medicalAttachments || [];
+
+        const primaryDepartment = patSpec;
+        const departmentTracks = getPatientDepartmentTracks(livePatient);
+        const resolvedActiveDeptTrack =
+          activeDepartmentTab === 'All'
+            ? null
+            : departmentTracks.find(t => t.department.trim().toLowerCase() === activeDepartmentTab.trim().toLowerCase()) || departmentTracks[0];
+        const effectiveConsultState: InterpreterConsultState =
+          resolvedActiveDeptTrack?.consultState || livePatient.interpreterConsultState || workingConsultState;
+
+        const deptScopedAttachments =
+          activeDepartmentTab === 'All'
+            ? dossierAttachments
+            : dossierAttachments.filter(att => {
+                const attDept = (att.department || primaryDepartment).trim().toLowerCase();
+                return attDept === activeDepartmentTab.trim().toLowerCase();
+              });
+
+        const caseSubmissions = (() => {
+          const groupsMap = new Map<
+            string,
+            {
+              groupKey: string;
+              title: string;
+              department: string;
+              category: string;
+              notes: string;
+              uploadedAt: string;
+              uploadedByCode: string;
+              uploadedByName: string;
+              attachments: PatientMedicalAttachment[];
+            }
+          >();
+
+          for (const att of deptScopedAttachments) {
+            const dept = (att.department || primaryDepartment).trim();
+            const key = att.batchId
+              ? `batch:${att.batchId}`
+              : `legacy:${dept.toLowerCase()}||${att.category}||${(att.title || '').trim()}||${(att.notes || '').trim()}||${att.uploadedAt.slice(0, 16)}`;
+
+            const existing = groupsMap.get(key);
+            if (existing) {
+              existing.attachments.push(att);
+              if (att.uploadedAt > existing.uploadedAt) existing.uploadedAt = att.uploadedAt;
+            } else {
+              groupsMap.set(key, {
+                groupKey: key,
+                title: att.title?.trim() || att.category || att.fileName,
+                department: dept,
+                category: att.category,
+                notes: att.notes?.trim() || '',
+                uploadedAt: att.uploadedAt,
+                uploadedByCode: att.uploadedByCode || '',
+                uploadedByName: att.uploadedByName || '',
+                attachments: [att]
+              });
+            }
+          }
+
+          return Array.from(groupsMap.values()).sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
+        })();
+
+        const activeCaseGroup = activeCaseGroupKey
+          ? caseSubmissions.find(g => g.groupKey === activeCaseGroupKey) || null
+          : null;
 
         const consultFee = livePatient.consultationFee ?? 150;
         const translationFee = livePatient.translationFee ?? 60;
@@ -2668,15 +2262,6 @@ export const Patients: React.FC = () => {
         const isUrgentCase = patPriority === 'Urgent' || patPriority === 'Critical / Emergency';
         const hasAllergyAlert = Boolean(livePatient.allergies && livePatient.allergies.toLowerCase() !== 'none');
 
-        const openDossierAttachmentPreview = async (att: PatientMedicalAttachment) => {
-          const url = await resolveAttachmentDataUrl(att);
-          if (!url) {
-            await handleDownloadAttachment(att);
-            return;
-          }
-          setDossierPreviewAtt({ attachment: att, url });
-        };
-
         return (
           <div className="space-y-5 animate-in fade-in duration-300 pb-10" dir={isAr ? 'rtl' : 'ltr'}>
             {/* Top Responsive Navigation & Quick Actions */}
@@ -2684,7 +2269,7 @@ export const Patients: React.FC = () => {
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setSelectedPatient(null)}
+                  onClick={closePatientView}
                   className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <ArrowLeft size={15} className={isAr ? 'rotate-180' : ''} />
@@ -2705,6 +2290,19 @@ export const Patients: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  onClick={() => {
+                    setPatientViewTab('clinical');
+                    setUploadDepartment(activeDepartmentTab !== 'All' ? activeDepartmentTab : (departmentTracks[0]?.department || primaryDepartment));
+                    setIsAddUploadOpen(true);
+                    setUploadFeedback(null);
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white hover:bg-purple-700 shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Upload size={14} />
+                  <span>{tr('Upload Files', 'Soo Geli Faylal', 'رفع الملفات', 'ፋይሎችን ጫን')}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => window.print()}
                   className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap"
                 >
@@ -2715,7 +2313,7 @@ export const Patients: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedPatient(null);
+                      closePatientView();
                       startEditPatient(livePatient);
                     }}
                     className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap"
@@ -2742,7 +2340,7 @@ export const Patients: React.FC = () => {
               {/* Executive Patient Header */}
               <div className="bg-slate-950 text-white px-5 pt-5 pb-0 sm:px-7 sm:pt-6 border-b border-slate-800">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5">
-                  <div className="flex items-start sm:items-center gap-4 min-w-0">
+                  <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
                     <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-white/15 bg-slate-800 shrink-0">
                       <img
                         src={livePatient.avatarUrl || getInitialsAvatar(patName)}
@@ -2796,6 +2394,35 @@ export const Patients: React.FC = () => {
                         </span>
                       </p>
                     </div>
+                  </div>
+
+                  {/* Quick Consultation State Control */}
+                  <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-2 shrink-0 border-t lg:border-t-0 pt-4 lg:pt-0 border-slate-800 lg:min-w-[230px]">
+                    <label
+                      htmlFor="patient-view-consult-state-select"
+                      className="text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap truncate max-w-[240px]"
+                    >
+                      {activeDepartmentTab !== 'All'
+                        ? `${getDepartmentDisplayLabel(activeDepartmentTab)} · ${tr('State', 'Xaaladda', 'الحالة', 'ሁኔታ')}`
+                        : tr('Consultation State', 'Xaaladda Bukaanka', 'حالة المعاينة', 'የምክክር ሁኔታ')}
+                    </label>
+                    <select
+                      id="patient-view-consult-state-select"
+                      value={effectiveConsultState}
+                      onChange={e =>
+                        handleConsultStateChange(
+                          e.target.value as InterpreterConsultState,
+                          activeDepartmentTab !== 'All' ? activeDepartmentTab : undefined
+                        )
+                      }
+                      className="w-full sm:w-56 lg:w-full min-h-[40px] bg-slate-900 hover:bg-slate-800 px-3.5 py-2 rounded-xl border border-slate-700 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer"
+                    >
+                      {INTERPRETER_CONSULT_STATES.map(st => (
+                        <option key={st} value={st} className="bg-slate-900 text-white">
+                          {getConsultStateLabel(st)}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
@@ -3250,25 +2877,321 @@ export const Patients: React.FC = () => {
                   </div>
                 )}
 
-                {/* TAB 3: LABS & DOCUMENTS */}
+                {/* TAB 3: LABS, DOCUMENTS & MULTI-DEPARTMENT FILE UPLOAD CENTER */}
                 {patientViewTab === 'clinical' && (
                   <div className="space-y-6">
-                    {livePatient.interpreterTranslationNotes && (
-                      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                            <Languages size={15} className="text-blue-600 dark:text-blue-400" />
-                            <span>{tr('Interpreter Translation Notes', 'Qoraalka Turjubaanka Caafimaadka', 'ملاحظات المترجم الطبي', 'የተርጓሚ ማስታወሻ')}</span>
-                          </h3>
-                          {livePatient.interpreterConsultState && (
-                            <span className="font-semibold text-slate-600 dark:text-slate-300">{livePatient.interpreterConsultState}</span>
-                          )}
+                    {/* MULTI-DEPARTMENT CARE TRACKS BAR */}
+                    <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:px-6 sm:py-5 space-y-3.5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <Stethoscope size={16} className="text-purple-600 dark:text-purple-400 shrink-0" />
+                            <h3 className="text-sm font-black text-slate-900 dark:text-white truncate">
+                              {tr(
+                                'Patient Care Departments (Multi-Specialty Tracks)',
+                                'Qaybaha Caafimaadka ee Bukaankan (Multi-Department)',
+                                'الأقسام الطبية للمريض (متابعة متعددة التخصصات)',
+                                'የታካሚው የህክምና ክፍሎች'
+                              )}
+                            </h3>
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                            {departmentTracks.length}{' '}
+                            {tr(
+                              'active medical departments · Switch tracks or add another specialty department',
+                              'qaybood oo caafimaad · Dooro qayb ama ku dar qayb cusub (sida Ilkaha, Indhaha, iwm.)',
+                              'أقسام طبية نشطة · انتقل بين الأقسام أو أضف قسماً جديداً',
+                              'ንቁ የህክምና ክፍሎች · ክፍሎችን ይቀይሩ ወይም አዲስ ክፍል ይጨምሩ'
+                            )}
+                          </p>
                         </div>
-                        <p className="text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">
-                          {livePatient.interpreterTranslationNotes}
-                        </p>
-                      </section>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUploadFeedback(null);
+                            setIsAddDepartmentOpen(true);
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white border border-slate-800 dark:border-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <Plus size={15} />
+                          <span>{tr('Add Department', 'Ku Dar Qayb Cusub', 'إضافة قسم جديد', 'አዲስ ክፍል ጨምር')}</span>
+                        </button>
+                      </div>
+
+                      {/* Department Switcher Tabs */}
+                      <div className="flex items-center gap-1.5 p-1.5 bg-slate-100/90 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveDepartmentTab('All');
+                            setUploadDepartment(departmentTracks[0]?.department || primaryDepartment);
+                          }}
+                          className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                            activeDepartmentTab === 'All'
+                              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {tr('All Departments', 'Dhammaan Qaybaha', 'جميع الأقسام', 'ሁሉም ክፍሎች')} ({dossierAttachments.length})
+                        </button>
+
+                        {departmentTracks.map(track => {
+                          const deptCount = dossierAttachments.filter(
+                            att => (att.department || primaryDepartment).trim().toLowerCase() === track.department.trim().toLowerCase()
+                          ).length;
+                          const isDeptActive = activeDepartmentTab.trim().toLowerCase() === track.department.trim().toLowerCase();
+                          return (
+                            <button
+                              key={track.id}
+                              type="button"
+                              onClick={() => {
+                                setActiveDepartmentTab(track.department);
+                                setUploadDepartment(track.department);
+                                setWorkingConsultState(track.consultState);
+                              }}
+                              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums flex items-center gap-2 ${
+                                isDeptActive
+                                  ? 'bg-purple-600 text-white shadow-xs'
+                                  : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-900/50'
+                              }`}
+                            >
+                              <span>{getDepartmentDisplayLabel(track.department)}</span>
+                              <span className={`font-mono text-[11px] ${isDeptActive ? 'text-purple-100' : 'text-slate-400'}`}>
+                                ({deptCount})
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Active Department Details Strip */}
+                      {resolvedActiveDeptTrack && (
+                        <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                            <span className="font-bold text-slate-900 dark:text-white">
+                              {getDepartmentDisplayLabel(resolvedActiveDeptTrack.department)}
+                            </span>
+                            {resolvedActiveDeptTrack.doctorName && (
+                              <>
+                                <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                                <span>{tr('Doctor:', 'Dhakhtarka:', 'الطبيب:', 'ሐኪም:')} {resolvedActiveDeptTrack.doctorName}</span>
+                              </>
+                            )}
+                            {resolvedActiveDeptTrack.notes && (
+                              <>
+                                <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                                <span className="text-slate-500 dark:text-slate-400 truncate max-w-md">{resolvedActiveDeptTrack.notes}</span>
+                              </>
+                            )}
+                          </div>
+                          <div className="shrink-0">
+                            {getConsultStateBadge(resolvedActiveDeptTrack.consultState)}
+                          </div>
+                        </div>
+                      )}
+                    </section>
+
+                    {/* Upload Feedback Banner */}
+                    {uploadFeedback && !(isAddUploadOpen && uploadFeedback.type === 'error') && (
+                      <div
+                        className={`p-3.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border ${
+                          uploadFeedback.type === 'success'
+                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {uploadFeedback.type === 'success' ? <CheckCircle2 size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
+                          <span className="truncate">{uploadFeedback.message}</span>
+                        </div>
+                        <button type="button" onClick={() => setUploadFeedback(null)} className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer shrink-0">
+                          <X size={14} />
+                        </button>
+                      </div>
                     )}
+
+                    {/* MOVED FILE UPLOAD WORKSPACE: Uploaded Cases, Clinical Info & Complete Files */}
+                    <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+                      <div className="p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="min-w-0">
+                          <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                            <FolderOpen size={18} className="text-purple-600 dark:text-purple-400 shrink-0" />
+                            <span className="truncate">
+                              {activeDepartmentTab === 'All'
+                                ? tr('Uploaded Cases, Clinical Info & Complete Files', 'Xogta Kiisaska & Dhammaan Faylasha La Soo Geliyay', 'الحالات المرفوعة والمعلومات والملفات الكاملة', 'የተጫኑ ጉዳዮች፣ መረጃዎች እና ሙሉ ፋይሎች')
+                                : `${getDepartmentDisplayLabel(activeDepartmentTab)} — ${tr('Uploaded Cases & Files', 'Xogta & Dhammaan Faylasha', 'الحالات والملفات الكاملة', 'መረጃዎች እና ፋይሎች')}`}
+                            </span>
+                          </h4>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                            {caseSubmissions.length}{' '}
+                            {isSo ? 'kiis / xidhmo' : caseSubmissions.length === 1 ? 'case upload' : 'case uploads'}
+                            {' · '}
+                            {deptScopedAttachments.length}{' '}
+                            {tr('complete files (Images & Documents)', 'fayl oo dhamaystiran (Sawirro & Waraaqo)', 'ملفات كاملة (صور ومستندات)', 'ሙሉ ፋይሎች (ምስሎች እና ሰነዶች)')}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUploadDepartment(activeDepartmentTab !== 'All' ? activeDepartmentTab : (departmentTracks[0]?.department || primaryDepartment));
+                            setIsAddUploadOpen(true);
+                            setUploadFeedback(null);
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <Plus size={15} />
+                          <span>{tr('Add Upload', 'Ku Dar Fayl', 'إضافة ملف', 'ፋይል ጨምር')}</span>
+                        </button>
+                      </div>
+
+                      {caseSubmissions.length === 0 ? (
+                        <div className="py-12 sm:py-14 px-4 text-center space-y-3">
+                          <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 mx-auto flex items-center justify-center">
+                            <FilePlus2 size={22} />
+                          </div>
+                          <div className="space-y-1">
+                            <div className="text-sm font-bold text-slate-900 dark:text-white">
+                              {activeDepartmentTab === 'All'
+                                ? tr('No case files or records uploaded yet', 'Weli wax xog ama fayl ah looma soo gelin bukaankan', 'لا توجد ملفات أو سجلات مرفوعة بعد', 'እስካሁን የተጫነ ፋይል ወይም መዝገብ የለም')
+                                : tr(
+                                    `No files uploaded yet for ${getDepartmentDisplayLabel(activeDepartmentTab)}`,
+                                    `Weli wax fayl ah looma soo gelin qaybta ${getDepartmentDisplayLabel(activeDepartmentTab)}`,
+                                    `لا توجد ملفات مرفوعة لقسم ${getDepartmentDisplayLabel(activeDepartmentTab)}`,
+                                    `ለ${getDepartmentDisplayLabel(activeDepartmentTab)} እስካሁን የተጫነ ፋይል የለም`
+                                  )}
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+                              {tr(
+                                'Use the "Add Upload" button above to submit case details along with all diagnostic photos and PDF documents together.',
+                                'Riix badhanka "Ku Dar Fayl" ee kore si aad ugu soo geliso ciwaanka, faahfaahinta, iyo dhammaan sawirrada & waraaqaha PDF-ka hal mar.',
+                                'استخدم زر "إضافة ملف" أعلاه لرفع تفاصيل الحالة مع كافة الصور التشخيصية ومستندات PDF معاً.',
+                                'ከላይ ያለውን "ፋይል ጨምር" ቁልፍ በመጠቀም የጉዳዩን ዝርዝር ከምስሎች እና PDF ሰነዶች ጋር በአንድ ጊዜ ይጫኑ።'
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {caseSubmissions.map(group => {
+                            const imageFilesCount = group.attachments.filter(a => a.fileType === 'image').length;
+                            const pdfFilesCount = group.attachments.filter(a => a.fileType === 'pdf').length;
+                            const totalGroupBytes = group.attachments.reduce((acc, a) => acc + (a.fileSizeBytes || 0), 0);
+                            const openCardWindow = () => {
+                              setCaseModalFileFilter('All');
+                              setActiveCaseGroupKey(group.groupKey);
+                            };
+
+                            return (
+                              <div
+                                key={group.groupKey}
+                                role="button"
+                                tabIndex={0}
+                                onClick={openCardWindow}
+                                onKeyDown={e => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    openCardWindow();
+                                  }
+                                }}
+                                className="group/card rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800/90 hover:border-purple-400 dark:hover:border-purple-500 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 p-4 sm:p-5 flex flex-col justify-between gap-4 transition-all cursor-pointer text-left rtl:text-right"
+                              >
+                                <div className="space-y-3">
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                                      <div className="w-10 h-10 rounded-xl bg-purple-600/10 text-purple-600 dark:text-purple-400 group-hover/card:bg-purple-600 group-hover/card:text-white flex items-center justify-center shrink-0 transition-colors">
+                                        <FolderOpen size={18} />
+                                      </div>
+                                      <div className="min-w-0 flex-1">
+                                        <h5 className="text-sm sm:text-base font-black text-slate-900 dark:text-white group-hover/card:text-purple-600 dark:group-hover/card:text-purple-400 tracking-tight truncate transition-colors">
+                                          {group.title}
+                                        </h5>
+                                        <div className="text-[11px] font-bold text-blue-600 dark:text-blue-400 truncate mt-0.5">
+                                          {getDepartmentDisplayLabel(group.department)} · <span className="text-purple-600 dark:text-purple-400">{group.category}</span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <span className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-400 group-hover/card:text-purple-600 group-hover/card:border-purple-300 flex items-center justify-center shrink-0 transition-colors">
+                                      <ArrowRight size={15} className={isAr ? 'rotate-180' : ''} />
+                                    </span>
+                                  </div>
+
+                                  {group.notes && (
+                                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
+                                      {group.notes}
+                                    </p>
+                                  )}
+
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+                                    <span className="font-bold text-slate-800 dark:text-slate-200">
+                                      {group.attachments.length} {isSo ? 'Fayl' : group.attachments.length === 1 ? 'File' : 'Files'}
+                                    </span>
+                                    <span aria-hidden="true">·</span>
+                                    <span>
+                                      {imageFilesCount} {isSo ? 'Sawir' : 'Img'} · {pdfFilesCount} PDF
+                                    </span>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="font-mono">{formatFileSize(totalGroupBytes)}</span>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{new Date(group.uploadedAt).toLocaleDateString()}</span>
+                                  </div>
+                                </div>
+
+                                <div className="pt-3 border-t border-slate-200/80 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                  <span className="inline-flex items-center gap-1.5 font-extrabold text-purple-600 dark:text-purple-400 group-hover/card:underline">
+                                    <Eye size={14} />
+                                    <span>{tr('Click to view', 'Guji si aad u eegto', 'اضغط للعرض', 'ለማየት ይጫኑ')}</span>
+                                  </span>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={e => {
+                                        e.stopPropagation();
+                                        openEditCaseModal(group);
+                                      }}
+                                      title={tr('Edit Case', 'Wax Ka Beddel', 'تعديل', 'አርትዕ')}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-purple-600 hover:text-white hover:border-purple-600 transition-colors cursor-pointer whitespace-nowrap"
+                                    >
+                                      <Edit3 size={12} />
+                                      <span>{tr('Edit', 'Wax Ka Beddel', 'تعديل', 'አርትዕ')}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={e => {
+                                        e.stopPropagation();
+                                        handleDownloadAllAttachments(group.attachments);
+                                      }}
+                                      title={group.attachments.length > 1 ? tr('Download All', 'Soo Deji Dhammaan', 'تحميل الكل', 'ሁሉንም አውርድ') : tr('Download', 'Soo Deji', 'تحميل', 'አውርድ')}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-colors cursor-pointer whitespace-nowrap"
+                                    >
+                                      <Download size={12} />
+                                      <span>{group.attachments.length > 1 ? tr('Download All', 'Soo Deji', 'تحميل', 'አውርድ') : tr('Download', 'Soo Deji', 'تحميل', 'አውርድ')}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={e => {
+                                        e.stopPropagation();
+                                        setDeleteConfirmCaseGroup({
+                                          groupKey: group.groupKey,
+                                          title: group.title,
+                                          attachments: group.attachments
+                                        });
+                                      }}
+                                      title={tr('Delete Case', 'Tirtir Kiiska', 'حذف الحالة', 'ጉዳዩን ሰርዝ')}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer whitespace-nowrap"
+                                    >
+                                      <Trash2 size={12} />
+                                      <span>{tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
 
                     {/* Lab Reports */}
                     <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
@@ -3310,58 +3233,22 @@ export const Patients: React.FC = () => {
                       )}
                     </section>
 
-                    {/* Uploaded Doctor Photos & PDF/Image Documents */}
-                    <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-                      <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                          <Camera size={15} className="text-purple-600 dark:text-purple-400" />
-                          <span>{tr('Doctor Photos & Uploaded Documents', 'Sawirrada Dhakhtarka & Waraaqaha (PDF / Image)', 'صور الطبيب والملفات المرفوعة', 'የሐኪም ፎቶዎች እና የPDF ሰነዶች')}</span>
-                        </h3>
-                        <span className="font-mono text-xs font-bold tabular-nums text-slate-500">
-                          {dossierAttachments.length} {tr('Files', 'Fayl', 'ملفات', 'ፋይሎች')}
-                        </span>
-                      </div>
-
-                      {dossierAttachments.length === 0 ? (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">
-                          {tr('No clinical attachments or scans uploaded yet.', 'Weli wax sawir ama fayl PDF ah lama soo gelin.', 'لا توجد مرفقات أو ملفات طبية مرفوعة بعد.', 'እስካሁን የተጫነ ሰነድ ወይም ፎቶ የለም።')}
-                        </p>
-                      ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                          {dossierAttachments.map(att => (
-                            <div key={att.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2.5">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <AttachmentThumbnail
-                                  att={att}
-                                  sizeClass="w-11 h-11"
-                                  onClick={() => openDossierAttachmentPreview(att)}
-                                />
-                                <div className="min-w-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => openDossierAttachmentPreview(att)}
-                                    className="font-bold text-slate-900 dark:text-white truncate text-xs text-start block w-full hover:underline cursor-pointer"
-                                  >
-                                    {att.title || att.fileName}
-                                  </button>
-                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                                    {getDepartmentDisplayLabel(att.department || patSpec)} · {formatFileSize(att.fileSizeBytes)}
-                                  </div>
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleDownloadAttachment(att)}
-                                className="p-2 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-700 transition-colors shrink-0 cursor-pointer"
-                                title={tr('Download', 'Soo Deji', 'تحميل', 'አውርድ')}
-                              >
-                                <Download size={14} />
-                              </button>
-                            </div>
-                          ))}
+                    {livePatient.interpreterTranslationNotes && (
+                      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <Languages size={15} className="text-blue-600 dark:text-blue-400" />
+                            <span>{tr('Interpreter Translation Notes', 'Qoraalka Turjubaanka Caafimaadka', 'ملاحظات المترجم الطبي', 'የተርጓሚ ማስታወሻ')}</span>
+                          </h3>
+                          {livePatient.interpreterConsultState && (
+                            <span className="font-semibold text-slate-600 dark:text-slate-300">{livePatient.interpreterConsultState}</span>
+                          )}
                         </div>
-                      )}
-                    </section>
+                        <p className="text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">
+                          {livePatient.interpreterTranslationNotes}
+                        </p>
+                      </section>
+                    )}
                   </div>
                 )}
 
@@ -3437,13 +3324,1189 @@ export const Patients: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSelectedPatient(null)}
+                  onClick={closePatientView}
                   className="min-h-[40px] px-5 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {tr('Return to Patient List', 'Ku noqo Liiska Bukaannada', 'العودة إلى قائمة المرضى', 'ወደ ታካሚዎች ዝርዝር ተመለስ')}
                 </button>
               </div>
             </div>
+
+            {/* POP-UP MODAL: ADD NEW MEDICAL DEPARTMENT TRACK */}
+            {isAddDepartmentOpen && typeof document !== 'undefined' && createPortal(
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="add-department-modal-title"
+                dir={isAr ? 'rtl' : 'ltr'}
+                onClick={e => {
+                  if (e.target === e.currentTarget) {
+                    setIsAddDepartmentOpen(false);
+                  }
+                }}
+                className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
+              >
+                <form
+                  onSubmit={handleAddDepartmentTrack}
+                  className="w-full max-w-lg max-h-[88vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+                >
+                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-purple-600 text-white flex items-center justify-center shrink-0">
+                        <Stethoscope size={18} />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 id="add-department-modal-title" className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
+                          {tr('Start New Medical Department Track', 'Bilow Qayb Caafimaad oo Cusub', 'بدء متابعة قسم طبي جديد', 'አዲስ የህክምና ክፍል ክትትል ጀምር')}
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {livePatient.patientCode} · {patName}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddDepartmentOpen(false)}
+                      className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                      aria-label="Close department modal"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+
+                  <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                        {tr('Select Medical Department *', 'Dooro Qaybta Caafimaadka (Ilkaha, Indhaha, iwm.) *', 'اختر القسم الطبي *', 'የህክምና ክፍል ይምረጡ *')}
+                      </label>
+                      <select
+                        value={newDeptSelection}
+                        onChange={e => setNewDeptSelection(e.target.value)}
+                        className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      >
+                        {MEDICAL_DEPARTMENT_PRESETS.map(dept => (
+                          <option key={dept.id} value={dept.id}>
+                            {isSo ? dept.so : isAr ? dept.ar : isAm ? dept.am : dept.en}
+                          </option>
+                        ))}
+                        <option value="__CUSTOM__">
+                          {tr('+ Other / Custom Department...', '+ Qayb Kale (Ku Qor)...', '+ قسم آخر مخصص...', '+ ሌላ ክፍል...')}
+                        </option>
+                      </select>
+                    </div>
+
+                    {newDeptSelection === '__CUSTOM__' && (
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Custom Department Name *', 'Qor Magaca Qaybta Cusub *', 'اسم القسم المخصص *', 'የክፍሉ ስም *')}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={newDeptCustomName}
+                          onChange={e => setNewDeptCustomName(e.target.value)}
+                          placeholder={isSo ? 'Tusaale: Qalliinka Guud / Physiotherapy...' : 'e.g., Physiotherapy / Endocrinology...'}
+                          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Specialist Doctor (Optional)', 'Magaca Dhakhtarka (Ikhtiyaari)', 'اسم الطبيب (اختياري)', 'የሐኪም ስም (አማራጭ)')}
+                        </label>
+                        <input
+                          type="text"
+                          value={newDeptDoctorName}
+                          onChange={e => setNewDeptDoctorName(e.target.value)}
+                          placeholder={isSo ? 'Tusaale: Dr. Cabdiraxmaan' : 'e.g., Dr. Mehmet Kaya'}
+                          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Initial Consultation State', 'Xaaladda Bilowga ah', 'حالة المعاينة المبدئية', 'የመጀመሪያ ሁኔታ')}
+                        </label>
+                        <select
+                          value={newDeptConsultState}
+                          onChange={e => setNewDeptConsultState(e.target.value as InterpreterConsultState)}
+                          className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        >
+                          {INTERPRETER_CONSULT_STATES.map(st => (
+                            <option key={st} value={st}>
+                              {getConsultStateLabel(st)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                        {tr('Referral Reason / Clinical Notes (Optional)', 'Sababta & Qoraalka Qaybtan (Ikhtiyaari)', 'سبب التحويل وملاحظات القسم', 'የክፍሉ ማስታወሻ')}
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={newDeptNotes}
+                        onChange={e => setNewDeptNotes(e.target.value)}
+                        placeholder={isSo ? 'Tusaale: Bukaanku wuxuu sidoo kale u baahan yahay baadhitaan ilkaha ama indhaha...' : 'e.g., Referred for secondary dental / eye checkup...'}
+                        className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setIsAddDepartmentOpen(false)}
+                      className="px-4 py-2.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                    >
+                      {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
+                    </button>
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition-colors cursor-pointer"
+                    >
+                      <Plus size={15} />
+                      <span>{tr('Open Department & Upload', 'Fur Qaybta & Bilow', 'فتح القسم والبدء', 'ክፍሉን ክፈት')}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>,
+              document.body
+            )}
+
+            {/* POP-UP MODAL: ADD DIAGNOSTIC PHOTO OR DOCUMENT */}
+            {isAddUploadOpen && typeof document !== 'undefined' && createPortal(
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="interpreter-upload-modal-title"
+                dir={isAr ? 'rtl' : 'ltr'}
+                onClick={e => {
+                  if (e.target === e.currentTarget && !isUploadingFile) {
+                    setIsAddUploadOpen(false);
+                  }
+                }}
+                className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
+              >
+                <form
+                  onSubmit={handleConfirmUploadSection}
+                  className="w-full max-w-2xl max-h-[88vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+                >
+                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
+                        <FilePlus2 size={19} />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 id="interpreter-upload-modal-title" className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
+                          {tr('Add Diagnostic Photo or Document', 'Ku Dar Sawir ama Waraaq Baadhitaan', 'إضافة صورة أو وثيقة تشخيصية', 'የምርመራ ፎቶ ወይም ሰነድ ጨምር')}
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {livePatient.patientCode} · {patName}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isUploadingFile}
+                      onClick={() => setIsAddUploadOpen(false)}
+                      className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                      aria-label="Close upload modal"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+
+                  <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
+                    {uploadFeedback?.type === 'error' && (
+                      <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <AlertTriangle size={15} className="shrink-0" />
+                          <span>{uploadFeedback.message}</span>
+                        </div>
+                        <button type="button" onClick={() => setUploadFeedback(null)} className="p-1 rounded-lg hover:bg-black/5 cursor-pointer">
+                          <X size={13} />
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label
+                          htmlFor="upload-record-title"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5"
+                        >
+                          {tr('Document / Record Title (Ciwaanka)', 'Ciwaanka Faylka (Title)', 'عنوان الملف / السجل', 'የፋይሉ ርዕስ (Title)')}
+                        </label>
+                        <div className="relative">
+                          <Edit3 size={15} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-purple-600 dark:text-purple-400 pointer-events-none" />
+                          <input
+                            id="upload-record-title"
+                            type="text"
+                            maxLength={120}
+                            value={uploadTitle}
+                            onChange={e => setUploadTitle(e.target.value)}
+                            placeholder={tr(
+                              'e.g. Cardiac Echo Results, Dental X-Rays...',
+                              'Tusaale: Natiijada Echo-ga, Warqadda Daawooyinka...',
+                              'مثال: نتائج تخطيط القلب، أشعة الأسنان...',
+                              'ምሳሌ፡ የልብ ኢኮ ውጤት፣ የጥርስ ራጅ...'
+                            )}
+                            className="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Medical Department Track *', 'Qaybta Caafimaadka (Department) *', 'القسم الطبي *', 'የህክምና ክፍል *')}
+                        </label>
+                        <div className="relative">
+                          <Stethoscope size={15} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-blue-600 dark:text-blue-400 pointer-events-none" />
+                          <select
+                            value={uploadDepartment || departmentTracks[0]?.department || primaryDepartment}
+                            onChange={e => setUploadDepartment(e.target.value)}
+                            className="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                          >
+                            {departmentTracks.map(track => (
+                              <option key={track.id} value={track.department}>
+                                {getDepartmentDisplayLabel(track.department)}
+                              </option>
+                            ))}
+                            {MEDICAL_DEPARTMENT_PRESETS.filter(
+                              preset => !departmentTracks.some(t => t.department.trim().toLowerCase() === preset.id.toLowerCase())
+                            ).map(preset => (
+                              <option key={preset.id} value={preset.id}>
+                                + {isSo ? preset.so : isAr ? preset.ar : isAm ? preset.am : preset.en}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('1. Record Type (Photo / Prescription / Result) *', '1. Nooca Faylka (Sawir / Daawo / Jawaab / PDF) *', '1. نوع الملف (صورة / وصفة / نتيجة) *', '1. የፋይል ዓይነት *')}
+                        </label>
+                        <div className="relative">
+                          <FlaskConical size={15} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-purple-600 dark:text-purple-400 pointer-events-none" />
+                          <select
+                            value={uploadCategory}
+                            onChange={e => setUploadCategory(e.target.value as PatientAttachmentCategory)}
+                            className="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                          >
+                            {DIAGNOSTIC_MODALITIES.map(mod => (
+                              <option key={mod} value={mod}>{mod}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('2. Allowed File Format *', '2. Qaabka Faylasha La Soo Gelinayo *', '2. صيغة الملفات المسموح بها *', '2. የፋይል ዓይነት ምርጫ *')}
+                        </label>
+                        <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUploadFileFormat('mixed');
+                              setUploadFeedback(null);
+                            }}
+                            className={`py-2 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
+                              uploadFileFormat === 'mixed'
+                                ? 'bg-purple-600 text-white shadow-sm'
+                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            <FolderOpen size={13} className="shrink-0" />
+                            <span>{tr('Images & PDF', 'Sawir & PDF', 'صور و PDF', 'ምስል እና PDF')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUploadFileFormat('image');
+                              setUploadFeedback(null);
+                            }}
+                            className={`py-2 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
+                              uploadFileFormat === 'image'
+                                ? 'bg-purple-600 text-white shadow-sm'
+                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            <FileImage size={13} className="shrink-0" />
+                            <span>{tr('Images', 'Sawirro', 'صور', 'ምስሎች')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUploadFileFormat('document');
+                              setUploadFeedback(null);
+                            }}
+                            className={`py-2 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
+                              uploadFileFormat === 'document'
+                                ? 'bg-purple-600 text-white shadow-sm'
+                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            <FileText size={13} className="shrink-0" />
+                            <span>{tr('PDF Only', 'PDF Kaliya', 'PDF فقط', 'PDF ብቻ')}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                          {uploadFileFormat === 'image'
+                            ? tr('3. Upload Multiple Image Files (JPG, PNG, WEBP) *', '3. Soo Geli Sawirro Badan Hal Mar (JPG, PNG, WEBP) *', '3. رفع صور متعددة *', '3. ብዙ የምስል ፋይሎችን ይጫኑ *')
+                            : uploadFileFormat === 'document'
+                              ? tr('3. Upload Multiple PDF Documents (.pdf) *', '3. Soo Geli Waraaqo PDF Badan Hal Mar (.pdf) *', '3. رفع مستندات PDF متعددة *', '3. ብዙ የPDF ሰነዶችን ይጫኑ *')
+                              : tr('3. Upload Multiple Images & PDFs Together *', '3. Soo Geli Tiro Badan oo Sawirro & PDF ah Hal Mar *', '3. رفع العديد من الصور ومستندات PDF معاً *', '3. ብዙ ምስሎችን እና PDF ሰነዶችን በአንድ ጊዜ ይጫኑ *')}
+                        </label>
+                        {stagedUploadFiles.length > 0 && (
+                          <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400 tabular-nums">
+                            {stagedUploadFiles.length}{' '}
+                            {tr('selected', 'fayl ayaa diyaar ah', 'ملف محدد', 'ፋይሎች ተመርጠዋል')}
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        onDragOver={e => {
+                          e.preventDefault();
+                          setIsDragOverUpload(true);
+                        }}
+                        onDragLeave={() => setIsDragOverUpload(false)}
+                        onDrop={e => {
+                          e.preventDefault();
+                          setIsDragOverUpload(false);
+                          handleStageFilesForUpload(e.dataTransfer.files);
+                        }}
+                        onClick={() => interpreterFileInputRef.current?.click()}
+                        className={`rounded-2xl border-2 border-dashed p-5 text-center transition-all cursor-pointer ${
+                          isDragOverUpload
+                            ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/30'
+                            : 'border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 hover:border-purple-400 dark:hover:border-purple-500'
+                        }`}
+                      >
+                        <input
+                          ref={interpreterFileInputRef}
+                          type="file"
+                          multiple
+                          accept={
+                            uploadFileFormat === 'image'
+                              ? 'image/*'
+                              : uploadFileFormat === 'document'
+                                ? '.pdf,application/pdf'
+                                : 'image/*,.pdf,application/pdf'
+                          }
+                          onChange={e => handleStageFilesForUpload(e.target.files)}
+                          className="hidden"
+                        />
+                        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-purple-600/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                            <Upload size={19} />
+                          </div>
+                          <div className="text-center sm:text-left rtl:sm:text-right">
+                            <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                              {uploadFileFormat === 'image'
+                                ? tr('Select or drop multiple Doctor / Scan Images at once', 'Hal mar wada dooro ama soo jiid sawirro badan', 'اختر أو اسحب عدة صور دفعة واحدة', 'ብዙ ምስሎችን በአንድ ጊዜ ይምረጡ ወይም ይጎትቱ')
+                                : uploadFileFormat === 'document'
+                                  ? tr('Select or drop multiple PDF Documents at once', 'Hal mar wada dooro ama soo jiid waraaqo PDF badan', 'اختر أو اسحب عدة مستندات PDF دفعة واحدة', 'ብዙ PDF ሰነዶችን በአንድ ጊዜ ይምረጡ ወይም ይጎትቱ')
+                                  : tr('Select or drop multiple Images & PDFs at the same time', 'Tiro badan oo sawirro iyo PDF ah hal mar wada dooro ama soo jiid', 'اختر أو اسحب العديد من الصور وملفات PDF في وقت واحد', 'ብዙ ምስሎችን እና PDF ሰነዶችን በአንድ ጊዜ ይምረጡ ወይም ይጎትቱ')}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                              {uploadCategory} · {uploadFileFormat === 'image' ? 'JPG / PNG / WEBP (Batch)' : uploadFileFormat === 'document' ? 'PDF Documents (Batch)' : 'JPG / PNG / WEBP & PDF (Mixed Batch)'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {stagedUploadFiles.length > 0 && (() => {
+                        const imgCount = stagedUploadFiles.filter(isUploadFileImage).length;
+                        const pdfCount = stagedUploadFiles.filter(isUploadFilePdf).length;
+                        return (
+                          <div className="mt-3 space-y-2">
+                            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                              <span>
+                                {stagedUploadFiles.length} {isSo ? 'Fayl' : 'Files'} ({imgCount} {isSo ? 'Sawir' : 'Images'} · {pdfCount} PDF)
+                              </span>
+                              {stagedUploadFiles.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setStagedUploadFiles([])}
+                                  className="text-rose-600 hover:text-rose-700 dark:text-rose-400 font-bold cursor-pointer"
+                                >
+                                  {tr('Clear All', 'Tirtir Dhammaan', 'مسح الكل', 'ሁሉንም አጽዳ')}
+                                </button>
+                              )}
+                            </div>
+                            <div className="max-h-36 overflow-y-auto flex flex-wrap gap-2 pr-1">
+                              {stagedUploadFiles.map((file, idx) => {
+                                const isPdfFile = isUploadFilePdf(file);
+                                return (
+                                  <div
+                                    key={`${file.name}-${file.size}-${idx}`}
+                                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-purple-300 dark:border-purple-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                                  >
+                                    {isPdfFile ? (
+                                      <FileText size={13} className="text-rose-600 shrink-0" />
+                                    ) : (
+                                      <Camera size={13} className="text-purple-600 shrink-0" />
+                                    )}
+                                    <span className="truncate max-w-[180px]">{file.name}</span>
+                                    <span className="font-mono text-[11px] text-slate-400 tabular-nums">({formatFileSize(file.size)})</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setStagedUploadFiles(prev => prev.filter((_, i) => i !== idx))}
+                                      className="p-0.5 rounded-md text-slate-400 hover:text-rose-600 cursor-pointer"
+                                      aria-label={`Remove ${file.name}`}
+                                    >
+                                      <X size={13} />
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                        {tr('4. Clinical Description & Interpreter Notes', '4. Faahfaahinta & Sharaxaadda Faylka (Description)', '4. الوصف الطبي وملاحظات المترجم', '4. የፋይሉ ዝርዝር መግለጫ')}
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={uploadDescription}
+                        onChange={e => setUploadDescription(e.target.value)}
+                        placeholder={tr(
+                          'Write a detailed description of the uploaded image or PDF document, doctor findings, translation remarks, or instructions...',
+                          'Halkan ku qor faahfaahin buuxda oo ku saabsan sawirka ama warqadda PDF-ka, natiijada dhakhtarka, iyo wax kasta oo turjumaad u baahan...',
+                          'اكتب وصفاً تفصيلياً للصورة أو المستند المرفق، ملاحظات الطبيب أو الترجمة...',
+                          'ስለ ተጫነው ምስል ወይም PDF ሰነድ ዝርዝር መግለጫ እና የአስተርጓሚ ማስታወሻ እዚህ ይጻፉ...'
+                        )}
+                        className="w-full px-4 py-3 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white leading-relaxed focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isUploadingFile}
+                      onClick={() => {
+                        setIsAddUploadOpen(false);
+                        setUploadTitle('');
+                        setUploadFileFormat('mixed');
+                        setStagedUploadFiles([]);
+                        setUploadDescription('');
+                      }}
+                      className="px-4 py-2.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-50"
+                    >
+                      {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isUploadingFile}
+                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white shadow-sm transition-colors cursor-pointer"
+                    >
+                      {isUploadingFile ? <RefreshCw size={15} className="animate-spin" /> : <Upload size={15} />}
+                      <span>
+                        {isUploadingFile
+                          ? tr('Uploading...', 'Waa la soo gelinayaa...', 'جاري الرفع...', 'በመጫን ላይ...')
+                          : stagedUploadFiles.length > 1
+                            ? tr(`Upload ${stagedUploadFiles.length} Files`, `Soo Geli ${stagedUploadFiles.length} Fayl`, `رفع ${stagedUploadFiles.length} ملفات`, `${stagedUploadFiles.length} ፋይሎችን ጫን`)
+                            : tr('Upload & Save Attachment', 'Soo Geli & Kaydi Faylka', 'رفع وحفظ المرفق', 'ፋይሉን ጫን እና አስቀምጥ')}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+              </div>,
+              document.body
+            )}
+
+            {/* POP-UP MODAL: FULL CASE SUBMISSION WINDOW */}
+            {activeCaseGroup && typeof document !== 'undefined' && (() => {
+              const modalImages = activeCaseGroup.attachments.filter(a => a.fileType === 'image');
+              const modalPdfs = activeCaseGroup.attachments.filter(a => a.fileType === 'pdf');
+              const filteredModalFiles = activeCaseGroup.attachments.filter(a => {
+                if (caseModalFileFilter === 'Images') return a.fileType === 'image';
+                if (caseModalFileFilter === 'PDFs') return a.fileType === 'pdf';
+                return true;
+              });
+
+              return createPortal(
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="case-submission-view-title"
+                  dir={isAr ? 'rtl' : 'ltr'}
+                  onClick={e => {
+                    if (e.target === e.currentTarget) {
+                      setActiveCaseGroupKey(null);
+                    }
+                  }}
+                  className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
+                >
+                  <div className="w-full max-w-4xl max-h-[90vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+                    <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
+                          <FolderOpen size={19} />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 id="case-submission-view-title" className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
+                            {activeCaseGroup.title}
+                          </h3>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">
+                            {livePatient.patientCode} · {patName} · {getDepartmentDisplayLabel(activeCaseGroup.department)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEditCaseModal(activeCaseGroup)}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-purple-500 hover:text-purple-600 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <Edit3 size={14} />
+                          <span className="hidden sm:inline">{tr('Edit', 'Wax Ka Beddel', 'تعديل', 'አርትዕ')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeleteConfirmCaseGroup({
+                              groupKey: activeCaseGroup.groupKey,
+                              title: activeCaseGroup.title,
+                              attachments: activeCaseGroup.attachments
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <Trash2 size={14} />
+                          <span className="hidden sm:inline">{tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveCaseGroupKey(null)}
+                          className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                          aria-label="Close full case view"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            {tr('Department', 'Qaybta Caafimaadka', 'القسم الطبي', 'ክፍል')}
+                          </div>
+                          <div className="font-bold text-blue-600 dark:text-blue-400 mt-1 truncate">
+                            {getDepartmentDisplayLabel(activeCaseGroup.department)}
+                          </div>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            {tr('Record Type', 'Nooca Rikoorka', 'نوع السجل', 'የመዝገብ ዓይነት')}
+                          </div>
+                          <div className="font-bold text-purple-600 dark:text-purple-400 mt-1 truncate">
+                            {activeCaseGroup.category}
+                          </div>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            {tr('Uploaded By', 'Soo Geliyay', 'تم الرفع بواسطة', 'የጫነው')}
+                          </div>
+                          <div className="font-bold text-slate-800 dark:text-slate-100 mt-1 truncate">
+                            {activeCaseGroup.uploadedByName || activeCaseGroup.uploadedByCode || 'Coordinator'}
+                          </div>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            {tr('Date & Time', 'Taariikhda & Saacadda', 'التاريخ والوقت', 'ቀን እና ሰዓት')}
+                          </div>
+                          <div className="font-mono font-bold text-slate-800 dark:text-slate-100 mt-1 truncate tabular-nums">
+                            {new Date(activeCaseGroup.uploadedAt).toLocaleDateString()}{' '}
+                            {new Date(activeCaseGroup.uploadedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          {tr('Clinical Description & Interpreter Notes', 'Faahfaahinta & Sharaxaadda Buuxda', 'الوصف الطبي وملاحظات المترجم', 'ዝርዝር መግለጫ እና ማስታወሻ')}
+                        </div>
+                        <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                          {activeCaseGroup.notes || (isSo ? 'Ma jirto faahfaahin dheeraad ah oo la qoray.' : 'No additional clinical notes recorded.')}
+                        </p>
+                      </div>
+
+                      <div className="space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 tabular-nums">
+                            {tr('Complete Case Files', 'Dhammaan Faylasha Kiiska', 'جميع ملفات الحالة الكاملة', 'ሁሉም የጉዳዩ ፋይሎች')} ({activeCaseGroup.attachments.length})
+                          </h4>
+
+                          <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-bold shrink-0">
+                            {(['All', 'Images', 'PDFs'] as const).map(tab => (
+                              <button
+                                key={tab}
+                                type="button"
+                                onClick={() => setCaseModalFileFilter(tab)}
+                                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap text-center tabular-nums ${
+                                  caseModalFileFilter === tab
+                                    ? 'bg-purple-600 text-white shadow-xs'
+                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                                }`}
+                              >
+                                {tab === 'All'
+                                  ? `${isSo ? 'Dhammaan' : 'All'} (${activeCaseGroup.attachments.length})`
+                                  : tab === 'Images'
+                                    ? `${isSo ? 'Sawirro' : 'Images'} (${modalImages.length})`
+                                    : `PDF (${modalPdfs.length})`}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {filteredModalFiles.length === 0 ? (
+                          <div className="py-10 px-4 text-center rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">
+                            {caseModalFileFilter === 'Images'
+                              ? (isSo ? 'Kiiskan kuma jiraan faylal sawir ah.' : 'No image files in this case submission.')
+                              : (isSo ? 'Kiiskan kuma jiraan waraaqo PDF ah.' : 'No PDF documents in this case submission.')}
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            {filteredModalFiles.map(att => (
+                              <div
+                                key={att.id}
+                                className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-3"
+                              >
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <AttachmentThumbnail
+                                    att={att}
+                                    onClick={() => handlePreviewAttachment(att, filteredModalFiles)}
+                                    sizeClass="w-16 h-16"
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => handlePreviewAttachment(att, filteredModalFiles)}
+                                      className="text-left rtl:text-right text-xs sm:text-sm font-bold text-slate-900 dark:text-white hover:text-purple-600 dark:hover:text-purple-400 truncate block w-full cursor-pointer transition-colors"
+                                      title={att.fileName}
+                                    >
+                                      {att.fileName}
+                                    </button>
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums flex items-center gap-1.5">
+                                      <span className={att.fileType === 'image' ? 'text-purple-600 dark:text-purple-400 font-bold' : 'text-rose-600 dark:text-rose-400 font-bold'}>
+                                        {att.fileType === 'image' ? (isSo ? 'Sawir (Image)' : 'Image File') : 'PDF Document'}
+                                      </span>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="font-mono">{formatFileSize(att.fileSizeBytes)}</span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                                  <button
+                                    type="button"
+                                    onClick={() => handlePreviewAttachment(att, filteredModalFiles)}
+                                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    <Eye size={14} />
+                                    <span>{isSo ? 'Eeg' : 'View'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDownloadAttachment(att)}
+                                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    <Download size={14} />
+                                    <span>{isSo ? 'Soo Deji' : 'Download'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteAttachment(att)}
+                                    title={isSo ? 'Tirtir' : 'Delete'}
+                                    aria-label={isSo ? 'Tirtir' : 'Delete'}
+                                    className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                                  >
+                                    <Trash2 size={15} />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0 text-xs">
+                      {filteredModalFiles.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadAllAttachments(filteredModalFiles)}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <Download size={14} />
+                          <span>
+                            {filteredModalFiles.length > 1
+                              ? tr(`Download All (${filteredModalFiles.length})`, `Soo Deji Dhammaan (${filteredModalFiles.length})`, `تحميل الكل (${filteredModalFiles.length})`, `ሁሉንም አውርድ (${filteredModalFiles.length})`)
+                              : tr('Download File', 'Soo Deji Faylka', 'تحميل الملف', 'ፋይሉን አውርድ')}
+                          </span>
+                        </button>
+                      ) : (
+                        <span className="text-slate-500 dark:text-slate-400 truncate">
+                          {livePatient.patientCode} · {patName}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setActiveCaseGroupKey(null)}
+                        className="px-5 py-2 rounded-xl font-bold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        {tr('Close', 'Xir', 'إغلاق', 'ዝጋ')}
+                      </button>
+                    </div>
+                  </div>
+                </div>,
+                document.body
+              );
+            })()}
+
+            {/* POP-UP MODAL: EDIT CASE RECORD */}
+            {editingCaseGroup && typeof document !== 'undefined' && createPortal(
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="edit-case-modal-title"
+                dir={isAr ? 'rtl' : 'ltr'}
+                onClick={e => {
+                  if (e.target === e.currentTarget && !isSavingCaseEdit) {
+                    setEditingCaseGroup(null);
+                    setStagedEditFiles([]);
+                  }
+                }}
+                className="fixed inset-0 z-[10000] flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
+              >
+                <form
+                  onSubmit={handleSaveCaseEdit}
+                  className="w-full max-w-2xl max-h-[88vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+                >
+                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
+                        <Edit3 size={18} />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 id="edit-case-modal-title" className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
+                          {tr('Edit Case Record', 'Wax Ka Beddel Xogta Kiiska', 'تعديل سجل الحالة', 'የጉዳዩን መረጃ አርትዕ')}
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {livePatient.patientCode} · {patName}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isSavingCaseEdit}
+                      onClick={() => {
+                        setEditingCaseGroup(null);
+                        setStagedEditFiles([]);
+                      }}
+                      className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                      aria-label="Close edit case modal"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+
+                  <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Document / Case Title (Ciwaanka)', 'Ciwaanka Kiiska (Title)', 'عنوان الحالة', 'የጉዳዩ ርዕስ')}
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={editingCaseGroup.title}
+                          onChange={e => setEditingCaseGroup(prev => (prev ? { ...prev, title: e.target.value } : null))}
+                          placeholder={tr('Enter case title...', 'Geli ciwaanka...', 'أدخل عنوان الحالة...', 'ርዕስ ያስገቡ...')}
+                          className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Medical Department Track *', 'Qaybta Caafimaadka (Department) *', 'القسم الطبي *', 'የህክምና ክፍል *')}
+                        </label>
+                        <select
+                          value={editingCaseGroup.department}
+                          onChange={e => setEditingCaseGroup(prev => (prev ? { ...prev, department: e.target.value } : null))}
+                          className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        >
+                          {departmentTracks.map(track => (
+                            <option key={track.id} value={track.department}>
+                              {getDepartmentDisplayLabel(track.department)}
+                            </option>
+                          ))}
+                          {MEDICAL_DEPARTMENT_PRESETS.filter(
+                            preset => !departmentTracks.some(t => t.department.trim().toLowerCase() === preset.id.toLowerCase())
+                          ).map(preset => (
+                            <option key={preset.id} value={preset.id}>
+                              + {isSo ? preset.so : isAr ? preset.ar : isAm ? preset.am : preset.en}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                        {tr('Record Type *', 'Nooca Rikoorka *', 'نوع السجل *', 'የመዝገብ ዓይነት *')}
+                      </label>
+                      <select
+                        value={editingCaseGroup.category}
+                        onChange={e =>
+                          setEditingCaseGroup(prev =>
+                            prev ? { ...prev, category: e.target.value as PatientAttachmentCategory } : null
+                          )
+                        }
+                        className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      >
+                        {DIAGNOSTIC_MODALITIES.map(mod => (
+                          <option key={mod} value={mod}>{mod}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                        {tr('Clinical Description & Interpreter Notes', 'Faahfaahinta & Sharaxaadda Kiiska', 'الوصف الطبي والملاحظات', 'ዝርዝር መግለጫ እና ማስታወሻ')}
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={editingCaseGroup.notes}
+                        onChange={e => setEditingCaseGroup(prev => (prev ? { ...prev, notes: e.target.value } : null))}
+                        placeholder={tr('Write clinical details or translation notes...', 'Ku qor faahfaahinta kiiska...', 'اكتب التفاصيل...', 'ዝርዝር መግለጫ ይጻፉ...')}
+                        className="w-full px-4 py-3 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white leading-relaxed focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                          {tr('Add More Files to This Case (Optional)', 'Ku Dar Faylal Kale Kiiskan (Ikhtiyaari)', 'إضافة ملفات أخرى لهذه الحالة', 'ተጨማሪ ፋይሎችን ጨምር')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => editCaseFileInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-600 hover:text-white transition-colors cursor-pointer"
+                        >
+                          <Plus size={13} />
+                          <span>{tr('Add Images / PDFs', 'Ku Dar Sawir / PDF', 'إضافة صور / PDF', 'ምስል / PDF ጨምር')}</span>
+                        </button>
+                        <input
+                          ref={editCaseFileInputRef}
+                          type="file"
+                          multiple
+                          accept="image/*,.pdf,application/pdf"
+                          onChange={e => {
+                            if (!e.target.files) return;
+                            const valid = Array.from<File>(e.target.files).filter(
+                              (f: File) => isUploadFileImage(f) || isUploadFilePdf(f)
+                            );
+                            if (valid.length > 0) {
+                              setStagedEditFiles(prev => [...prev, ...valid]);
+                            }
+                            if (editCaseFileInputRef.current) editCaseFileInputRef.current.value = '';
+                          }}
+                          className="hidden"
+                        />
+                      </div>
+                      {stagedEditFiles.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {stagedEditFiles.map((file, idx) => (
+                            <div
+                              key={`${file.name}-${idx}`}
+                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-purple-300 dark:border-purple-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                            >
+                              {isUploadFilePdf(file) ? <FileText size={13} className="text-rose-600" /> : <Camera size={13} className="text-purple-600" />}
+                              <span className="truncate max-w-[180px]">{file.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => setStagedEditFiles(prev => prev.filter((_, i) => i !== idx))}
+                                className="p-0.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                              >
+                                <X size={13} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isSavingCaseEdit}
+                      onClick={() => {
+                        setEditingCaseGroup(null);
+                        setStagedEditFiles([]);
+                      }}
+                      className="px-4 py-2.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-50"
+                    >
+                      {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSavingCaseEdit}
+                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white shadow-sm transition-colors cursor-pointer"
+                    >
+                      {isSavingCaseEdit ? <RefreshCw size={15} className="animate-spin" /> : <Check size={15} />}
+                      <span>
+                        {isSavingCaseEdit
+                          ? tr('Saving...', 'Waa la kaydinayaa...', 'جاري الحفظ...', 'በማስቀመጥ ላይ...')
+                          : tr('Save Changes', 'Kaydi Isbeddelka', 'حفظ التغييرات', 'ለውጦችን አስቀምጥ')}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+              </div>,
+              document.body
+            )}
+
+            {/* POP-UP MODAL: CONFIRM DELETE CASE RECORD */}
+            {deleteConfirmCaseGroup && typeof document !== 'undefined' && createPortal(
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="delete-case-confirm-title"
+                dir={isAr ? 'rtl' : 'ltr'}
+                onClick={e => {
+                  if (e.target === e.currentTarget && !isDeletingCaseGroup) {
+                    setDeleteConfirmCaseGroup(null);
+                  }
+                }}
+                className="fixed inset-0 z-[10001] flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200"
+              >
+                <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+                  <div className="p-6 space-y-4">
+                    <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                      <Trash2 size={22} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <h3 id="delete-case-confirm-title" className="text-base font-black text-slate-900 dark:text-white">
+                        {tr('Delete Case Record?', 'Ma Hubtaa Inaad Tirtirto Kiiskan?', 'هل تريد حذف سجل الحالة؟', 'የጉዳዩን መዝገብ መሰረዝ ይፈልጋሉ?')}
+                      </h3>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {tr(
+                          `This will permanently delete "${deleteConfirmCaseGroup.title}" along with all ${deleteConfirmCaseGroup.attachments.length} attached file(s).`,
+                          `Tani waxay si joogto ah u tirtiraysaa "${deleteConfirmCaseGroup.title}" iyo dhammaan ${deleteConfirmCaseGroup.attachments.length} fayl ee ku jira.`,
+                          `سيتم حذف "${deleteConfirmCaseGroup.title}" وجميع الملفات المرفقة (${deleteConfirmCaseGroup.attachments.length}) نهائياً.`,
+                          `"${deleteConfirmCaseGroup.title}" እና ሁሉንም (${deleteConfirmCaseGroup.attachments.length}) ፋይሎች በቋሚነት ይሰርዛል።`
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
+                    <button
+                      type="button"
+                      disabled={isDeletingCaseGroup}
+                      onClick={() => setDeleteConfirmCaseGroup(null)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-50"
+                    >
+                      {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDeletingCaseGroup}
+                      onClick={handleConfirmDeleteCaseGroup}
+                      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white shadow-sm transition-colors cursor-pointer"
+                    >
+                      {isDeletingCaseGroup ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                      <span>{tr('Confirm Delete', 'Haa, Tirtir', 'تأكيد الحذف', 'አረጋግጥና ሰርዝ')}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>,
+              document.body
+            )}
+
+            {/* POP-UP MODAL: DIAGNOSTIC IMAGE & PDF VIEWER */}
+            {previewAttachment && typeof document !== 'undefined' && createPortal(
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="interpreter-preview-modal-title"
+                dir={isAr ? 'rtl' : 'ltr'}
+                onClick={e => {
+                  if (e.target === e.currentTarget) {
+                    setPreviewAttachment(null);
+                  }
+                }}
+                className="fixed inset-0 z-[10000] flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
+              >
+                <div className="w-full max-w-4xl max-h-[90vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                          previewAttachment.attachment.fileType === 'image'
+                            ? 'bg-purple-600 text-white'
+                            : 'bg-rose-600 text-white'
+                        }`}
+                      >
+                        {previewAttachment.attachment.fileType === 'image' ? (
+                          <FileImage size={19} />
+                        ) : (
+                          <FileText size={19} />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h3
+                          id="interpreter-preview-modal-title"
+                          className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate"
+                        >
+                          {previewAttachment.attachment.title || previewAttachment.attachment.fileName}
+                        </h3>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                          <span className="font-bold text-blue-600 dark:text-blue-400">
+                            {getDepartmentDisplayLabel(previewAttachment.attachment.department || primaryDepartment)}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-bold text-purple-600 dark:text-purple-400">
+                            {previewAttachment.attachment.category}
+                          </span>
+                          {previewAttachment.attachment.title && previewAttachment.attachment.title.trim() !== previewAttachment.attachment.fileName && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="truncate max-w-[200px]">{previewAttachment.attachment.fileName}</span>
+                            </>
+                          )}
+                          <span aria-hidden="true">·</span>
+                          <span>{previewAttachment.attachment.fileType === 'image' ? 'Image' : 'PDF Document'}</span>
+                          <span>·</span>
+                          <span className="font-mono">{formatFileSize(previewAttachment.attachment.fileSizeBytes)}</span>
+                          <span>·</span>
+                          <span>{new Date(previewAttachment.attachment.uploadedAt).toLocaleDateString()}</span>
+                          {previewAttachment.attachment.uploadedByCode && (
+                            <>
+                              <span>·</span>
+                              <span className="font-mono">{previewAttachment.attachment.uploadedByCode}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {previewAttachment.siblings && previewAttachment.siblings.length > 1 && (() => {
+                        const list = previewAttachment.siblings;
+                        const currentIdx = list.findIndex(item => item.id === previewAttachment.attachment.id);
+                        if (currentIdx === -1) return null;
+                        const prevItem = list[(currentIdx - 1 + list.length) % list.length];
+                        const nextItem = list[(currentIdx + 1) % list.length];
+                        return (
+                          <div className="inline-flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-1.5 py-1 text-[11px] font-bold tabular-nums">
+                            <button
+                              type="button"
+                              onClick={() => handlePreviewAttachment(prevItem, list)}
+                              className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              aria-label="Previous file"
+                            >
+                              <ArrowLeft size={13} />
+                            </button>
+                            <span className="px-1 font-mono text-slate-600 dark:text-slate-300">
+                              {currentIdx + 1}/{list.length}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handlePreviewAttachment(nextItem, list)}
+                              className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              aria-label="Next file"
+                            >
+                              <ArrowRight size={13} />
+                            </button>
+                          </div>
+                        );
+                      })()}
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadAttachment(previewAttachment.attachment)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Download size={14} />
+                        <span className="hidden sm:inline">{isSo ? 'Soo Deji' : 'Download'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewAttachment(null)}
+                        className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                        aria-label="Close preview modal"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
+                    {previewAttachment.attachment.fileType === 'image' ? (
+                      <div className="rounded-2xl bg-slate-950 p-3 sm:p-5 flex items-center justify-center min-h-[300px]">
+                        <img
+                          src={previewAttachment.url}
+                          alt={previewAttachment.attachment.fileName}
+                          className="max-h-[60vh] w-auto rounded-xl object-contain shadow-lg"
+                        />
+                      </div>
+                    ) : (
+                      <iframe
+                        src={previewAttachment.url}
+                        title={previewAttachment.attachment.fileName}
+                        className="w-full h-[62vh] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white"
+                      />
+                    )}
+
+                    {previewAttachment.attachment.notes && (
+                      <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          {tr('Clinical Description & Notes', 'Faahfaahinta & Qoraalka Faylka', 'الوصف الطبي والملاحظات', 'የፋይሉ መግለጫ እና ማስታወሻ')}
+                        </div>
+                        <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                          {previewAttachment.attachment.notes}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="px-5 sm:px-6 py-3.5 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 text-xs">
+                    <span className="text-slate-500 dark:text-slate-400 truncate">
+                      {livePatient.patientCode} · {patName}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewAttachment(null)}
+                      className="px-5 py-2 rounded-xl font-bold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {tr('Close', 'Xir', 'إغلاق', 'ዝጋ')}
+                    </button>
+                  </div>
+                </div>
+              </div>,
+              document.body
+            )}
 
             {/* Attachment Lightbox inside Patient View */}
             {dossierPreviewAtt && typeof document !== 'undefined' && createPortal(
@@ -3558,11 +4621,7 @@ export const Patients: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    const p = triagePatient;
-                    setTriagePatient(null);
-                    setSelectedPatient(p);
-                  }}
+                  onClick={() => openPatientView(triagePatient, 'overview')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition-colors cursor-pointer"
                 >
                   <Eye size={14} />
@@ -4156,1718 +5215,6 @@ export const Patients: React.FC = () => {
           </div>
         </div>
       )}
-
-      {/* FULL PAGE WORKSPACE: PROFESSIONAL INTERPRETER CLINICAL UPLOAD & CONSULTATION PORTAL */}
-      {activeInterpreterPatient && (() => {
-        const patDoc = doctors.find(d => d.id === activeInterpreterPatient.assignedDoctorId);
-        const patTrans = translators.find(t => t.id === activeInterpreterPatient.assignedTranslatorId);
-        const primaryDepartment = getPatSpecialty(activeInterpreterPatient);
-        const departmentTracks = getPatientDepartmentTracks(activeInterpreterPatient);
-        const resolvedActiveDeptTrack =
-          activeDepartmentTab === 'All'
-            ? null
-            : departmentTracks.find(t => t.department.trim().toLowerCase() === activeDepartmentTab.trim().toLowerCase()) || departmentTracks[0];
-        const effectiveConsultState: InterpreterConsultState =
-          resolvedActiveDeptTrack?.consultState || workingConsultState;
-
-        const allAttachments = activeInterpreterPatient.medicalAttachments || [];
-        const deptScopedAttachments =
-          activeDepartmentTab === 'All'
-            ? allAttachments
-            : allAttachments.filter(att => {
-                const attDept = (att.department || primaryDepartment).trim().toLowerCase();
-                return attDept === activeDepartmentTab.trim().toLowerCase();
-              });
-
-        const caseSubmissions = (() => {
-          const groupsMap = new Map<
-            string,
-            {
-              groupKey: string;
-              title: string;
-              department: string;
-              category: string;
-              notes: string;
-              uploadedAt: string;
-              uploadedByCode: string;
-              uploadedByName: string;
-              attachments: PatientMedicalAttachment[];
-            }
-          >();
-
-          for (const att of deptScopedAttachments) {
-            const dept = (att.department || primaryDepartment).trim();
-            const key = att.batchId
-              ? `batch:${att.batchId}`
-              : `legacy:${dept.toLowerCase()}||${att.category}||${(att.title || '').trim()}||${(att.notes || '').trim()}||${att.uploadedAt.slice(0, 16)}`;
-
-            const existing = groupsMap.get(key);
-            if (existing) {
-              existing.attachments.push(att);
-              if (att.uploadedAt > existing.uploadedAt) existing.uploadedAt = att.uploadedAt;
-            } else {
-              groupsMap.set(key, {
-                groupKey: key,
-                title: att.title?.trim() || att.category || att.fileName,
-                department: dept,
-                category: att.category,
-                notes: att.notes?.trim() || '',
-                uploadedAt: att.uploadedAt,
-                uploadedByCode: att.uploadedByCode || '',
-                uploadedByName: att.uploadedByName || '',
-                attachments: [att]
-              });
-            }
-          }
-
-          return Array.from(groupsMap.values()).sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
-        })();
-
-        const activeCaseGroup = activeCaseGroupKey
-          ? caseSubmissions.find(g => g.groupKey === activeCaseGroupKey) || null
-          : null;
-
-        const activeDeptDisplayName =
-          activeDepartmentTab === 'All'
-            ? tr('All Medical Departments', 'Dhammaan Qaybaha Caafimaadka', 'جميع الأقسام الطبية', 'ሁሉም የህክምና ክፍሎች')
-            : getDepartmentDisplayLabel(activeDepartmentTab);
-
-        return (
-          <div className="space-y-5 sm:space-y-6 animate-in fade-in duration-300 pb-10">
-            {/* Top Navigation Bar */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3 shadow-xs flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <button
-                  type="button"
-                  onClick={closeInterpreterWorkspace}
-                  className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                >
-                  <ArrowLeft size={15} className={isAr ? 'rotate-180' : ''} />
-                  <span>{tr('Back to Case Triage', 'Ku noqo Bukaannadaada', 'العودة إلى فرز الحالات', 'ወደ ልየታ ተመለስ')}</span>
-                </button>
-                <div className="hidden md:flex items-center gap-2 text-xs text-slate-400 truncate">
-                  <span aria-hidden="true">/</span>
-                  <span className="font-semibold text-slate-600 dark:text-slate-300 truncate">
-                    {tr('Interpreter Workspace', 'Qaybta Shaqada Turjubaanka', 'مساحة عمل المترجم', 'የአስተርጓሚ መስሪያ ገጽ')}
-                  </span>
-                  <span aria-hidden="true">/</span>
-                  <span className="font-mono font-bold text-purple-600 dark:text-purple-400 tabular-nums">
-                    {activeInterpreterPatient.patientCode}
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const p = activeInterpreterPatient;
-                  closeInterpreterWorkspace();
-                  setSelectedPatient(p);
-                }}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Eye size={14} />
-                <span>{tr('View Dossier', 'Eeg Gal-caafimaadka', 'عرض الملف', 'መዝገብ ይመልከቱ')}</span>
-              </button>
-            </div>
-
-            {/* Executive Patient & Consult State Header */}
-            <div className="bg-slate-900 text-white rounded-2xl border border-slate-800 p-4 sm:p-6 lg:p-7 shadow-sm">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-                <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
-                  <img
-                    src={activeInterpreterPatient.avatarUrl || getInitialsAvatar(getPatName(activeInterpreterPatient))}
-                    alt={getPatName(activeInterpreterPatient)}
-                    className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl object-cover border border-slate-700 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-mono font-bold text-purple-300 tabular-nums">
-                        {activeInterpreterPatient.patientCode}
-                      </span>
-                      <span className="text-slate-600" aria-hidden="true">·</span>
-                      {getPriorityBadge(getPatPriority(activeInterpreterPatient))}
-                      {getStatusBadge(workingCaseStatus)}
-                    </div>
-                    <h2 className="text-lg sm:text-2xl font-black text-white mt-1.5 tracking-tight truncate">
-                      {getPatName(activeInterpreterPatient)}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-slate-300 mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 tabular-nums">
-                      <span>{activeInterpreterPatient.age} {isSo ? 'Jir' : 'Yrs'} · {activeInterpreterPatient.gender}</span>
-                      <span className="text-slate-600" aria-hidden="true">·</span>
-                      <span className="text-blue-300 font-semibold">{activeDeptDisplayName}</span>
-                      <span className="text-slate-600" aria-hidden="true">·</span>
-                      <span className="text-purple-300 font-semibold">{getPatLangPair(activeInterpreterPatient)}</span>
-                    </p>
-                  </div>
-                </div>
-
-                {/* Quick Consultation State Selector (tracks the active department) */}
-                <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-2 shrink-0 border-t lg:border-t-0 pt-4 lg:pt-0 border-slate-800 lg:min-w-[240px]">
-                  <label
-                    htmlFor="header-consult-state-select"
-                    className="text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap truncate max-w-[240px]"
-                  >
-                    {activeDepartmentTab !== 'All'
-                      ? `${getDepartmentDisplayLabel(activeDepartmentTab)} · ${tr('State', 'Xaaladda', 'الحالة', 'ሁኔታ')}`
-                      : tr('Consultation State', 'Xaaladda Bukaanka', 'حالة المعاينة', 'የምክክር ሁኔታ')}
-                  </label>
-                  <select
-                    id="header-consult-state-select"
-                    value={effectiveConsultState}
-                    onChange={e =>
-                      handleConsultStateChange(
-                        e.target.value as InterpreterConsultState,
-                        activeDepartmentTab !== 'All' ? activeDepartmentTab : undefined
-                      )
-                    }
-                    className="w-full sm:w-56 lg:w-full min-h-[42px] bg-slate-800 hover:bg-slate-800/90 px-3.5 py-2 rounded-xl border border-slate-700 text-xs font-extrabold text-white focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer"
-                  >
-                    {INTERPRETER_CONSULT_STATES.map(st => (
-                      <option key={st} value={st} className="bg-slate-900 text-white">
-                        {getConsultStateLabel(st)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Balanced 4-Column Metadata Strip */}
-              <div className="mt-5 pt-4 sm:pt-5 border-t border-slate-800 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 text-xs">
-                <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {isSo ? 'Nooca Dhiigga' : 'Blood Group'}
-                  </div>
-                  <div className="font-mono font-extrabold text-rose-400 mt-1 text-sm tabular-nums">
-                    {activeInterpreterPatient.bloodGroup}
-                  </div>
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {isSo ? 'Telefoonka' : 'Phone'}
-                  </div>
-                  <div className="font-mono font-bold text-white mt-1 tabular-nums truncate">
-                    {activeInterpreterPatient.phone}
-                  </div>
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {resolvedActiveDeptTrack?.doctorName ? (isSo ? 'Dhakhtarka Qaybtan' : 'Department Doctor') : (isSo ? 'Dhakhtarka' : 'Specialist Doctor')}
-                  </div>
-                  <div className="font-bold text-slate-100 mt-1 truncate">
-                    {resolvedActiveDeptTrack?.doctorName || (patDoc ? getDocName(patDoc) : (isSo ? 'Sugaya Dhakhtar' : 'Pending Assignment'))}
-                  </div>
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {isSo ? 'Turjubaanka' : 'Assigned Interpreter'}
-                  </div>
-                  <div className="font-bold text-purple-300 mt-1 truncate tabular-nums">
-                    {patTrans ? `${getTransName(patTrans)} · ${patTrans.translatorCode}` : getPatLangPair(activeInterpreterPatient)}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* MULTI-DEPARTMENT CARE TRACKS BAR */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:px-6 sm:py-4 shadow-xs space-y-3.5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Stethoscope size={16} className="text-purple-600 dark:text-purple-400 shrink-0" />
-                    <h3 className="text-sm font-black text-slate-900 dark:text-white truncate">
-                      {tr(
-                        'Patient Care Departments (Multi-Specialty Tracks)',
-                        'Qaybaha Caafimaadka ee Bukaankan (Multi-Department)',
-                        'الأقسام الطبية للمريض (متابعة متعددة التخصصات)',
-                        'የታካሚው የህክምና ክፍሎች'
-                      )}
-                    </h3>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                    {departmentTracks.length}{' '}
-                    {isSo
-                      ? 'qaybood oo caafimaad · Dooro qayb ama ku dar qayb cusub (sida Ilkaha, Indhaha, iwm.)'
-                      : 'active medical departments · Switch tracks or add another specialty department'}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUploadFeedback(null);
-                    setIsAddDepartmentOpen(true);
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white border border-slate-800 dark:border-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <Plus size={15} />
-                  <span>{tr('Add Department', 'Ku Dar Qayb Cusub', 'إضافة قسم جديد', 'አዲስ ክፍል ጨምር')}</span>
-                </button>
-              </div>
-
-              {/* Department Switcher Tabs */}
-              <div className="flex items-center gap-1.5 p-1.5 bg-slate-100/90 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDepartmentTab('All');
-                    setUploadDepartment(departmentTracks[0]?.department || primaryDepartment);
-                  }}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
-                    activeDepartmentTab === 'All'
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  {tr('All Departments', 'Dhammaan Qaybaha', 'جميع الأقسام', 'ሁሉም ክፍሎች')} ({allAttachments.length})
-                </button>
-
-                {departmentTracks.map(track => {
-                  const deptCount = allAttachments.filter(
-                    att => (att.department || primaryDepartment).trim().toLowerCase() === track.department.trim().toLowerCase()
-                  ).length;
-                  const isDeptActive = activeDepartmentTab.trim().toLowerCase() === track.department.trim().toLowerCase();
-                  return (
-                    <button
-                      key={track.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveDepartmentTab(track.department);
-                        setUploadDepartment(track.department);
-                        setWorkingConsultState(track.consultState);
-                      }}
-                      className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums flex items-center gap-2 ${
-                        isDeptActive
-                          ? 'bg-purple-600 text-white shadow-xs'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-900/50'
-                      }`}
-                    >
-                      <span>{getDepartmentDisplayLabel(track.department)}</span>
-                      <span className={`font-mono text-[11px] ${isDeptActive ? 'text-purple-100' : 'text-slate-400'}`}>
-                        ({deptCount})
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Active Department Details Strip */}
-              {resolvedActiveDeptTrack && (
-                <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
-                    <span className="font-bold text-slate-900 dark:text-white">
-                      {getDepartmentDisplayLabel(resolvedActiveDeptTrack.department)}
-                    </span>
-                    {resolvedActiveDeptTrack.doctorName && (
-                      <>
-                        <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-                        <span>{isSo ? 'Dhakhtarka:' : 'Doctor:'} {resolvedActiveDeptTrack.doctorName}</span>
-                      </>
-                    )}
-                    {resolvedActiveDeptTrack.notes && (
-                      <>
-                        <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-                        <span className="text-slate-500 dark:text-slate-400 truncate max-w-md">{resolvedActiveDeptTrack.notes}</span>
-                      </>
-                    )}
-                  </div>
-                  <div className="shrink-0">
-                    {getConsultStateBadge(resolvedActiveDeptTrack.consultState)}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Feedback Banner */}
-            {uploadFeedback && !(isAddUploadOpen && uploadFeedback.type === 'error') && (
-              <div
-                className={`p-3.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border ${
-                  uploadFeedback.type === 'success'
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  {uploadFeedback.type === 'success' ? <CheckCircle2 size={16} className="shrink-0" /> : <AlertTriangle size={16} className="shrink-0" />}
-                  <span className="truncate">{uploadFeedback.message}</span>
-                </div>
-                <button type="button" onClick={() => setUploadFeedback(null)} className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer shrink-0">
-                  <X size={14} />
-                </button>
-              </div>
-            )}
-
-            {/* MAIN WORKSPACE BODY: Complete Uploaded Case Submissions (Info + All Files Together) */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-              <div className="p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                    <FolderOpen size={18} className="text-purple-600 dark:text-purple-400 shrink-0" />
-                    <span className="truncate">
-                      {activeDepartmentTab === 'All'
-                        ? tr('Uploaded Cases, Clinical Info & Complete Files', 'Xogta Kiisaska & Dhammaan Faylasha La Soo Geliyay', 'الحالات المرفوعة والمعلومات والملفات الكاملة', 'የተጫኑ ጉዳዮች፣ መረጃዎች እና ሙሉ ፋይሎች')
-                        : `${getDepartmentDisplayLabel(activeDepartmentTab)} — ${tr('Uploaded Cases & Files', 'Xogta & Dhammaan Faylasha', 'الحالات والملفات الكاملة', 'መረጃዎች እና ፋይሎች')}`}
-                    </span>
-                  </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                    {caseSubmissions.length}{' '}
-                    {isSo ? 'kiis / xidhmo' : caseSubmissions.length === 1 ? 'case upload' : 'case uploads'}
-                    {' · '}
-                    {deptScopedAttachments.length}{' '}
-                    {isSo ? 'fayl oo dhamaystiran (Sawirro & Waraaqo)' : 'complete files (Images & Documents)'}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUploadDepartment(activeDepartmentTab !== 'All' ? activeDepartmentTab : (departmentTracks[0]?.department || primaryDepartment));
-                    setIsAddUploadOpen(true);
-                    setUploadFeedback(null);
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <Plus size={15} />
-                  <span>{tr('Add Upload', 'Ku Dar Fayl', 'إضافة ملف', 'ፋይል ጨምር')}</span>
-                </button>
-              </div>
-
-              {caseSubmissions.length === 0 ? (
-                <div className="py-12 sm:py-16 px-4 text-center space-y-3">
-                  <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 mx-auto flex items-center justify-center">
-                    <FilePlus2 size={22} />
-                  </div>
-                  <div className="space-y-1">
-                    <div className="text-sm font-bold text-slate-900 dark:text-white">
-                      {activeDepartmentTab === 'All'
-                        ? (isSo ? 'Weli wax xog ama fayl ah looma soo gelin bukaankan' : 'No case files or records uploaded yet')
-                        : (isSo
-                          ? `Weli wax fayl ah looma soo gelin qaybta ${getDepartmentDisplayLabel(activeDepartmentTab)}`
-                          : `No files uploaded yet for ${getDepartmentDisplayLabel(activeDepartmentTab)}`)}
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-                      {isSo
-                        ? 'Riix badhanka "Ku Dar Fayl" ee kore si aad ugu soo geliso ciwaanka, faahfaahinta, iyo dhammaan sawirrada & waraaqaha PDF-ka hal mar.'
-                        : 'Use the "Add Upload" button above to submit case details along with all diagnostic photos and PDF documents together.'}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {caseSubmissions.map(group => {
-                    const imageFilesCount = group.attachments.filter(a => a.fileType === 'image').length;
-                    const pdfFilesCount = group.attachments.filter(a => a.fileType === 'pdf').length;
-                    const totalGroupBytes = group.attachments.reduce((acc, a) => acc + (a.fileSizeBytes || 0), 0);
-                    const openCardWindow = () => {
-                      setCaseModalFileFilter('All');
-                      setActiveCaseGroupKey(group.groupKey);
-                    };
-
-                    return (
-                      <div
-                        key={group.groupKey}
-                        role="button"
-                        tabIndex={0}
-                        onClick={openCardWindow}
-                        onKeyDown={e => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            openCardWindow();
-                          }
-                        }}
-                        className="group/card rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800/90 hover:border-purple-400 dark:hover:border-purple-500 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 p-4 sm:p-5 flex flex-col justify-between gap-4 transition-all cursor-pointer text-left rtl:text-right"
-                      >
-                        <div className="space-y-3">
-                          {/* Card Header: Icon, Title, Department & Arrow */}
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-start gap-3 min-w-0 flex-1">
-                              <div className="w-10 h-10 rounded-xl bg-purple-600/10 text-purple-600 dark:text-purple-400 group-hover/card:bg-purple-600 group-hover/card:text-white flex items-center justify-center shrink-0 transition-colors">
-                                <FolderOpen size={18} />
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <h5 className="text-sm sm:text-base font-black text-slate-900 dark:text-white group-hover/card:text-purple-600 dark:group-hover/card:text-purple-400 tracking-tight truncate transition-colors">
-                                  {group.title}
-                                </h5>
-                                <div className="text-[11px] font-bold text-blue-600 dark:text-blue-400 truncate mt-0.5">
-                                  {getDepartmentDisplayLabel(group.department)} · <span className="text-purple-600 dark:text-purple-400">{group.category}</span>
-                                </div>
-                              </div>
-                            </div>
-                            <span className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-400 group-hover/card:text-purple-600 group-hover/card:border-purple-300 flex items-center justify-center shrink-0 transition-colors">
-                              <ArrowRight size={15} className={isAr ? 'rotate-180' : ''} />
-                            </span>
-                          </div>
-
-                          {/* Card Body: Compact Notes Snippet + Counts */}
-                          {group.notes && (
-                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
-                              {group.notes}
-                            </p>
-                          )}
-
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
-                            <span className="font-bold text-slate-800 dark:text-slate-200">
-                              {group.attachments.length} {isSo ? 'Fayl' : group.attachments.length === 1 ? 'File' : 'Files'}
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span>
-                              {imageFilesCount} {isSo ? 'Sawir' : 'Img'} · {pdfFilesCount} PDF
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-mono">{formatFileSize(totalGroupBytes)}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{new Date(group.uploadedAt).toLocaleDateString()}</span>
-                          </div>
-                        </div>
-
-                        {/* Card Footer */}
-                        <div className="pt-3 border-t border-slate-200/80 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="inline-flex items-center gap-1.5 font-extrabold text-purple-600 dark:text-purple-400 group-hover/card:underline">
-                            <Eye size={14} />
-                            <span>{tr('Click to view', 'Guji si aad u eegto', 'اضغط للعرض', 'ለማየት ይጫኑ')}</span>
-                          </span>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={e => {
-                                e.stopPropagation();
-                                openEditCaseModal(group);
-                              }}
-                              title={tr('Edit Case', 'Wax Ka Beddel', 'تعديل', 'አርትዕ')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-purple-600 hover:text-white hover:border-purple-600 transition-colors cursor-pointer whitespace-nowrap"
-                            >
-                              <Edit3 size={12} />
-                              <span>{tr('Edit', 'Wax Ka Beddel', 'تعديل', 'አርትዕ')}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={e => {
-                                e.stopPropagation();
-                                handleDownloadAllAttachments(group.attachments);
-                              }}
-                              title={group.attachments.length > 1 ? tr('Download All', 'Soo Deji Dhammaan', 'تحميل الكل', 'ሁሉንም አውርድ') : tr('Download', 'Soo Deji', 'تحميل', 'አውርድ')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-colors cursor-pointer whitespace-nowrap"
-                            >
-                              <Download size={12} />
-                              <span>{group.attachments.length > 1 ? tr('Download All', 'Soo Deji', 'تحميل', 'አውርድ') : tr('Download', 'Soo Deji', 'تحميل', 'አውርድ')}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={e => {
-                                e.stopPropagation();
-                                setDeleteConfirmCaseGroup({
-                                  groupKey: group.groupKey,
-                                  title: group.title,
-                                  attachments: group.attachments
-                                });
-                              }}
-                              title={tr('Delete Case', 'Tirtir Kiiska', 'حذف الحالة', 'ጉዳዩን ሰርዝ')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer whitespace-nowrap"
-                            >
-                              <Trash2 size={12} />
-                              <span>{tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* POP-UP MODAL: ADD NEW MEDICAL DEPARTMENT TRACK (Portaled to document.body above header/sidebar) */}
-            {isAddDepartmentOpen && typeof document !== 'undefined' && createPortal(
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="add-department-modal-title"
-                dir={isAr ? 'rtl' : 'ltr'}
-                onClick={e => {
-                  if (e.target === e.currentTarget) {
-                    setIsAddDepartmentOpen(false);
-                  }
-                }}
-                className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
-              >
-                <form
-                  onSubmit={handleAddDepartmentTrack}
-                  className="w-full max-w-lg max-h-[88vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
-                >
-                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-purple-600 text-white flex items-center justify-center shrink-0">
-                        <Stethoscope size={18} />
-                      </div>
-                      <div className="min-w-0">
-                        <h3 id="add-department-modal-title" className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
-                          {tr('Start New Medical Department Track', 'Bilow Qayb Caafimaad oo Cusub', 'بدء متابعة قسم طبي جديد', 'አዲስ የህክምና ክፍል ክትትል ጀምር')}
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {activeInterpreterPatient.patientCode} · {getPatName(activeInterpreterPatient)}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsAddDepartmentOpen(false)}
-                      className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                      aria-label="Close department modal"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-
-                  <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                        {tr('Select Medical Department *', 'Dooro Qaybta Caafimaadka (Ilkaha, Indhaha, iwm.) *', 'اختر القسم الطبي *', 'የህክምና ክፍል ይምረጡ *')}
-                      </label>
-                      <select
-                        value={newDeptSelection}
-                        onChange={e => setNewDeptSelection(e.target.value)}
-                        className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      >
-                        {MEDICAL_DEPARTMENT_PRESETS.map(dept => (
-                          <option key={dept.id} value={dept.id}>
-                            {isSo ? dept.so : isAr ? dept.ar : isAm ? dept.am : dept.en}
-                          </option>
-                        ))}
-                        <option value="__CUSTOM__">
-                          {tr('+ Other / Custom Department...', '+ Qayb Kale (Ku Qor)...', '+ قسم آخر مخصص...', '+ ሌላ ክፍል...')}
-                        </option>
-                      </select>
-                    </div>
-
-                    {newDeptSelection === '__CUSTOM__' && (
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('Custom Department Name *', 'Qor Magaca Qaybta Cusub *', 'اسم القسم المخصص *', 'የክፍሉ ስም *')}
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={newDeptCustomName}
-                          onChange={e => setNewDeptCustomName(e.target.value)}
-                          placeholder={isSo ? 'Tusaale: Qalliinka Guud / Physiotherapy...' : 'e.g., Physiotherapy / Endocrinology...'}
-                          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                        />
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('Specialist Doctor (Optional)', 'Magaca Dhakhtarka (Ikhtiyaari)', 'اسم الطبيب (اختياري)', 'የሐኪም ስም (አማራጭ)')}
-                        </label>
-                        <input
-                          type="text"
-                          value={newDeptDoctorName}
-                          onChange={e => setNewDeptDoctorName(e.target.value)}
-                          placeholder={isSo ? 'Tusaale: Dr. Cabdiraxmaan' : 'e.g., Dr. Mehmet Kaya'}
-                          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('Initial Consultation State', 'Xaaladda Bilowga ah', 'حالة المعاينة المبدئية', 'የመጀመሪያ ሁኔታ')}
-                        </label>
-                        <select
-                          value={newDeptConsultState}
-                          onChange={e => setNewDeptConsultState(e.target.value as InterpreterConsultState)}
-                          className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                        >
-                          {INTERPRETER_CONSULT_STATES.map(st => (
-                            <option key={st} value={st}>
-                              {getConsultStateLabel(st)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                        {tr('Referral Reason / Clinical Notes (Optional)', 'Sababta & Qoraalka Qaybtan (Ikhtiyaari)', 'سبب التحويل وملاحظات القسم', 'የክፍሉ ማስታወሻ')}
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={newDeptNotes}
-                        onChange={e => setNewDeptNotes(e.target.value)}
-                        placeholder={isSo ? 'Tusaale: Bukaanku wuxuu sidoo kale u baahan yahay baadhitaan ilkaha ama indhaha...' : 'e.g., Referred for secondary dental / eye checkup...'}
-                        className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setIsAddDepartmentOpen(false)}
-                      className="px-4 py-2.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-                    >
-                      {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
-                    </button>
-                    <button
-                      type="submit"
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition-colors cursor-pointer"
-                    >
-                      <Plus size={15} />
-                      <span>{tr('Open Department & Upload', 'Fur Qaybta & Bilow', 'فتح القسم والبدء', 'ክፍሉን ክፈት')}</span>
-                    </button>
-                  </div>
-                </form>
-              </div>,
-              document.body
-            )}
-
-            {/* POP-UP MODAL: ADD DIAGNOSTIC PHOTO OR DOCUMENT (Portaled to document.body above header/sidebar) */}
-            {isAddUploadOpen && typeof document !== 'undefined' && createPortal(
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="interpreter-upload-modal-title"
-                dir={isAr ? 'rtl' : 'ltr'}
-                onClick={e => {
-                  if (e.target === e.currentTarget && !isUploadingFile) {
-                    setIsAddUploadOpen(false);
-                  }
-                }}
-                className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
-              >
-                <form
-                  onSubmit={handleConfirmUploadSection}
-                  className="w-full max-w-2xl max-h-[88vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
-                >
-                  {/* Pop-up Header */}
-                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
-                        <FilePlus2 size={19} />
-                      </div>
-                      <div className="min-w-0">
-                        <h3 id="interpreter-upload-modal-title" className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
-                          {tr('Add Diagnostic Photo or Document', 'Ku Dar Sawir ama Waraaq Baadhitaan', 'إضافة صورة أو وثيقة تشخيصية', 'የምርመራ ፎቶ ወይም ሰነድ ጨምር')}
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {activeInterpreterPatient.patientCode} · {getPatName(activeInterpreterPatient)}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={isUploadingFile}
-                      onClick={() => setIsAddUploadOpen(false)}
-                      className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer disabled:opacity-50"
-                      aria-label="Close upload modal"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-
-                  {/* Pop-up Scrollable Body */}
-                  <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
-                    {uploadFeedback?.type === 'error' && (
-                      <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <AlertTriangle size={15} className="shrink-0" />
-                          <span>{uploadFeedback.message}</span>
-                        </div>
-                        <button type="button" onClick={() => setUploadFeedback(null)} className="p-1 rounded-lg hover:bg-black/5 cursor-pointer">
-                          <X size={13} />
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Title Textbox & Target Medical Department */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label
-                          htmlFor="upload-record-title"
-                          className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5"
-                        >
-                          {tr('Document / Record Title (Ciwaanka)', 'Ciwaanka Faylka (Title)', 'عنوان الملف / السجل', 'የፋይሉ ርዕስ (Title)')}
-                        </label>
-                        <div className="relative">
-                          <Edit3 size={15} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-purple-600 dark:text-purple-400 pointer-events-none" />
-                          <input
-                            id="upload-record-title"
-                            type="text"
-                            maxLength={120}
-                            value={uploadTitle}
-                            onChange={e => setUploadTitle(e.target.value)}
-                            placeholder={tr(
-                              'e.g. Cardiac Echo Results, Dental X-Rays...',
-                              'Tusaale: Natiijada Echo-ga, Warqadda Daawooyinka...',
-                              'مثال: نتائج تخطيط القلب، أشعة الأسنان...',
-                              'ምሳሌ፡ የልብ ኢኮ ውጤት፣ የጥርስ ራጅ...'
-                            )}
-                            className="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('Medical Department Track *', 'Qaybta Caafimaadka (Department) *', 'القسم الطبي *', 'የህክምና ክፍል *')}
-                        </label>
-                        <div className="relative">
-                          <Stethoscope size={15} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-blue-600 dark:text-blue-400 pointer-events-none" />
-                          <select
-                            value={uploadDepartment || departmentTracks[0]?.department || primaryDepartment}
-                            onChange={e => setUploadDepartment(e.target.value)}
-                            className="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                          >
-                            {departmentTracks.map(track => (
-                              <option key={track.id} value={track.department}>
-                                {getDepartmentDisplayLabel(track.department)}
-                              </option>
-                            ))}
-                            {MEDICAL_DEPARTMENT_PRESETS.filter(
-                              preset => !departmentTracks.some(t => t.department.trim().toLowerCase() === preset.id.toLowerCase())
-                            ).map(preset => (
-                              <option key={preset.id} value={preset.id}>
-                                + {isSo ? preset.so : isAr ? preset.ar : isAm ? preset.am : preset.en}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Step 1 & Step 2: Diagnostic Modality Dropdown + Mixed/Image/PDF Selector */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('1. Record Type (Photo / Prescription / Result) *', '1. Nooca Faylka (Sawir / Daawo / Jawaab / PDF) *', '1. نوع الملف (صورة / وصفة / نتيجة) *', '1. የፋይል ዓይነት *')}
-                        </label>
-                        <div className="relative">
-                          <FlaskConical size={15} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-purple-600 dark:text-purple-400 pointer-events-none" />
-                          <select
-                            value={uploadCategory}
-                            onChange={e => setUploadCategory(e.target.value as PatientAttachmentCategory)}
-                            className="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                          >
-                            {DIAGNOSTIC_MODALITIES.map(mod => (
-                              <option key={mod} value={mod}>{mod}</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('2. Allowed File Format *', '2. Qaabka Faylasha La Soo Gelinayo *', '2. صيغة الملفات المسموح بها *', '2. የፋይል ዓይነት ምርጫ *')}
-                        </label>
-                        <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUploadFileFormat('mixed');
-                              setUploadFeedback(null);
-                            }}
-                            className={`py-2 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                              uploadFileFormat === 'mixed'
-                                ? 'bg-purple-600 text-white shadow-sm'
-                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                            }`}
-                          >
-                            <FolderOpen size={13} className="shrink-0" />
-                            <span>{tr('Images & PDF', 'Sawir & PDF', 'صور و PDF', 'ምስል እና PDF')}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUploadFileFormat('image');
-                              setUploadFeedback(null);
-                            }}
-                            className={`py-2 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                              uploadFileFormat === 'image'
-                                ? 'bg-purple-600 text-white shadow-sm'
-                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                            }`}
-                          >
-                            <FileImage size={13} className="shrink-0" />
-                            <span>{tr('Images', 'Sawirro', 'صور', 'ምስሎች')}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUploadFileFormat('document');
-                              setUploadFeedback(null);
-                            }}
-                            className={`py-2 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                              uploadFileFormat === 'document'
-                                ? 'bg-purple-600 text-white shadow-sm'
-                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                            }`}
-                          >
-                            <FileText size={13} className="shrink-0" />
-                            <span>{tr('PDF Only', 'PDF Kaliya', 'PDF فقط', 'PDF ብቻ')}</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Step 3: Batch Multi-File Dropzone & Staged Files */}
-                    <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                          {uploadFileFormat === 'image'
-                            ? tr('3. Upload Multiple Image Files (JPG, PNG, WEBP) *', '3. Soo Geli Sawirro Badan Hal Mar (JPG, PNG, WEBP) *', '3. رفع صور متعددة *', '3. ብዙ የምስል ፋይሎችን ይጫኑ *')
-                            : uploadFileFormat === 'document'
-                              ? tr('3. Upload Multiple PDF Documents (.pdf) *', '3. Soo Geli Waraaqo PDF Badan Hal Mar (.pdf) *', '3. رفع مستندات PDF متعددة *', '3. ብዙ የPDF ሰነዶችን ይጫኑ *')
-                              : tr('3. Upload Multiple Images & PDFs Together *', '3. Soo Geli Tiro Badan oo Sawirro & PDF ah Hal Mar *', '3. رفع العديد من الصور ومستندات PDF معاً *', '3. ብዙ ምስሎችን እና PDF ሰነዶችን በአንድ ጊዜ ይጫኑ *')}
-                        </label>
-                        {stagedUploadFiles.length > 0 && (
-                          <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400 tabular-nums">
-                            {stagedUploadFiles.length}{' '}
-                            {tr('selected', 'fayl ayaa diyaar ah', 'ملف محدد', 'ፋይሎች ተመርጠዋል')}
-                          </span>
-                        )}
-                      </div>
-                      <div
-                        onDragOver={e => {
-                          e.preventDefault();
-                          setIsDragOverUpload(true);
-                        }}
-                        onDragLeave={() => setIsDragOverUpload(false)}
-                        onDrop={e => {
-                          e.preventDefault();
-                          setIsDragOverUpload(false);
-                          handleStageFilesForUpload(e.dataTransfer.files);
-                        }}
-                        onClick={() => interpreterFileInputRef.current?.click()}
-                        className={`rounded-2xl border-2 border-dashed p-5 text-center transition-all cursor-pointer ${
-                          isDragOverUpload
-                            ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/30'
-                            : 'border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 hover:border-purple-400 dark:hover:border-purple-500'
-                        }`}
-                      >
-                        <input
-                          ref={interpreterFileInputRef}
-                          type="file"
-                          multiple
-                          accept={
-                            uploadFileFormat === 'image'
-                              ? 'image/*'
-                              : uploadFileFormat === 'document'
-                                ? '.pdf,application/pdf'
-                                : 'image/*,.pdf,application/pdf'
-                          }
-                          onChange={e => handleStageFilesForUpload(e.target.files)}
-                          className="hidden"
-                        />
-                        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-purple-600/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                            <Upload size={19} />
-                          </div>
-                          <div className="text-center sm:text-left rtl:sm:text-right">
-                            <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                              {uploadFileFormat === 'image'
-                                ? tr('Select or drop multiple Doctor / Scan Images at once', 'Hal mar wada dooro ama soo jiid sawirro badan', 'اختر أو اسحب عدة صور دفعة واحدة', 'ብዙ ምስሎችን በአንድ ጊዜ ይምረጡ ወይም ይጎትቱ')
-                                : uploadFileFormat === 'document'
-                                  ? tr('Select or drop multiple PDF Documents at once', 'Hal mar wada dooro ama soo jiid waraaqo PDF badan', 'اختر أو اسحب عدة مستندات PDF دفعة واحدة', 'ብዙ PDF ሰነዶችን በአንድ ጊዜ ይምረጡ ወይም ይጎትቱ')
-                                  : tr('Select or drop multiple Images & PDFs at the same time', 'Tiro badan oo sawirro iyo PDF ah hal mar wada dooro ama soo jiid', 'اختر أو اسحب العديد من الصور وملفات PDF في وقت واحد', 'ብዙ ምስሎችን እና PDF ሰነዶችን በአንድ ጊዜ ይምረጡ ወይም ይጎትቱ')}
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                              {uploadCategory} · {uploadFileFormat === 'image' ? 'JPG / PNG / WEBP (Batch)' : uploadFileFormat === 'document' ? 'PDF Documents (Batch)' : 'JPG / PNG / WEBP & PDF (Mixed Batch)'}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {stagedUploadFiles.length > 0 && (() => {
-                        const imgCount = stagedUploadFiles.filter(isUploadFileImage).length;
-                        const pdfCount = stagedUploadFiles.filter(isUploadFilePdf).length;
-                        return (
-                          <div className="mt-3 space-y-2">
-                            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
-                              <span>
-                                {stagedUploadFiles.length} {isSo ? 'Fayl' : 'Files'} ({imgCount} {isSo ? 'Sawir' : 'Images'} · {pdfCount} PDF)
-                              </span>
-                              {stagedUploadFiles.length > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => setStagedUploadFiles([])}
-                                  className="text-rose-600 hover:text-rose-700 dark:text-rose-400 font-bold cursor-pointer"
-                                >
-                                  {tr('Clear All', 'Tirtir Dhammaan', 'مسح الكل', 'ሁሉንም አጽዳ')}
-                                </button>
-                              )}
-                            </div>
-                            <div className="max-h-36 overflow-y-auto flex flex-wrap gap-2 pr-1">
-                              {stagedUploadFiles.map((file, idx) => {
-                                const isPdfFile = isUploadFilePdf(file);
-                                return (
-                                  <div
-                                    key={`${file.name}-${file.size}-${idx}`}
-                                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-purple-300 dark:border-purple-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
-                                  >
-                                    {isPdfFile ? (
-                                      <FileText size={13} className="text-rose-600 shrink-0" />
-                                    ) : (
-                                      <Camera size={13} className="text-purple-600 shrink-0" />
-                                    )}
-                                    <span className="truncate max-w-[180px]">{file.name}</span>
-                                    <span className="font-mono text-[11px] text-slate-400 tabular-nums">({formatFileSize(file.size)})</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => setStagedUploadFiles(prev => prev.filter((_, i) => i !== idx))}
-                                      className="p-0.5 rounded-md text-slate-400 hover:text-rose-600 cursor-pointer"
-                                      aria-label={`Remove ${file.name}`}
-                                    >
-                                      <X size={13} />
-                                    </button>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        );
-                      })()}
-                    </div>
-
-                    {/* Step 4: Large Description Textbox */}
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                        {tr('4. Clinical Description & Interpreter Notes', '4. Faahfaahinta & Sharaxaadda Faylka (Description)', '4. الوصف الطبي وملاحظات المترجم', '4. የፋይሉ ዝርዝር መግለጫ')}
-                      </label>
-                      <textarea
-                        rows={4}
-                        value={uploadDescription}
-                        onChange={e => setUploadDescription(e.target.value)}
-                        placeholder={tr(
-                          'Write a detailed description of the uploaded image or PDF document, doctor findings, translation remarks, or instructions...',
-                          'Halkan ku qor faahfaahin buuxda oo ku saabsan sawirka ama warqadda PDF-ka, natiijada dhakhtarka, iyo wax kasta oo turjumaad u baahan...',
-                          'اكتب وصفاً تفصيلياً للصورة أو المستند المرفق، ملاحظات الطبيب أو الترجمة...',
-                          'ስለ ተጫነው ምስል ወይም PDF ሰነድ ዝርዝር መግለጫ እና የአስተርጓሚ ማስታወሻ እዚህ ይጻፉ...'
-                        )}
-                        className="w-full px-4 py-3 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white leading-relaxed focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Pop-up Footer Actions */}
-                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
-                    <button
-                      type="button"
-                      disabled={isUploadingFile}
-                      onClick={() => {
-                        setIsAddUploadOpen(false);
-                        setUploadTitle('');
-                        setUploadFileFormat('mixed');
-                        setStagedUploadFiles([]);
-                        setUploadDescription('');
-                      }}
-                      className="px-4 py-2.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-50"
-                    >
-                      {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isUploadingFile}
-                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white shadow-sm transition-colors cursor-pointer"
-                    >
-                      {isUploadingFile ? <RefreshCw size={15} className="animate-spin" /> : <Upload size={15} />}
-                      <span>
-                        {isUploadingFile
-                          ? tr('Uploading...', 'Waa la soo gelinayaa...', 'جاري الرفع...', 'በመጫን ላይ...')
-                          : stagedUploadFiles.length > 1
-                            ? tr(`Upload ${stagedUploadFiles.length} Files`, `Soo Geli ${stagedUploadFiles.length} Fayl`, `رفع ${stagedUploadFiles.length} ملفات`, `${stagedUploadFiles.length} ፋይሎችን ጫን`)
-                            : tr('Upload & Save Attachment', 'Soo Geli & Kaydi Faylka', 'رفع وحفظ المرفق', 'ፋይሉን ጫን እና አስቀምጥ')}
-                      </span>
-                    </button>
-                  </div>
-                </form>
-              </div>,
-              document.body
-            )}
-            {/* POP-UP MODAL: FULL CASE SUBMISSION WINDOW (Unified Info + Image/PDF Filter + View & Download Each File) */}
-            {activeCaseGroup && typeof document !== 'undefined' && (() => {
-              const modalImages = activeCaseGroup.attachments.filter(a => a.fileType === 'image');
-              const modalPdfs = activeCaseGroup.attachments.filter(a => a.fileType === 'pdf');
-              const filteredModalFiles = activeCaseGroup.attachments.filter(a => {
-                if (caseModalFileFilter === 'Images') return a.fileType === 'image';
-                if (caseModalFileFilter === 'PDFs') return a.fileType === 'pdf';
-                return true;
-              });
-
-              return createPortal(
-                <div
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby="case-submission-view-title"
-                  dir={isAr ? 'rtl' : 'ltr'}
-                  onClick={e => {
-                    if (e.target === e.currentTarget) {
-                      setActiveCaseGroupKey(null);
-                    }
-                  }}
-                  className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
-                >
-                  <div className="w-full max-w-4xl max-h-[90vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
-                    {/* Modal Header */}
-                    <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
-                          <FolderOpen size={19} />
-                        </div>
-                        <div className="min-w-0">
-                          <h3 id="case-submission-view-title" className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
-                            {activeCaseGroup.title}
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">
-                            {activeInterpreterPatient.patientCode} · {getPatName(activeInterpreterPatient)} · {getDepartmentDisplayLabel(activeCaseGroup.department)}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => openEditCaseModal(activeCaseGroup)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-purple-500 hover:text-purple-600 transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          <Edit3 size={14} />
-                          <span className="hidden sm:inline">{tr('Edit', 'Wax Ka Beddel', 'تعديل', 'አርትዕ')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDeleteConfirmCaseGroup({
-                              groupKey: activeCaseGroup.groupKey,
-                              title: activeCaseGroup.title,
-                              attachments: activeCaseGroup.attachments
-                            })
-                          }
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          <Trash2 size={14} />
-                          <span className="hidden sm:inline">{tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveCaseGroupKey(null)}
-                          className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                          aria-label="Close full case view"
-                        >
-                          <X size={16} />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Modal Body: Complete Info + Image/PDF Filter + Complete Files */}
-                    <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
-                      {/* Case Info Grid */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-xs">
-                        <div className="min-w-0">
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            {tr('Department', 'Qaybta Caafimaadka', 'القسم الطبي', 'ክፍል')}
-                          </div>
-                          <div className="font-bold text-blue-600 dark:text-blue-400 mt-1 truncate">
-                            {getDepartmentDisplayLabel(activeCaseGroup.department)}
-                          </div>
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            {tr('Record Type', 'Nooca Rikoorka', 'نوع السجل', 'የመዝገብ ዓይነት')}
-                          </div>
-                          <div className="font-bold text-purple-600 dark:text-purple-400 mt-1 truncate">
-                            {activeCaseGroup.category}
-                          </div>
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            {tr('Uploaded By', 'Soo Geliyay', 'تم الرفع بواسطة', 'የጫነው')}
-                          </div>
-                          <div className="font-bold text-slate-800 dark:text-slate-100 mt-1 truncate">
-                            {activeCaseGroup.uploadedByName || activeCaseGroup.uploadedByCode || 'Interpreter'}
-                          </div>
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            {tr('Date & Time', 'Taariikhda & Saacadda', 'التاريخ والوقت', 'ቀን እና ሰዓት')}
-                          </div>
-                          <div className="font-mono font-bold text-slate-800 dark:text-slate-100 mt-1 truncate tabular-nums">
-                            {new Date(activeCaseGroup.uploadedAt).toLocaleDateString()}{' '}
-                            {new Date(activeCaseGroup.uploadedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Full Clinical Description */}
-                      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          {tr('Clinical Description & Interpreter Notes', 'Faahfaahinta & Sharaxaadda Buuxda', 'الوصف الطبي وملاحظات المترجم', 'ዝርዝር መግለጫ እና ማስታወሻ')}
-                        </div>
-                        <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
-                          {activeCaseGroup.notes || (isSo ? 'Ma jirto faahfaahin dheeraad ah oo la qoray.' : 'No additional clinical notes recorded.')}
-                        </p>
-                      </div>
-
-                      {/* Files Section Header with Image / PDF Filter Tabs */}
-                      <div className="space-y-3">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 tabular-nums">
-                            {tr('Complete Case Files', 'Dhammaan Faylasha Kiiska', 'جميع ملفات الحالة الكاملة', 'ሁሉም የጉዳዩ ፋይሎች')} ({activeCaseGroup.attachments.length})
-                          </h4>
-
-                          {/* Image & PDF Separation Tabs inside the Case Window */}
-                          <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-bold shrink-0">
-                            {(['All', 'Images', 'PDFs'] as const).map(tab => (
-                              <button
-                                key={tab}
-                                type="button"
-                                onClick={() => setCaseModalFileFilter(tab)}
-                                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap text-center tabular-nums ${
-                                  caseModalFileFilter === tab
-                                    ? 'bg-purple-600 text-white shadow-xs'
-                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                                }`}
-                              >
-                                {tab === 'All'
-                                  ? `${isSo ? 'Dhammaan' : 'All'} (${activeCaseGroup.attachments.length})`
-                                  : tab === 'Images'
-                                    ? `${isSo ? 'Sawirro' : 'Images'} (${modalImages.length})`
-                                    : `PDF (${modalPdfs.length})`}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        {filteredModalFiles.length === 0 ? (
-                          <div className="py-10 px-4 text-center rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">
-                            {caseModalFileFilter === 'Images'
-                              ? (isSo ? 'Kiiskan kuma jiraan faylal sawir ah.' : 'No image files in this case submission.')
-                              : (isSo ? 'Kiiskan kuma jiraan waraaqo PDF ah.' : 'No PDF documents in this case submission.')}
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                            {filteredModalFiles.map(att => (
-                              <div
-                                key={att.id}
-                                className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-3"
-                              >
-                                <div className="flex items-center gap-3 min-w-0">
-                                  <AttachmentThumbnail
-                                    att={att}
-                                    onClick={() => handlePreviewAttachment(att, filteredModalFiles)}
-                                    sizeClass="w-16 h-16"
-                                  />
-                                  <div className="min-w-0 flex-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => handlePreviewAttachment(att, filteredModalFiles)}
-                                      className="text-left rtl:text-right text-xs sm:text-sm font-bold text-slate-900 dark:text-white hover:text-purple-600 dark:hover:text-purple-400 truncate block w-full cursor-pointer transition-colors"
-                                      title={att.fileName}
-                                    >
-                                      {att.fileName}
-                                    </button>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums flex items-center gap-1.5">
-                                      <span className={att.fileType === 'image' ? 'text-purple-600 dark:text-purple-400 font-bold' : 'text-rose-600 dark:text-rose-400 font-bold'}>
-                                        {att.fileType === 'image' ? (isSo ? 'Sawir (Image)' : 'Image File') : 'PDF Document'}
-                                      </span>
-                                      <span aria-hidden="true">·</span>
-                                      <span className="font-mono">{formatFileSize(att.fileSizeBytes)}</span>
-                                    </div>
-                                  </div>
-                                </div>
-                                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
-                                  <button
-                                    type="button"
-                                    onClick={() => handlePreviewAttachment(att, filteredModalFiles)}
-                                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white transition-colors cursor-pointer whitespace-nowrap"
-                                  >
-                                    <Eye size={14} />
-                                    <span>{isSo ? 'Eeg' : 'View'}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDownloadAttachment(att)}
-                                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer whitespace-nowrap"
-                                  >
-                                    <Download size={14} />
-                                    <span>{isSo ? 'Soo Deji' : 'Download'}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteAttachment(att)}
-                                    title={isSo ? 'Tirtir' : 'Delete'}
-                                    aria-label={isSo ? 'Tirtir' : 'Delete'}
-                                    className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                                  >
-                                    <Trash2 size={15} />
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Modal Footer */}
-                    <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0 text-xs">
-                      {filteredModalFiles.length > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadAllAttachments(filteredModalFiles)}
-                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          <Download size={14} />
-                          <span>
-                            {filteredModalFiles.length > 1
-                              ? tr(`Download All (${filteredModalFiles.length})`, `Soo Deji Dhammaan (${filteredModalFiles.length})`, `تحميل الكل (${filteredModalFiles.length})`, `ሁሉንም አውርድ (${filteredModalFiles.length})`)
-                              : tr('Download File', 'Soo Deji Faylka', 'تحميل الملف', 'ፋይሉን አውርድ')}
-                          </span>
-                        </button>
-                      ) : (
-                        <span className="text-slate-500 dark:text-slate-400 truncate">
-                          {activeInterpreterPatient.patientCode} · {getPatName(activeInterpreterPatient)}
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setActiveCaseGroupKey(null)}
-                        className="px-5 py-2 rounded-xl font-bold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        {tr('Close', 'Xir', 'إغلاق', 'ዝጋ')}
-                      </button>
-                    </div>
-                  </div>
-                </div>,
-                document.body
-              );
-            })()}
-            {/* POP-UP MODAL: EDIT CASE RECORD (Title, Department, Record Type, Notes & Add Files) */}
-            {editingCaseGroup && typeof document !== 'undefined' && createPortal(
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="edit-case-modal-title"
-                dir={isAr ? 'rtl' : 'ltr'}
-                onClick={e => {
-                  if (e.target === e.currentTarget && !isSavingCaseEdit) {
-                    setEditingCaseGroup(null);
-                    setStagedEditFiles([]);
-                  }
-                }}
-                className="fixed inset-0 z-[10000] flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
-              >
-                <form
-                  onSubmit={handleSaveCaseEdit}
-                  className="w-full max-w-2xl max-h-[88vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
-                >
-                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
-                        <Edit3 size={18} />
-                      </div>
-                      <div className="min-w-0">
-                        <h3 id="edit-case-modal-title" className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
-                          {tr('Edit Case Record', 'Wax Ka Beddel Xogta Kiiska', 'تعديل سجل الحالة', 'የጉዳዩን መረጃ አርትዕ')}
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {activeInterpreterPatient.patientCode} · {getPatName(activeInterpreterPatient)}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={isSavingCaseEdit}
-                      onClick={() => {
-                        setEditingCaseGroup(null);
-                        setStagedEditFiles([]);
-                      }}
-                      className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer disabled:opacity-50"
-                      aria-label="Close edit case modal"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-
-                  <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('Document / Case Title (Ciwaanka)', 'Ciwaanka Kiiska (Title)', 'عنوان الحالة', 'የጉዳዩ ርዕስ')}
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={120}
-                          value={editingCaseGroup.title}
-                          onChange={e => setEditingCaseGroup(prev => (prev ? { ...prev, title: e.target.value } : null))}
-                          placeholder={tr('Enter case title...', 'Geli ciwaanka...', 'أدخل عنوان الحالة...', 'ርዕስ ያስገቡ...')}
-                          className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('Medical Department Track *', 'Qaybta Caafimaadka (Department) *', 'القسم الطبي *', 'የህክምና ክፍል *')}
-                        </label>
-                        <select
-                          value={editingCaseGroup.department}
-                          onChange={e => setEditingCaseGroup(prev => (prev ? { ...prev, department: e.target.value } : null))}
-                          className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                        >
-                          {departmentTracks.map(track => (
-                            <option key={track.id} value={track.department}>
-                              {getDepartmentDisplayLabel(track.department)}
-                            </option>
-                          ))}
-                          {MEDICAL_DEPARTMENT_PRESETS.filter(
-                            preset => !departmentTracks.some(t => t.department.trim().toLowerCase() === preset.id.toLowerCase())
-                          ).map(preset => (
-                            <option key={preset.id} value={preset.id}>
-                              + {isSo ? preset.so : isAr ? preset.ar : isAm ? preset.am : preset.en}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                        {tr('Record Type *', 'Nooca Rikoorka *', 'نوع السجل *', 'የመዝገብ ዓይነት *')}
-                      </label>
-                      <select
-                        value={editingCaseGroup.category}
-                        onChange={e =>
-                          setEditingCaseGroup(prev =>
-                            prev ? { ...prev, category: e.target.value as PatientAttachmentCategory } : null
-                          )
-                        }
-                        className="w-full px-3.5 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      >
-                        {DIAGNOSTIC_MODALITIES.map(mod => (
-                          <option key={mod} value={mod}>{mod}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                        {tr('Clinical Description & Interpreter Notes', 'Faahfaahinta & Sharaxaadda Kiiska', 'الوصف الطبي والملاحظات', 'ዝርዝር መግለጫ እና ማስታወሻ')}
-                      </label>
-                      <textarea
-                        rows={4}
-                        value={editingCaseGroup.notes}
-                        onChange={e => setEditingCaseGroup(prev => (prev ? { ...prev, notes: e.target.value } : null))}
-                        placeholder={tr('Write clinical details or translation notes...', 'Ku qor faahfaahinta kiiska...', 'اكتب التفاصيل...', 'ዝርዝር መግለጫ ይጻፉ...')}
-                        className="w-full px-4 py-3 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white leading-relaxed focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      />
-                    </div>
-
-                    {/* Optional: Add Additional Files to this Case */}
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                          {tr('Add More Files to This Case (Optional)', 'Ku Dar Faylal Kale Kiiskan (Ikhtiyaari)', 'إضافة ملفات أخرى لهذه الحالة', 'ተጨማሪ ፋይሎችን ጨምር')}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => editCaseFileInputRef.current?.click()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-600 hover:text-white transition-colors cursor-pointer"
-                        >
-                          <Plus size={13} />
-                          <span>{tr('Add Images / PDFs', 'Ku Dar Sawir / PDF', 'إضافة صور / PDF', 'ምስል / PDF ጨምር')}</span>
-                        </button>
-                        <input
-                          ref={editCaseFileInputRef}
-                          type="file"
-                          multiple
-                          accept="image/*,.pdf,application/pdf"
-                          onChange={e => {
-                            if (!e.target.files) return;
-                            const valid = Array.from<File>(e.target.files).filter(
-                              (f: File) => isUploadFileImage(f) || isUploadFilePdf(f)
-                            );
-                            if (valid.length > 0) {
-                              setStagedEditFiles(prev => [...prev, ...valid]);
-                            }
-                            if (editCaseFileInputRef.current) editCaseFileInputRef.current.value = '';
-                          }}
-                          className="hidden"
-                        />
-                      </div>
-                      {stagedEditFiles.length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                          {stagedEditFiles.map((file, idx) => (
-                            <div
-                              key={`${file.name}-${idx}`}
-                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-purple-300 dark:border-purple-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
-                            >
-                              {isUploadFilePdf(file) ? <FileText size={13} className="text-rose-600" /> : <Camera size={13} className="text-purple-600" />}
-                              <span className="truncate max-w-[180px]">{file.name}</span>
-                              <button
-                                type="button"
-                                onClick={() => setStagedEditFiles(prev => prev.filter((_, i) => i !== idx))}
-                                className="p-0.5 text-slate-400 hover:text-rose-600 cursor-pointer"
-                              >
-                                <X size={13} />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5 shrink-0">
-                    <button
-                      type="button"
-                      disabled={isSavingCaseEdit}
-                      onClick={() => {
-                        setEditingCaseGroup(null);
-                        setStagedEditFiles([]);
-                      }}
-                      className="px-4 py-2.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-50"
-                    >
-                      {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isSavingCaseEdit}
-                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white shadow-sm transition-colors cursor-pointer"
-                    >
-                      {isSavingCaseEdit ? <RefreshCw size={15} className="animate-spin" /> : <Check size={15} />}
-                      <span>
-                        {isSavingCaseEdit
-                          ? tr('Saving...', 'Waa la kaydinayaa...', 'جاري الحفظ...', 'በማስቀመጥ ላይ...')
-                          : tr('Save Changes', 'Kaydi Isbeddelka', 'حفظ التغييرات', 'ለውጦችን አስቀምጥ')}
-                      </span>
-                    </button>
-                  </div>
-                </form>
-              </div>,
-              document.body
-            )}
-            {/* POP-UP MODAL: CONFIRM DELETE CASE RECORD */}
-            {deleteConfirmCaseGroup && typeof document !== 'undefined' && createPortal(
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="delete-case-confirm-title"
-                dir={isAr ? 'rtl' : 'ltr'}
-                onClick={e => {
-                  if (e.target === e.currentTarget && !isDeletingCaseGroup) {
-                    setDeleteConfirmCaseGroup(null);
-                  }
-                }}
-                className="fixed inset-0 z-[10001] flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200"
-              >
-                <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
-                  <div className="p-6 space-y-4">
-                    <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-                      <Trash2 size={22} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <h3 id="delete-case-confirm-title" className="text-base font-black text-slate-900 dark:text-white">
-                        {tr('Delete Case Record?', 'Ma Hubtaa Inaad Tirtirto Kiiskan?', 'هل تريد حذف سجل الحالة؟', 'የጉዳዩን መዝገብ መሰረዝ ይፈልጋሉ?')}
-                      </h3>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        {tr(
-                          `This will permanently delete "${deleteConfirmCaseGroup.title}" along with all ${deleteConfirmCaseGroup.attachments.length} attached file(s).`,
-                          `Tani waxay si joogto ah u tirtiraysaa "${deleteConfirmCaseGroup.title}" iyo dhammaan ${deleteConfirmCaseGroup.attachments.length} fayl ee ku jira.`,
-                          `سيتم حذف "${deleteConfirmCaseGroup.title}" وجميع الملفات المرفقة (${deleteConfirmCaseGroup.attachments.length}) نهائياً.`,
-                          `"${deleteConfirmCaseGroup.title}" እና ሁሉንም (${deleteConfirmCaseGroup.attachments.length}) ፋይሎች በቋሚነት ይሰርዛል።`
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
-                    <button
-                      type="button"
-                      disabled={isDeletingCaseGroup}
-                      onClick={() => setDeleteConfirmCaseGroup(null)}
-                      className="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-50"
-                    >
-                      {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isDeletingCaseGroup}
-                      onClick={handleConfirmDeleteCaseGroup}
-                      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white shadow-sm transition-colors cursor-pointer"
-                    >
-                      {isDeletingCaseGroup ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={14} />}
-                      <span>{tr('Confirm Delete', 'Haa, Tirtir', 'تأكيد الحذف', 'አረጋግጥና ሰርዝ')}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>,
-              document.body
-            )}
-            {/* POP-UP MODAL: DIAGNOSTIC IMAGE & PDF VIEWER (Portaled to document.body above header/sidebar & case window) */}
-            {previewAttachment && typeof document !== 'undefined' && createPortal(
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="interpreter-preview-modal-title"
-                dir={isAr ? 'rtl' : 'ltr'}
-                onClick={e => {
-                  if (e.target === e.currentTarget) {
-                    setPreviewAttachment(null);
-                  }
-                }}
-                className="fixed inset-0 z-[10000] flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
-              >
-                <div className="w-full max-w-4xl max-h-[90vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
-                  {/* Viewer Modal Header */}
-                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                          previewAttachment.attachment.fileType === 'image'
-                            ? 'bg-purple-600 text-white'
-                            : 'bg-rose-600 text-white'
-                        }`}
-                      >
-                        {previewAttachment.attachment.fileType === 'image' ? (
-                          <FileImage size={19} />
-                        ) : (
-                          <FileText size={19} />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <h3
-                          id="interpreter-preview-modal-title"
-                          className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate"
-                        >
-                          {previewAttachment.attachment.title || previewAttachment.attachment.fileName}
-                        </h3>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
-                          <span className="font-bold text-blue-600 dark:text-blue-400">
-                            {getDepartmentDisplayLabel(previewAttachment.attachment.department || primaryDepartment)}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-bold text-purple-600 dark:text-purple-400">
-                            {previewAttachment.attachment.category}
-                          </span>
-                          {previewAttachment.attachment.title && previewAttachment.attachment.title.trim() !== previewAttachment.attachment.fileName && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="truncate max-w-[200px]">{previewAttachment.attachment.fileName}</span>
-                            </>
-                          )}
-                          <span aria-hidden="true">·</span>
-                          <span>{previewAttachment.attachment.fileType === 'image' ? 'Image' : 'PDF Document'}</span>
-                          <span>·</span>
-                          <span className="font-mono">{formatFileSize(previewAttachment.attachment.fileSizeBytes)}</span>
-                          <span>·</span>
-                          <span>{new Date(previewAttachment.attachment.uploadedAt).toLocaleDateString()}</span>
-                          {previewAttachment.attachment.uploadedByCode && (
-                            <>
-                              <span>·</span>
-                              <span className="font-mono">{previewAttachment.attachment.uploadedByCode}</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {previewAttachment.siblings && previewAttachment.siblings.length > 1 && (() => {
-                        const list = previewAttachment.siblings;
-                        const currentIdx = list.findIndex(item => item.id === previewAttachment.attachment.id);
-                        if (currentIdx === -1) return null;
-                        const prevItem = list[(currentIdx - 1 + list.length) % list.length];
-                        const nextItem = list[(currentIdx + 1) % list.length];
-                        return (
-                          <div className="inline-flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-1.5 py-1 text-[11px] font-bold tabular-nums">
-                            <button
-                              type="button"
-                              onClick={() => handlePreviewAttachment(prevItem, list)}
-                              className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                              aria-label="Previous file"
-                            >
-                              <ArrowLeft size={13} />
-                            </button>
-                            <span className="px-1 font-mono text-slate-600 dark:text-slate-300">
-                              {currentIdx + 1}/{list.length}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handlePreviewAttachment(nextItem, list)}
-                              className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                              aria-label="Next file"
-                            >
-                              <ArrowRight size={13} />
-                            </button>
-                          </div>
-                        );
-                      })()}
-                      <button
-                        type="button"
-                        onClick={() => handleDownloadAttachment(previewAttachment.attachment)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        <Download size={14} />
-                        <span className="hidden sm:inline">{isSo ? 'Soo Deji' : 'Download'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPreviewAttachment(null)}
-                        className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                        aria-label="Close preview modal"
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Viewer Modal Body */}
-                  <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
-                    {previewAttachment.attachment.fileType === 'image' ? (
-                      <div className="rounded-2xl bg-slate-950 p-3 sm:p-5 flex items-center justify-center min-h-[300px]">
-                        <img
-                          src={previewAttachment.url}
-                          alt={previewAttachment.attachment.fileName}
-                          className="max-h-[60vh] w-auto rounded-xl object-contain shadow-lg"
-                        />
-                      </div>
-                    ) : (
-                      <iframe
-                        src={previewAttachment.url}
-                        title={previewAttachment.attachment.fileName}
-                        className="w-full h-[62vh] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white"
-                      />
-                    )}
-
-                    {previewAttachment.attachment.notes && (
-                      <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          {tr('Clinical Description & Notes', 'Faahfaahinta & Qoraalka Faylka', 'الوصف الطبي والملاحظات', 'የፋይሉ መግለጫ እና ማስታወሻ')}
-                        </div>
-                        <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
-                          {previewAttachment.attachment.notes}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Viewer Modal Footer */}
-                  <div className="px-5 sm:px-6 py-3.5 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 text-xs">
-                    <span className="text-slate-500 dark:text-slate-400 truncate">
-                      {activeInterpreterPatient.patientCode} · {getPatName(activeInterpreterPatient)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewAttachment(null)}
-                      className="px-5 py-2 rounded-xl font-bold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      {tr('Close', 'Xir', 'إغلاق', 'ዝጋ')}
-                    </button>
-                  </div>
-                </div>
-              </div>,
-              document.body
-            )}
-          </div>
-        );
-      })()}
     </div>
   );
 };

@@ -733,61 +733,63 @@ export const Hospitals: React.FC = () => {
       {/* TAB 1: HOSPITAL NETWORK DIRECTORY */}
       {activeTab === 'Hospital Network' && (
         <div className="space-y-5">
-          {/* 4-Column KPI Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+          {/* Single-Elevation 4-Metric KPI Summary Strip */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+            <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-slate-200 dark:divide-slate-800">
+              <div className="p-4 sm:p-5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
                   {tr('Partner Hospitals', 'Wadarta Cisbitaallada', 'إجمالي المستشفيات', 'አጋር ሆስፒታሎች')}
-                </p>
-                <p className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1 font-mono tabular-nums">
-                  {hospitals.length}
-                </p>
+                </div>
+                <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                  <span className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
+                    {hospitals.length}
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                    {tr('Network centers', 'Xarumo xiriir leh', 'مراكز الشبكة', 'የአውታረ መረብ ማዕከላት')}
+                  </span>
+                </div>
               </div>
-              <div className="p-3 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0">
-                <Building2 size={22} />
-              </div>
-            </div>
 
-            <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+              <div className="p-4 sm:p-5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
                   {tr('Verified Accreditation', 'Cisbitaallada La Xaqiijiyay', 'المستشفيات المعتمدة', 'የተረጋገጡ ማዕከላት')}
-                </p>
-                <p className="text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 font-mono tabular-nums">
-                  {verifiedPartnersCount}
-                </p>
+                </div>
+                <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                  <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                    {verifiedPartnersCount}
+                  </span>
+                  <span className="text-[11px] font-medium text-emerald-600/80 dark:text-emerald-400/80 truncate">
+                    {tr('Accredited hubs', 'La aqoonsan yahay', 'اعتماد دولي', 'የተረጋገጡ')}
+                  </span>
+                </div>
               </div>
-              <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-                <ShieldCheck size={22} />
-              </div>
-            </div>
 
-            <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+              <div className="p-4 sm:p-5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
                   {tr('Clinical Departments', 'Qaybaha Caafimaadka', 'الأقسام الطبية', 'የህክምና ክፍሎች')}
-                </p>
-                <p className="text-2xl sm:text-3xl font-bold text-indigo-600 dark:text-indigo-400 mt-1 font-mono tabular-nums">
-                  {totalDepartmentsCount}
-                </p>
+                </div>
+                <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                  <span className="text-2xl font-black text-blue-600 dark:text-blue-400 tabular-nums">
+                    {totalDepartmentsCount}
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                    {tr('Specialty units', 'Qaybo takhasus', 'أقسام تخصصية', 'ልዩ ክፍሎች')}
+                  </span>
+                </div>
               </div>
-              <div className="p-3 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0">
-                <Layers size={22} />
-              </div>
-            </div>
 
-            <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+              <div className="p-4 sm:p-5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
                   {tr('Operating Specialists', 'Dhakhaatiirta Ka Hawl Gala', 'الأطباء العاملون', 'ስፔሻሊስት ሐኪሞች')}
-                </p>
-                <p className="text-2xl sm:text-3xl font-bold text-blue-600 dark:text-blue-400 mt-1 font-mono tabular-nums">
-                  {totalAffiliatedDoctorsCount}
-                </p>
-              </div>
-              <div className="p-3 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 shrink-0">
-                <Stethoscope size={22} />
+                </div>
+                <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                  <span className="text-2xl font-black text-purple-600 dark:text-purple-400 tabular-nums">
+                    {totalAffiliatedDoctorsCount}
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                    {tr('Medical board', 'Dhakhaatiir hawlgal', 'أطباء استشاريون', 'ስፔሻሊስቶች')}
+                  </span>
+                </div>
               </div>
             </div>
           </div>

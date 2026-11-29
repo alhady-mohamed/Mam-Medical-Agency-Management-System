@@ -25,7 +25,7 @@ export const getInitialsAvatar = (name?: string) => {
 
 export const SYSTEM_PAGES = [
   { id: 'dashboard', label: 'Dashboard', tabs: ['Summary'] },
-  { id: 'patients', label: 'Patients (Bukaanka)', tabs: ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'] },
+  { id: 'patients', label: 'Patients (Bukaanka)', tabs: ['Patient Registry', 'New Patient Intake'] },
   { id: 'appointments', label: 'Appointments (Ballamaha)', tabs: ['Schedule & Queue'] },
   { id: 'doctors-translators', label: 'Medical Interpreters (Turjubaannada)', tabs: ['Medical Translators'] },
   { id: 'hospitals', label: 'Hospitals (Cisbitaallada)', tabs: ['Hospital Network', 'Partner Registration'] },
@@ -47,7 +47,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
     isLocked: true,
     capabilities: {
       'dashboard': ['Summary'],
-      'patients': ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'],
+      'patients': ['Patient Registry', 'New Patient Intake'],
       'appointments': ['Schedule & Queue'],
       'doctors-translators': ['Medical Translators'],
       'hospitals': ['Hospital Network', 'Partner Registration'],
@@ -59,7 +59,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
     name: 'Triage Officer', 
     capabilities: {
       'dashboard': ['Summary'],
-      'patients': ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'],
+      'patients': ['Patient Registry', 'New Patient Intake'],
       'appointments': ['Schedule & Queue'],
       'doctors-translators': ['Medical Translators'],
       'hospitals': ['Hospital Network', 'Partner Registration']
