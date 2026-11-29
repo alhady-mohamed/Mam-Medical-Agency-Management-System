@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useData, resolveDeviceMacForLog } from '../services/dataService';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { SystemUser, AuditLog, RoleDefinition, TabAction, TabActionPermissions } from '../types';
@@ -15,7 +16,7 @@ import {
   CheckCircle2, XCircle, AlertTriangle, Download, Filter,
   RotateCcw, Calendar, Laptop, Smartphone, Clock, FileDown, PlusCircle,
   ArrowUpDown, ExternalLink, UploadCloud,
-  Camera, Upload, EyeOff, Save, Loader2, X
+  Camera, Upload, EyeOff, Save, Loader2, X, Image as ImageIcon
 } from 'lucide-react';
 
 // Helper to resize and optimize personnel profile pictures for fast database storage
@@ -66,6 +67,13 @@ export const Management = () => {
   } = useData();
 
   const isRTL = theme?.language === 'ar';
+  const currentLang = theme?.language || 'en';
+  const tr = (en: string, so: string, ar: string, am: string) => {
+    if (currentLang === 'so') return so;
+    if (currentLang === 'ar') return ar;
+    if (currentLang === 'am') return am;
+    return en;
+  };
   
   const allMgmtTabs = useMemo(() => [
     { id: 'users' as const, label: t('systemUsersTab'), icon: Users, perm: 'System Users' },
@@ -139,26 +147,96 @@ export const Management = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isPhotoUploading, setIsPhotoUploading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const userAvatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  const closeUserModal = () => {
+    setIsModalOpen(false);
+    setEditingUser(null);
+    setPhotoError(null);
+  };
+
+  useEffect(() => {
+    if (!isModalOpen && !viewingUser) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (isModalOpen) {
+          closeUserModal();
+        } else if (viewingUser) {
+          setViewingUser(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isModalOpen, viewingUser]);
+
+  const processUserPhotoFile = async (file: File) => {
+    setPhotoError(null);
+    if (!file.type.startsWith('image/')) {
+      setPhotoError(
+        tr(
+          'Please upload a valid image file (PNG, JPG, WEBP, SVG).',
+          'Fadlan soo geli fayl sawir sax ah (PNG, JPG, WEBP, SVG).',
+          'يرجى رفع ملف صورة صالح (PNG أو JPG أو WEBP أو SVG).',
+          'እባክዎ ትክክለኛ የምስል ፋይል ይምረጡ (PNG, JPG, WEBP, SVG)።'
+        )
+      );
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError(
+        tr(
+          'Image exceeds 5MB limit. Please choose a smaller photo.',
+          'Cabirka sawirku wuxuu ka weyn yahay 5MB. Fadlan dooro mid yar.',
+          'يتجاوز حجم الصورة 5 ميجابايت. يرجى اختيار صورة أصغر.',
+          'የምስሉ መጠን ከ5MB ይበልጣል። እባክዎ ትንሽ ምስል ይምረጡ።'
+        )
+      );
+      return;
+    }
+    try {
+      setIsPhotoUploading(true);
+      if (file.type === 'image/svg+xml') {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = typeof reader.result === 'string' ? reader.result : '';
+          if (result && result.length < 180000) {
+            setFormData(prev => ({ ...prev, avatarUrl: result }));
+          } else {
+            setPhotoError(tr('SVG file is too large.', 'Faylka SVG aad buu u weyn yahay.', 'ملف SVG كبير جداً.', 'የSVG ፋይሉ በጣም ትልቅ ነው።'));
+          }
+          setIsPhotoUploading(false);
+        };
+        reader.onerror = () => {
+          setPhotoError(tr('Failed to read image file.', 'Waa la akhrin waayay faylka sawirka.', 'فشل قراءة ملف الصورة.', 'የምስል ፋይሉን ማንበብ አልተቻለም።'));
+          setIsPhotoUploading(false);
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+      const compressedBase64 = await resizePersonnelPhoto(file, 256);
+      setFormData(prev => ({ ...prev, avatarUrl: compressedBase64 }));
+      setIsPhotoUploading(false);
+    } catch (err) {
+      console.error('Error processing personnel photo:', err);
+      setPhotoError(
+        tr(
+          'Failed to process profile photo.',
+          'Khalad ayaa dhacay markii sawirka la shaqeynayay.',
+          'فشلت معالجة الصورة الشخصية.',
+          'የመገለጫ ፎቶውን ማዘጋጀት አልተቻለም።'
+        )
+      );
+      setIsPhotoUploading(false);
+    }
+  };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (!file.type.startsWith('image/')) {
-        setPhotoError(theme?.language === 'so' ? 'Fadlan soo geli sawir sax ah (PNG, JPG, WebP)' : 'Please upload a valid image file (PNG, JPG, WebP)');
-        return;
-      }
-      try {
-        setIsPhotoUploading(true);
-        setPhotoError(null);
-        const compressedBase64 = await resizePersonnelPhoto(file, 320);
-        setFormData(prev => ({ ...prev, avatarUrl: compressedBase64 }));
-        setIsPhotoUploading(false);
-      } catch (err) {
-        console.error('Error processing personnel photo:', err);
-        setPhotoError(theme?.language === 'so' ? 'Khalad ayaa dhacay markii sawirka la shaqeynayay' : 'Failed to process personnel photo');
-        setIsPhotoUploading(false);
-      }
+      await processUserPhotoFile(file);
     }
+    e.target.value = '';
   };
 
   const handleRemovePhoto = () => {
@@ -444,9 +522,20 @@ export const Management = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingUser) updateSystemUser({ ...editingUser, ...formData } as SystemUser);
-    else addSystemUser({ ...formData, id: crypto.randomUUID() } as SystemUser);
-    setIsModalOpen(false);
+    const cleanedPayload: Partial<SystemUser> = {
+      ...formData,
+      avatarUrl: (formData.avatarUrl || '').trim(),
+      username: (formData.username || '').trim(),
+      fullName: (formData.fullName || '').trim(),
+      email: (formData.email || '').trim(),
+      assignedFacultyId: formData.assignedFacultyId || ''
+    };
+    if (editingUser) {
+      updateSystemUser({ ...editingUser, ...cleanedPayload } as SystemUser);
+    } else {
+      addSystemUser({ ...cleanedPayload, id: crypto.randomUUID() } as SystemUser);
+    }
+    closeUserModal();
   };
 
   const handleRoleSubmit = (e: React.FormEvent) => {
@@ -645,7 +734,7 @@ export const Management = () => {
       so: {
         dashboard: { 'Summary': 'Guudmarka Xarunta' },
         patients: { 'Registry': 'Diiwaanka Bukaanka', 'New Intake': 'Qaabilaad Cusub', 'Triage & Assignment': 'Kala-soocidda & Xulashada' },
-        appointments: { 'Schedule': 'Jadwalka Ballamaha', 'SOAP Consultations': 'La-talinta SOAP & ICD-10', 'E-Prescriptions': 'Warqadaha Daawada (E-Rx)' },
+        appointments: { 'Schedule & Queue': 'Jadwalka Ballamaha & Safka', 'Schedule': 'Jadwalka Ballamaha' },
         'doctors-translators': { 'Doctors': 'Dhakhaatiirta Takhasuska', 'Translators': 'Turjubaannada Caafimaadka', 'Translation Workspace': 'Goobta Turjumaadda Warbixinaha' },
         hospitals: { 'Hospital Network': 'Shabakadda Cisbitaallada', 'Partner Registration': 'Diiwaan-gelin Cisbitaal Cusub' },
         hr: { 'Dashboard': 'Guudmarka Shaqaalaha', 'Employees': 'Diiwaanka Shaqaalaha', 'Attendance': 'Joogitaanka & Shift-ka', 'Leave Management': 'Maamulka Fasaxyada', 'Recruitment': 'Shaqaaleysiinta', 'Payroll': 'Mushaharka & Gunnooyinka' },
@@ -655,7 +744,7 @@ export const Management = () => {
       ar: {
         dashboard: { 'Summary': 'ملخص عام' },
         patients: { 'Registry': 'سجل المرضى', 'New Intake': 'تسجيل مريض جديد', 'Triage & Assignment': 'الفرز والتوجيه الطبي' },
-        appointments: { 'Schedule': 'جدول المواعيد', 'SOAP Consultations': 'الاستشارات الطبية (SOAP)', 'E-Prescriptions': 'الوصفات الطبية الإلكترونية' },
+        appointments: { 'Schedule & Queue': 'جدول المواعيد وقائمة الانتظار', 'Schedule': 'جدول المواعيد' },
         'doctors-translators': { 'Doctors': 'سجل الأطباء المختصين', 'Translators': 'سجل المترجمين الطبيين', 'Translation Workspace': 'مساحة الترجمة الطبية' },
         hospitals: { 'Hospital Network': 'شبكة المستشفيات المعتمدة', 'Partner Registration': 'تسجيل مستشفى شريك' },
         hr: { 'Dashboard': 'لوحة المتابعة', 'Employees': 'سجل الموظفين', 'Attendance': 'الحضور والورديات', 'Leave Management': 'إدارة الإجازات', 'Recruitment': 'التوظيف', 'Payroll': 'الرواتب' },
@@ -665,7 +754,7 @@ export const Management = () => {
       am: {
         dashboard: { 'Summary': 'አጠቃላይ ማጠቃለያ' },
         patients: { 'Registry': 'የታካሚዎች መዝገብ', 'New Intake': 'አዲስ ታካሚ ምዝገባ', 'Triage & Assignment': 'ልየታ እና ምደባ' },
-        appointments: { 'Schedule': 'የቀጠሮ ሰሌዳ', 'SOAP Consultations': 'የ SOAP ምክክር', 'E-Prescriptions': 'የመድኃኒት ማዘዣ (E-Rx)' },
+        appointments: { 'Schedule & Queue': 'የቀጠሮዎች ሰሌዳ እና ተራ', 'Schedule': 'የቀጠሮ ሰሌዳ' },
         'doctors-translators': { 'Doctors': 'ስፔሻሊስት ሐኪሞች', 'Translators': 'የህክምና ተርጓሚዎች', 'Translation Workspace': 'የህክምና ሰነድ ትርጉም ክፍል' },
         hospitals: { 'Hospital Network': 'የሆስፒታሎች ኔትወርክ', 'Partner Registration': 'አዲስ ሆስፒታል ምዝገባ' },
         hr: { 'Dashboard': 'የሰው ኃይል ዳሽቦርድ', 'Employees': 'የሰራተኞች መዝገብ', 'Attendance': 'መገኘት እና ፈረቃ', 'Leave Management': 'የፈቃድ አስተዳደር', 'Recruitment': 'ቅጥር', 'Payroll': 'ደመወዝ' },
@@ -1513,608 +1602,693 @@ export const Management = () => {
          </div>
       )}
 
-      {/* USER PROVISIONING MODAL */}
-      <Modal 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
-        title={editingUser ? t('modifyUserModalTitle') : t('registerUserModalTitle')} 
-        size="2xl"
-      >
-        <form onSubmit={handleSubmit} className="space-y-6 animate-in fade-in zoom-in-95 duration-300" dir={isRTL ? 'rtl' : 'ltr'}>
-          {/* Header Sub-Indicator */}
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between gap-3 shadow-md border border-slate-700/60">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
-                {editingUser ? <Pencil size={16} className="text-indigo-400" /> : <UserPlus size={16} className="text-emerald-400" />}
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-black uppercase tracking-wider text-white truncate">
-                  {editingUser 
-                    ? (theme?.language === 'so' ? `Wax-ka-beddelka Xogta: ${editingUser.fullName}` : `Modifying Record: ${editingUser.fullName}`)
-                    : (theme?.language === 'so' ? 'Diiwaangelinta Shaqaale Cusub' : 'Provisioning New Personnel Record')}
-                </p>
-                <p className="text-[10px] text-white/60 font-mono truncate">
-                  {editingUser ? `@${editingUser.username} • ID: ${editingUser.id.slice(0, 8)}...` : 'Assign credentials, role jurisdiction & security clearance'}
-                </p>
-              </div>
-            </div>
-            {editingUser && (
-              <span className={`px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border shrink-0 ${
-                formData.status === 'Active' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
-                formData.status === 'Locked' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
-                'bg-rose-500/20 text-rose-300 border-rose-500/40'
-              }`}>
-                {formatStatus(formData.status || 'Active')}
-              </span>
-            )}
-          </div>
+      {/* USER REGISTRY MODAL (Portaled over Header & Sidebar) */}
+      {isModalOpen && typeof document !== 'undefined' && createPortal((() => {
+        const displayName = (formData.fullName || '').trim() || tr('New System User', 'Isticmaale Cusub', 'مستخدم جديد', 'አዲስ ተጠቃሚ');
+        const previewAvatar = (formData.avatarUrl || '').trim() || getInitialsAvatar(displayName);
+        const currentRoleLabel = formatRoleName(formData.role || 'Triage Officer');
+        const currentStatusLabel = formatStatus(formData.status || 'Active');
 
-          {/* Section: Profile Picture Upload */}
-          <div className="p-5 rounded-3xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800 space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-200/60 dark:border-slate-800 pb-2.5">
-              <label className="text-xs font-black uppercase tracking-wider text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                <Camera size={15} className="text-indigo-600 dark:text-indigo-400" />
-                <span>{theme?.language === 'so' ? 'Sawirka Isticmaalaha (User Profile Picture)' : 'Personnel Profile Picture'}</span>
-              </label>
-              <span className="text-[10px] font-medium text-gray-400">
-                {theme?.language === 'so' ? 'Ikhtiyaari (Optional)' : 'JPG, PNG, WebP • Max 5MB'}
-              </span>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center gap-5 pt-1">
-              {/* Photo Preview Circle with Camera Overlay */}
-              <div className="relative group shrink-0">
-                <div className="w-24 h-24 rounded-3xl overflow-hidden border-4 border-white dark:border-slate-800 shadow-xl bg-slate-100 dark:bg-slate-800">
-                  <img 
-                    src={formData.avatarUrl || getInitialsAvatar(formData.fullName || 'User')} 
-                    alt="Personnel Avatar" 
-                    className="w-full h-full object-cover" 
-                  />
-                </div>
-                {isPhotoUploading && (
-                  <div className="absolute inset-0 bg-slate-900/70 backdrop-blur-xs rounded-3xl flex flex-col items-center justify-center text-white text-[10px] font-bold gap-1">
-                    <Loader2 size={20} className="animate-spin text-indigo-400" />
-                    <span>Processing...</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Upload Controls & Description */}
-              <div className="flex-1 text-center sm:text-left rtl:sm:text-right space-y-2.5">
-                <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                  {theme?.language === 'so' 
-                    ? 'Soo gali sawirka shaqada ee rasmiga ah si uu uga muuqdo warbixinada, aqoonsiga nidaamka iyo dossier-ka caafimaadka.' 
-                    : 'Upload high-resolution official personnel photo. Image is automatically cropped and optimized for medical ID dossiers and clinical consult headers.'}
-                </p>
-
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-                  <label className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm shadow-indigo-500/20 cursor-pointer active:scale-95">
-                    <Upload size={14} />
-                    <span>{formData.avatarUrl ? (theme?.language === 'so' ? 'Beddel Sawirka' : 'Change Photo') : (theme?.language === 'so' ? 'Soo Gali Sawirka' : 'Upload Photo')}</span>
-                    <input 
-                      type="file" 
-                      className="hidden" 
-                      accept="image/png,image/jpeg,image/webp,image/gif" 
-                      onChange={handlePhotoUpload} 
-                      disabled={isPhotoUploading}
+        return (
+          <div
+            dir={isRTL ? 'rtl' : 'ltr'}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6"
+            onClick={closeUserModal}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="user-registry-modal-title"
+              className={`bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full max-h-[94dvh] sm:max-h-[90vh] shadow-2xl flex flex-col overflow-hidden ${isRTL ? 'text-right' : 'text-left'}`}
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Sticky Executive Header */}
+              <div className="shrink-0 bg-slate-900 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-800 border border-white/15 overflow-hidden shrink-0 shadow-md">
+                    <img
+                      src={previewAvatar}
+                      alt={displayName}
+                      className="w-full h-full object-cover"
                     />
-                  </label>
-
-                  {formData.avatarUrl && (
-                    <button
-                      type="button"
-                      onClick={handleRemovePhoto}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 dark:text-rose-400 rounded-xl text-xs font-bold transition-all border border-rose-200/60 dark:border-rose-800/40 cursor-pointer"
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300">
+                      <span className="font-mono font-semibold text-indigo-300">
+                        {editingUser ? `@${editingUser.username}` : (formData.username ? `@${formData.username}` : tr('New Credential', 'Aqoonsi Cusub', 'حساب جديد', 'አዲስ መለያ'))}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate max-w-[180px]">{currentRoleLabel}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className={
+                        (formData.status || 'Active') === 'Active' ? 'text-emerald-300 font-semibold' :
+                        formData.status === 'Locked' ? 'text-amber-300 font-semibold' :
+                        'text-rose-300 font-semibold'
+                      }>
+                        {currentStatusLabel}
+                      </span>
+                    </div>
+                    <h3
+                      id="user-registry-modal-title"
+                      className="text-base sm:text-xl font-bold text-white tracking-tight truncate mt-0.5"
                     >
-                      <Trash2 size={14} />
-                      <span>{theme?.language === 'so' ? 'Tirtir Sawirka' : 'Remove Photo'}</span>
-                    </button>
-                  )}
+                      {editingUser ? t('modifyUserModalTitle') : t('registerUserModalTitle')}
+                    </h3>
+                    <p className="text-xs text-slate-400 truncate mt-0.5">
+                      {displayName}
+                      {formData.email ? ` · ${formData.email}` : ''}
+                    </p>
+                  </div>
                 </div>
 
-                {photoError && (
-                  <p className="text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center justify-center sm:justify-start gap-1">
-                    <AlertCircle size={13} />
-                    <span>{photoError}</span>
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Section: Legal Identity & Username */}
-          <div className="space-y-4">
-            <h4 className="text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-2 border-b border-gray-100 dark:border-slate-800 pb-2">
-              <UserIcon size={14} className="text-indigo-600 dark:text-indigo-400" />
-              <span>Identity & Account Credentials</span>
-            </h4>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest px-1">
-                  {t('fullNameInputLabel')} *
-                </label>
-                <div className="relative group">
-                  <UserIcon className={`absolute ${isRTL ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-500 transition-colors`} size={17} />
-                  <input 
-                    type="text"
-                    required
-                    value={formData.fullName || ''}
-                    onChange={e => setFormData({ ...formData, fullName: e.target.value })}
-                    placeholder={t('fullNamePlaceholder')}
-                    className={`w-full ${isRTL ? 'pr-11 pl-4' : 'pl-11 pr-4'} py-3 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-sm font-bold focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all shadow-xs`}
-                  />
-                </div>
+                <button
+                  type="button"
+                  onClick={closeUserModal}
+                  aria-label={t('closeBtn') || 'Close'}
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors shrink-0 cursor-pointer"
+                >
+                  <X size={20} />
+                </button>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest px-1">
-                  {t('systemUsernameInputLabel')} *
-                </label>
-                <div className="relative group">
-                  <span className={`absolute ${isRTL ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-500 font-mono text-sm font-bold transition-colors`}>@</span>
-                  <input 
-                    type="text"
-                    required
-                    value={formData.username || ''}
-                    onChange={e => setFormData({ ...formData, username: e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '') })}
-                    placeholder={t('systemUsernamePlaceholder')}
-                    className={`w-full ${isRTL ? 'pr-11 pl-4' : 'pl-11 pr-4'} py-3 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-sm font-mono font-bold focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all shadow-xs`}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest px-1">
-                  {t('institutionalEmailInputLabel')} *
-                </label>
-                <div className="relative group">
-                  <Mail className={`absolute ${isRTL ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-500 transition-colors`} size={17} />
-                  <input 
-                    type="email"
-                    required
-                    value={formData.email || ''}
-                    onChange={e => setFormData({ ...formData, email: e.target.value })}
-                    placeholder={t('institutionalEmailPlaceholder')}
-                    className={`w-full ${isRTL ? 'pr-11 pl-4' : 'pl-11 pr-4'} py-3 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-sm font-bold focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all shadow-xs`}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between px-1">
-                  <label className="text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest">
-                    {t('secretPassphraseInputLabel')} *
-                  </label>
-                  <span className="text-[9px] font-mono text-indigo-600 dark:text-indigo-400 font-bold">SHA-256</span>
-                </div>
-                <div className="relative group">
-                  <Key className={`absolute ${isRTL ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-500 transition-colors`} size={17} />
-                  <input 
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={formData.password || ''}
-                    onChange={e => setFormData({ ...formData, password: e.target.value })}
-                    className={`w-full ${isRTL ? 'pr-11 pl-11' : 'pl-11 pr-11'} py-3 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-sm font-mono font-bold focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all shadow-xs`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className={`absolute ${isRTL ? 'left-3' : 'right-3'} top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors cursor-pointer rounded-lg`}
-                    title={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Section: Role & Organizational Assignment */}
-          <div className="space-y-4">
-            <h4 className="text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-2 border-b border-gray-100 dark:border-slate-800 pb-2">
-              <Shield size={14} className="text-emerald-600 dark:text-emerald-400" />
-              <span>Role Permissions & Organizational Scope</span>
-            </h4>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest px-1">
-                  {t('roleAssignmentInputLabel')} *
-                </label>
-                <div className="relative group">
-                  <Shield className={`absolute ${isRTL ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-500 pointer-events-none transition-colors`} size={17} />
-                  <select
-                    value={formData.role || ''}
-                    onChange={e => setFormData({ ...formData, role: e.target.value as any, assignedFacultyId: '' })}
-                    className={`w-full ${isRTL ? 'pr-11 pl-4' : 'pl-11 pr-4'} py-3 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-sm font-bold focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all shadow-xs`}
-                  >
-                    {roleDefinitions.map(r => (
-                      <option key={r.id || r.name} value={r.name}>
-                        {formatRoleName(r.name)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest px-1">
-                  {t('accountRegistryStatusInputLabel')} *
-                </label>
-                <div className="relative group">
-                  <select
-                    value={formData.status || 'Active'}
-                    onChange={e => setFormData({ ...formData, status: e.target.value as any })}
-                    className={`w-full px-4 py-3 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-sm font-bold focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all shadow-xs`}
-                  >
-                    <option value="Active">{t('statusActiveOperationalOption')}</option>
-                    <option value="Locked">{t('statusLockedSuspendedOption')}</option>
-                    <option value="Disabled">{t('statusDisabledExpungedOption')}</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Faculty / Medical Department Jurisdiction */}
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest px-1 flex items-center gap-1.5">
-                <Building2 size={13} className="text-gray-400" />
-                <span>{t('assignedFacultyJurisdictionHeader')}</span>
-              </label>
-              <select
-                value={formData.assignedFacultyId || ''}
-                onChange={e => setFormData({ ...formData, assignedFacultyId: e.target.value })}
-                className="w-full px-4 py-3 rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-900 dark:text-white text-sm font-bold focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all shadow-xs"
-              >
-                <option value="">{t('selectFacultyOptionPrompt')}</option>
-                {faculties.map(f => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* HIPAA & Security Audit Banner */}
-          <div className="p-3.5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40 flex items-center gap-3">
-            <ShieldCheck size={20} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
-            <p className="text-[11px] text-indigo-900 dark:text-indigo-200 leading-snug">
-              {theme?.language === 'so'
-                ? 'Diiwaanka Amniga: Dhammaan wax-ka-beddelka xogta shaqaalaha waxaa si rasmi ah loogu diiwaangeliyaa History Actions si waafaqsan shuruucda HIPAA & PHI.'
-                : 'Security Compliance: All personnel credential modifications and privilege changes are cryptographically timestamped in immutable Security Audit records.'}
-            </p>
-          </div>
-
-          {/* Action Buttons */}
-          <div className={`pt-4 border-t border-gray-100 dark:border-slate-800 flex ${isRTL ? 'flex-row-reverse' : ''} justify-end gap-3`}>
-            <Button 
-              type="button" 
-              variant="ghost" 
-              onClick={() => setIsModalOpen(false)} 
-              className="rounded-2xl px-8 h-12 text-xs font-black uppercase tracking-wider text-gray-500 hover:text-gray-800 dark:hover:text-white"
-            >
-              {t('abortBtnLabel')}
-            </Button>
-            <Button 
-              type="submit" 
-              className="h-12 px-10 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-xs tracking-wider shadow-xl shadow-indigo-600/25 flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
-            >
-              <Save size={16} />
-              <span>{t('commitRegistryBtnLabel')}</span>
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* USER PROFILE VIEW MODAL */}
-      <Modal isOpen={!!viewingUser} onClose={() => setViewingUser(null)} title={t('userProfileDetailsModalTitle')} size="2xl">
-         {viewingUser && (() => {
-            const userAuditLogs = auditLogs.filter(log => log.userId === viewingUser.id || log.username === viewingUser.username);
-            const userRoleDef = roleDefinitions.find(r => r.name === viewingUser.role);
-            const userFaculty = faculties.find(f => f.id === viewingUser.assignedFacultyId);
-            const avatarSrc = viewingUser.avatarUrl && !viewingUser.avatarUrl.includes('picsum.photos')
-              ? viewingUser.avatarUrl
-              : getInitialsAvatar(viewingUser.fullName);
-
-            const roleColors: Record<string, { bg: string; text: string; border: string }> = {
-              'Super Admin': { bg: 'bg-purple-500/10 dark:bg-purple-500/20', text: 'text-purple-600 dark:text-purple-400', border: 'border-purple-500/30' },
-              'Chief Medical Officer': { bg: 'bg-indigo-500/10 dark:bg-indigo-500/20', text: 'text-indigo-600 dark:text-indigo-400', border: 'border-indigo-500/30' },
-              'Doctor': { bg: 'bg-blue-500/10 dark:bg-blue-500/20', text: 'text-blue-600 dark:text-blue-400', border: 'border-blue-500/30' },
-              'Certified Medical Interpreter': { bg: 'bg-teal-500/10 dark:bg-teal-500/20', text: 'text-teal-600 dark:text-teal-400', border: 'border-teal-500/30' },
-              'Triage Officer': { bg: 'bg-amber-500/10 dark:bg-amber-500/20', text: 'text-amber-600 dark:text-amber-400', border: 'border-amber-500/30' },
-              'Finance Manager': { bg: 'bg-emerald-500/10 dark:bg-emerald-500/20', text: 'text-emerald-600 dark:text-emerald-400', border: 'border-emerald-500/30' },
-            };
-
-            const roleStyle = roleColors[viewingUser.role] || {
-              bg: 'bg-slate-500/10 dark:bg-slate-500/20',
-              text: 'text-slate-600 dark:text-slate-300',
-              border: 'border-slate-500/30'
-            };
-
-            return (
-              <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300" dir={isRTL ? 'rtl' : 'ltr'}>
-                {/* 1. Hero Identity Banner */}
-                <div className="relative rounded-3xl p-6 sm:p-7 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white overflow-hidden shadow-xl border border-slate-700/60">
-                  <div className="absolute -right-16 -bottom-16 w-56 h-56 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
-                  <div className="absolute top-0 right-1/4 w-36 h-36 bg-blue-500/15 rounded-full blur-2xl pointer-events-none" />
-
-                  <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-6 relative z-10 text-center sm:text-left rtl:sm:text-right">
-                    {/* Avatar with status indicator */}
-                    <div className="relative shrink-0">
-                      <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl overflow-hidden border-2 border-white/20 shadow-2xl bg-white/10 group">
-                        <img 
-                          src={avatarSrc} 
-                          alt={viewingUser.fullName}
-                          className="w-full h-full object-cover" 
-                        />
+              {/* Scrollable Form Body */}
+              <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
+                <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/70 dark:bg-slate-950/40">
+                  {/* Section 1: User Profile Photo & Account Identity */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <Camera size={15} />
                       </div>
-                      <div 
-                        className={`absolute -bottom-1 -right-1 p-1 rounded-full border-2 border-slate-900 shadow-md ${
-                          viewingUser.status === 'Active' ? 'bg-emerald-500' :
-                          viewingUser.status === 'Locked' ? 'bg-amber-500' : 'bg-rose-500'
-                        }`}
-                        title={viewingUser.status}
-                      >
-                        {viewingUser.status === 'Active' ? (
-                          <Check size={12} className="text-white stroke-[3]" />
-                        ) : viewingUser.status === 'Locked' ? (
-                          <Lock size={12} className="text-white stroke-[3]" />
-                        ) : (
-                          <XCircle size={12} className="text-white stroke-[3]" />
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '1. User Profile Photo & Identity',
+                          '1. Sawirka Profile-ka & Aqoonsiga Isticmaalaha',
+                          '1. الصورة الشخصية وهوية المستخدم',
+                          '1. የተጠቃሚ መገለጫ ፎቶ እና ማንነት'
                         )}
-                      </div>
+                      </h4>
                     </div>
 
-                    {/* Titles, Badges and Actions */}
-                    <div className="flex-1 min-w-0 space-y-2">
-                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border shadow-sm ${
-                          viewingUser.status === 'Active' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
-                          viewingUser.status === 'Locked' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' :
-                          'bg-rose-500/20 text-rose-300 border-rose-500/40'
-                        }`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${viewingUser.status === 'Active' ? 'bg-emerald-400 animate-pulse' : viewingUser.status === 'Locked' ? 'bg-amber-400' : 'bg-rose-400'}`}></span>
-                          {formatStatus(viewingUser.status)}
-                        </span>
-
-                        <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border ${roleStyle.bg} ${roleStyle.text} ${roleStyle.border}`}>
-                          <Shield size={12} />
-                          {formatRoleName(viewingUser.role)}
-                        </span>
-
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-bold bg-white/10 text-white/80 border border-white/10">
-                          <ShieldCheck size={12} className="text-emerald-400" />
-                          <span>PHI / HIPAA Secured</span>
-                        </span>
-                      </div>
-
-                      <div>
-                        <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight flex items-center justify-center sm:justify-start gap-2">
-                          <span>{viewingUser.fullName}</span>
-                          {viewingUser.role === 'Super Admin' && (
-                            <VerifiedIcon size={18} className="text-indigo-400 shrink-0" title="Super Administrator" />
-                          )}
-                        </h3>
-                        <div className="flex items-center justify-center sm:justify-start gap-2 mt-1 flex-wrap">
-                          <span className="text-xs font-mono text-indigo-300 bg-white/5 px-2.5 py-0.5 rounded-lg border border-white/10">
-                            @{viewingUser.username}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigator.clipboard.writeText(viewingUser.username);
-                              setCopiedId('username');
-                              setTimeout(() => setCopiedId(null), 2000);
-                            }}
-                            className="text-white/60 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
-                            title="Copy username"
-                          >
-                            {copiedId === 'username' ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
-                          </button>
-                          <span className="text-white/40 text-xs hidden sm:inline">•</span>
-                          <span className="text-xs text-white/70 font-mono">ID: {viewingUser.id.slice(0, 8)}...</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Highlights Strip */}
-                  <div className="mt-5 pt-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-3 text-left rtl:text-right">
-                    <div className="bg-white/5 p-2.5 rounded-2xl border border-white/5">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-white/50">{t('assignedRoleLabelText')}</p>
-                      <p className="text-xs font-black text-white truncate mt-0.5">{formatRoleName(viewingUser.role)}</p>
-                    </div>
-                    <div className="bg-white/5 p-2.5 rounded-2xl border border-white/5">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-white/50">{t('assignedFacultyLabelText')}</p>
-                      <p className="text-xs font-black text-white truncate mt-0.5">{userFaculty?.name || 'General Facilitation'}</p>
-                    </div>
-                    <div className="bg-white/5 p-2.5 rounded-2xl border border-white/5">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-white/50">Audit Entries</p>
-                      <p className="text-xs font-black text-emerald-400 mt-0.5">{userAuditLogs.length} Records</p>
-                    </div>
-                    <div className="bg-white/5 p-2.5 rounded-2xl border border-white/5">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-white/50">Passphrase</p>
-                      <p className="text-xs font-black text-indigo-300 mt-0.5 flex items-center gap-1">
-                        <Key size={11} /> SHA-256 Protected
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. Structured Information Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Contact & Authentication Card */}
-                  <div className="bg-gray-50 dark:bg-slate-900/40 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 space-y-3.5 shadow-xs">
-                    <div className="flex items-center justify-between border-b border-gray-200/60 dark:border-slate-700/60 pb-2.5">
-                      <span className="text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-2">
-                        <Mail size={14} className="text-indigo-600 dark:text-indigo-400" />
-                        <span>Contact & System Credentials</span>
-                      </span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-lg bg-gray-200/60 dark:bg-slate-800 text-gray-600 dark:text-gray-400">
-                        Verified
-                      </span>
-                    </div>
-
-                    <div className="space-y-3">
-                      <div>
-                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('emailAddressLabelText')}</p>
-                        <div className="flex items-center justify-between gap-2 mt-0.5">
-                          <a href={`mailto:${viewingUser.email}`} className="text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:underline truncate">
-                            {viewingUser.email}
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigator.clipboard.writeText(viewingUser.email);
-                              setCopiedId('email');
-                              setTimeout(() => setCopiedId(null), 2000);
-                            }}
-                            className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-md hover:bg-gray-200/50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                            title="Copy email"
-                          >
-                            {copiedId === 'email' ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3 pt-1 border-t border-gray-100 dark:border-slate-800">
-                        <div>
-                          <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('systemUsernameInputLabel')}</p>
-                          <p className="text-xs font-mono font-bold text-gray-800 dark:text-gray-200 mt-0.5">@{viewingUser.username}</p>
-                        </div>
-                        <div>
-                          <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Account ID</p>
-                          <p className="text-xs font-mono font-bold text-gray-800 dark:text-gray-200 truncate mt-0.5" title={viewingUser.id}>{viewingUser.id}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Security & Access Jurisdiction Card */}
-                  <div className="bg-gray-50 dark:bg-slate-900/40 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 space-y-3.5 shadow-xs">
-                    <div className="flex items-center justify-between border-b border-gray-200/60 dark:border-slate-700/60 pb-2.5">
-                      <span className="text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-2">
-                        <Shield size={14} className="text-emerald-600 dark:text-emerald-400" />
-                        <span>Jurisdiction & Operational Status</span>
-                      </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/40">
-                        Compliant
-                      </span>
-                    </div>
-
-                    <div className="space-y-3">
-                      <div>
-                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('assignedFacultyLabelText')}</p>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          <Building2 size={15} className="text-gray-400" />
-                          <p className="text-sm font-bold text-gray-900 dark:text-white">
-                            {userFaculty?.name || 'Medi-Bridge Central Facilitation'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3 pt-1 border-t border-gray-100 dark:border-slate-800">
-                        <div>
-                          <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Access Protocol</p>
-                          <p className="text-xs font-bold text-gray-800 dark:text-gray-200 mt-0.5">Role-Scoped RBAC</p>
-                        </div>
-                        <div>
-                          <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Status Standing</p>
-                          <p className={`text-xs font-bold mt-0.5 ${
-                            viewingUser.status === 'Active' ? 'text-emerald-600 dark:text-emerald-400' :
-                            viewingUser.status === 'Locked' ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'
-                          }`}>
-                            {formatStatus(viewingUser.status)}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 3. Role Capabilities & Permitted Modules Preview */}
-                <div className="bg-gray-50 dark:bg-slate-900/40 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 space-y-3 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-2">
-                      <VerifiedIcon size={14} className="text-indigo-600 dark:text-indigo-400" />
-                      <span>Authorized Enterprise Modules</span>
-                    </span>
-                    <span className="text-[10px] text-gray-400">
-                      Governed by <strong className="text-gray-700 dark:text-gray-200">{formatRoleName(viewingUser.role)}</strong>
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {SYSTEM_PAGES.map(page => {
-                      const hasAccess = viewingUser.role === 'Super Admin' || (Array.isArray(userRoleDef?.capabilities?.[page.id]) && userRoleDef.capabilities[page.id].length > 0);
-                      return (
-                        <span 
-                          key={page.id}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
-                            hasAccess 
-                              ? 'bg-white dark:bg-slate-800 text-gray-900 dark:text-white border-gray-200 dark:border-slate-700 shadow-xs' 
-                              : 'bg-transparent text-gray-400 dark:text-gray-600 border-dashed border-gray-200 dark:border-slate-800 opacity-60'
-                          }`}
-                        >
-                          {hasAccess ? (
-                            <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
-                          ) : (
-                            <XCircle size={13} className="text-gray-300 dark:text-gray-600 shrink-0" />
-                          )}
-                          <span>{page.label}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 4. Recent Audit History */}
-                <div className="bg-gray-50 dark:bg-slate-900/40 p-5 rounded-2xl border border-gray-100 dark:border-slate-800 space-y-3 shadow-xs">
-                  <div className="flex items-center justify-between border-b border-gray-200/60 dark:border-slate-700/60 pb-2.5">
-                    <h4 className="text-[11px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-widest flex items-center gap-2">
-                      <History size={14} className="text-indigo-600 dark:text-indigo-400" />
-                      <span>{t('recentActivityHeader')}</span>
-                    </h4>
-                    <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40">
-                      {userAuditLogs.length} Records Logged
-                    </span>
-                  </div>
-
-                  <div className="space-y-2 max-h-[220px] overflow-y-auto custom-scrollbar pr-1">
-                    {userAuditLogs.slice(0, 8).map(log => (
-                      <div key={log.id} className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700/80 flex items-start justify-between gap-3 shadow-xs">
-                        <div className="flex items-start gap-3 min-w-0">
-                          <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
-                            log.action === 'CREATE' ? 'bg-emerald-500' :
-                            log.action === 'UPDATE' ? 'bg-blue-500' :
-                            log.action === 'DELETE' ? 'bg-rose-500' :
-                            log.action === 'ACCOUNT_LOCK' ? 'bg-amber-500' : 'bg-indigo-500'
-                          }`} />
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-gray-900 dark:text-white leading-snug break-words">
-                              {log.details}
+                    {/* Profile Photo Dropzone & URL Uploader */}
+                    <div
+                      onDragOver={e => e.preventDefault()}
+                      onDrop={e => {
+                        e.preventDefault();
+                        const file = e.dataTransfer.files?.[0];
+                        if (file) processUserPhotoFile(file);
+                      }}
+                      className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/40 p-4 transition-colors hover:border-indigo-400 dark:hover:border-indigo-600"
+                    >
+                      <input
+                        ref={userAvatarInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
+                        onChange={handlePhotoUpload}
+                        disabled={isPhotoUploading}
+                        className="hidden"
+                      />
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                        <div className="flex items-center gap-3.5 shrink-0">
+                          <div className="relative w-16 h-16 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 overflow-hidden shadow-xs shrink-0">
+                            <img
+                              src={previewAvatar}
+                              alt={displayName}
+                              className="w-full h-full object-cover"
+                            />
+                            {isPhotoUploading && (
+                              <div className="absolute inset-0 bg-slate-900/70 flex items-center justify-center text-white">
+                                <Loader2 size={18} className="animate-spin" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="sm:hidden">
+                            <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                              {tr('User Profile Photo', 'Sawirka Profile-ka Isticmaalaha', 'الصورة الشخصية للمستخدم', 'የተጠቃሚ መገለጫ ፎቶ')}
                             </p>
-                            <div className="flex items-center gap-2 mt-1 text-[10px] text-gray-400 flex-wrap">
-                              <span className="font-mono">{log.timestamp}</span>
-                              <span>•</span>
-                              <span className="font-bold text-gray-600 dark:text-gray-300">{formatActionName(log.action)}</span>
-                              {log.affectedNode && (
-                                <>
-                                  <span>•</span>
-                                  <span className="italic text-gray-500">{log.affectedNode}</span>
-                                </>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              PNG, JPG, WEBP, SVG
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex-1 min-w-0 w-full space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="hidden sm:block">
+                              <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                                {tr('User Profile Photo', 'Sawirka Profile-ka Isticmaalaha', 'الصورة الشخصية للمستخدم', 'የተጠቃሚ መገለጫ ፎቶ')}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {tr(
+                                  'Drag & drop or upload PNG, JPG, WEBP, SVG (max 5MB), or paste an image URL.',
+                                  'Soo jiid ama dooro sawirka isticmaalaha (PNG, JPG, WEBP, SVG — ugu badnaan 5MB) ama geli URL.',
+                                  'اسحب وأفلت أو ارفع صورة (PNG أو JPG أو WEBP أو SVG بحد أقصى 5 ميجابايت) أو الصق رابطاً.',
+                                  'ምስል ይጎትቱ ወይም ይምረጡ (PNG, JPG, WEBP, SVG — ከ5MB ያልበለጠ) ወይም URL ያስገቡ።'
+                                )}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isPhotoUploading}
+                                onClick={() => userAvatarInputRef.current?.click()}
+                                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+                              >
+                                <Upload size={14} />
+                                <span>
+                                  {formData.avatarUrl
+                                    ? tr('Change Photo', 'Beddel Sawirka', 'تغيير الصورة', 'ፎቶ ቀይር')
+                                    : tr('Upload Photo', 'Soo Geli Sawir', 'رفع صورة', 'ፎቶ ስቀል')}
+                                </span>
+                              </button>
+                              {formData.avatarUrl && (
+                                <button
+                                  type="button"
+                                  onClick={handleRemovePhoto}
+                                  className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <Trash2 size={13} />
+                                  <span>{tr('Remove', 'Ka Saar', 'حذف', 'አስወግድ')}</span>
+                                </button>
                               )}
                             </div>
                           </div>
+
+                          <div className="relative">
+                            <ImageIcon size={14} className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                            <input
+                              type="text"
+                              value={(formData.avatarUrl || '').startsWith('data:') ? '' : (formData.avatarUrl || '')}
+                              onChange={e => {
+                                setPhotoError(null);
+                                setFormData(prev => ({ ...prev, avatarUrl: e.target.value }));
+                              }}
+                              placeholder={
+                                (formData.avatarUrl || '').startsWith('data:')
+                                  ? tr('Uploaded photo ready ✓ (paste URL to replace)', 'Sawirka isticmaalaha waa la soo geliyay ✓', 'تم رفع الصورة ✓ (الصق رابطاً للاستبدال)', 'ፎቶው ተሰቅሏል ✓ (ለመተካት URL ያስገቡ)')
+                                  : tr('Optional: paste image URL (https://...)', 'Ama halkan ku dheji URL-ka sawirka (https://...)', 'اختياري: الصق رابط الصورة (https://...)', 'አማራጭ፡ የምስል URL ያስገቡ (https://...)')
+                              }
+                              className={`w-full min-h-[38px] ${isRTL ? 'pr-9 pl-3' : 'pl-9 pr-3'} py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                            />
+                          </div>
+
+                          {photoError && (
+                            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+                              <AlertCircle size={13} className="shrink-0" />
+                              <span>{photoError}</span>
+                            </p>
+                          )}
                         </div>
-                        <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase shrink-0 ${
-                          log.action === 'CREATE' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30' :
-                          log.action === 'DELETE' ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/30' :
-                          log.action === 'ACCOUNT_LOCK' ? 'bg-amber-50 text-amber-600 dark:bg-amber-950/30' :
-                          'bg-blue-50 text-blue-600 dark:bg-blue-950/30'
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('fullNameInputLabel')} *
+                        </label>
+                        <div className="relative">
+                          <UserIcon size={15} className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                          <input
+                            type="text"
+                            required
+                            value={formData.fullName || ''}
+                            onChange={e => setFormData(prev => ({ ...prev, fullName: e.target.value }))}
+                            placeholder={t('fullNamePlaceholder')}
+                            className={`w-full min-h-[42px] ${isRTL ? 'pr-10 pl-3.5' : 'pl-10 pr-3.5'} py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('systemUsernameInputLabel')} *
+                        </label>
+                        <div className="relative">
+                          <span className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 font-mono text-sm font-semibold pointer-events-none`}>@</span>
+                          <input
+                            type="text"
+                            required
+                            dir="ltr"
+                            value={formData.username || ''}
+                            onChange={e => setFormData(prev => ({ ...prev, username: e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '') }))}
+                            placeholder={t('systemUsernamePlaceholder')}
+                            className={`w-full min-h-[42px] ${isRTL ? 'pr-9 pl-3.5 text-right' : 'pl-9 pr-3.5'} py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 2: Authentication & Contact Credentials */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <Key size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '2. Authentication & Contact Credentials',
+                          '2. Xiriirka & Aqoonsiga Galitaanka (Credentials)',
+                          '2. بيانات الاتصال والتحقق الأمني',
+                          '2. የመገኛ አድራሻ እና የመግቢያ መረጃ'
+                        )}
+                      </h4>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('institutionalEmailInputLabel')} *
+                        </label>
+                        <div className="relative">
+                          <Mail size={15} className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                          <input
+                            type="email"
+                            required
+                            value={formData.email || ''}
+                            onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                            placeholder={t('institutionalEmailPlaceholder')}
+                            className={`w-full min-h-[42px] ${isRTL ? 'pr-10 pl-3.5' : 'pl-10 pr-3.5'} py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                            {t('secretPassphraseInputLabel')} *
+                          </label>
+                          <span className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400 font-semibold">SHA-256</span>
+                        </div>
+                        <div className="relative">
+                          <Key size={15} className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                          <input
+                            type={showPassword ? 'text' : 'password'}
+                            required
+                            value={formData.password || ''}
+                            onChange={e => setFormData(prev => ({ ...prev, password: e.target.value }))}
+                            className={`w-full min-h-[42px] px-10 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword(!showPassword)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className={`absolute ${isRTL ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer rounded-lg`}
+                          >
+                            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 3: Role Assignment, Account Status & Jurisdiction */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <Shield size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '3. Role Permissions, Status & Jurisdiction',
+                          '3. Doorka, Xaaladda & Waaxda Shaqada',
+                          '3. الصلاحيات والحالة الوظيفية والنطاق الإداري',
+                          '3. ሚና፣ የመለያ ሁኔታ እና የክፍል ኃላፊነት'
+                        )}
+                      </h4>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('roleAssignmentInputLabel')} *
+                        </label>
+                        <select
+                          value={formData.role || ''}
+                          onChange={e => setFormData(prev => ({ ...prev, role: e.target.value as SystemUser['role'], assignedFacultyId: '' }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          {roleDefinitions.map(r => (
+                            <option key={r.id || r.name} value={r.name}>
+                              {formatRoleName(r.name)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('accountRegistryStatusInputLabel')} *
+                        </label>
+                        <select
+                          value={formData.status || 'Active'}
+                          onChange={e => setFormData(prev => ({ ...prev, status: e.target.value as SystemUser['status'] }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <option value="Active">{t('statusActiveOperationalOption')}</option>
+                          <option value="Locked">{t('statusLockedSuspendedOption')}</option>
+                          <option value="Disabled">{t('statusDisabledExpungedOption')}</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('assignedFacultyJurisdictionHeader')}
+                        </label>
+                        <select
+                          value={formData.assignedFacultyId || ''}
+                          onChange={e => setFormData(prev => ({ ...prev, assignedFacultyId: e.target.value }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <option value="">{t('selectFacultyOptionPrompt')}</option>
+                          {faculties.map(f => (
+                            <option key={f.id} value={f.id}>
+                              {f.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400">
+                      <ShieldCheck size={16} className="text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                      <p className="leading-relaxed">
+                        {tr(
+                          'All credential modifications and privilege assignments are logged in immutable Security Audit records.',
+                          'Dhammaan wax-ka-beddelka xogta isticmaalaha waxaa lagu diiwaangeliyaa History Actions si waafaqsan amniga & PHI.',
+                          'يتم تسجيل جميع تعديلات بيانات الاعتماد والصلاحيات في سجلات التدقيق الأمني غير القابلة للتعديل.',
+                          'ሁሉም የመለያ ማሻሻያዎች እና የፈቃድ ለውጦች በማይለወጥ የደህንነት ኦዲት መዝገብ ውስጥ ይመዘገባሉ።'
+                        )}
+                      </p>
+                    </div>
+                  </section>
+                </div>
+
+                {/* Sticky Modal Footer */}
+                <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                  <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">
+                    {tr('* Required user registry fields', '* Meelaha xiddigta leh waa khasab', '* الحقول المحددة مطلوبة', '* ኮከብ ያላቸው መስኮች አስፈላጊ ናቸው')}
+                  </span>
+                  <div className="flex items-center justify-end gap-2.5 w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={closeUserModal}
+                      className="min-h-[42px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                    >
+                      {t('abortBtnLabel')}
+                    </button>
+                    <button
+                      type="submit"
+                      className="min-h-[42px] px-6 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Save size={15} />
+                      <span>{t('commitRegistryBtnLabel')}</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })(), document.body)}
+
+      {/* USER PROFILE VIEW MODAL (Portaled over Header & Sidebar) */}
+      {viewingUser && typeof document !== 'undefined' && createPortal((() => {
+        const userAuditLogs = auditLogs.filter(log => log.userId === viewingUser.id || log.username === viewingUser.username);
+        const userRoleDef = roleDefinitions.find(r => r.name === viewingUser.role);
+        const userFaculty = faculties.find(f => f.id === viewingUser.assignedFacultyId);
+        const avatarSrc = viewingUser.avatarUrl && !viewingUser.avatarUrl.includes('picsum.photos')
+          ? viewingUser.avatarUrl
+          : getInitialsAvatar(viewingUser.fullName);
+
+        return (
+          <div
+            dir={isRTL ? 'rtl' : 'ltr'}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6"
+            onClick={() => setViewingUser(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="user-view-modal-title"
+              className={`bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full max-h-[94dvh] sm:max-h-[90vh] shadow-2xl flex flex-col overflow-hidden ${isRTL ? 'text-right' : 'text-left'}`}
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Sticky Executive Header */}
+              <div className="shrink-0 bg-slate-900 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-white/15 bg-slate-800 overflow-hidden shrink-0 shadow-md">
+                    <img
+                      src={avatarSrc}
+                      alt={viewingUser.fullName}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300">
+                      <span className={
+                        viewingUser.status === 'Active' ? 'text-emerald-300 font-semibold' :
+                        viewingUser.status === 'Locked' ? 'text-amber-300 font-semibold' :
+                        'text-rose-300 font-semibold'
+                      }>
+                        {formatStatus(viewingUser.status)}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate max-w-[180px] text-indigo-300 font-semibold">
+                        {formatRoleName(viewingUser.role)}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums text-slate-300">
+                        {userAuditLogs.length} {tr('Logs', 'Diiwaan', 'سجلات', 'መዝገቦች')}
+                      </span>
+                    </div>
+                    <h3
+                      id="user-view-modal-title"
+                      className="text-base sm:text-xl font-bold text-white tracking-tight truncate mt-0.5 flex items-center gap-2"
+                    >
+                      <span className="truncate">{viewingUser.fullName}</span>
+                      {viewingUser.role === 'Super Admin' && (
+                        <VerifiedIcon size={16} className="text-indigo-400 shrink-0" />
+                      )}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-0.5">
+                      <span dir="ltr" className="font-mono text-slate-300">@{viewingUser.username}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(viewingUser.username);
+                          setCopiedId('username');
+                          setTimeout(() => setCopiedId(null), 2000);
+                        }}
+                        className="text-slate-400 hover:text-white p-0.5 rounded transition-colors cursor-pointer"
+                        title="Copy username"
+                      >
+                        {copiedId === 'username' ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                      </button>
+                      <span aria-hidden="true">·</span>
+                      <span dir="ltr" className="font-mono text-[11px]">ID: {viewingUser.id.slice(0, 8)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setViewingUser(null)}
+                  aria-label={t('closeInspectionBtnLabel') || 'Close'}
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors shrink-0 cursor-pointer"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Scrollable Dossier Content */}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/70 dark:bg-slate-950/40">
+                {/* 1. Identity, Credentials & Jurisdiction */}
+                <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <UserIcon size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '1. Account Credentials & Jurisdiction',
+                          '1. Aqoonsiga, Xiriirka & Waaxda Shaqada',
+                          '1. بيانات الحساب والنطاق الإداري',
+                          '1. የመለያ መረጃ እና የስራ ክፍል'
+                        )}
+                      </h4>
+                    </div>
+                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <ShieldCheck size={14} />
+                      <span>{tr('HIPAA Secured', 'Amni Sugan', 'متوافق أمنياً', 'ደህንነቱ የተጠበቀ')}</span>
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {t('emailAddressLabelText')}
+                      </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <a
+                          href={`mailto:${viewingUser.email}`}
+                          className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline truncate"
+                        >
+                          {viewingUser.email}
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(viewingUser.email);
+                            setCopiedId('email');
+                            setTimeout(() => setCopiedId(null), 2000);
+                          }}
+                          className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded transition-colors cursor-pointer shrink-0"
+                          title="Copy email"
+                        >
+                          {copiedId === 'email' ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {t('assignedRoleLabelText')}
+                      </span>
+                      <span className="text-sm font-bold text-slate-900 dark:text-white block truncate">
+                        {formatRoleName(viewingUser.role)}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {t('assignedFacultyLabelText')}
+                      </span>
+                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-200 block truncate">
+                        {userFaculty?.name || tr('Central Facilitation', 'Xarunta Guud', 'التنسيق المركزي', 'ዋና ማስተባበሪያ')}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {t('systemUsernameInputLabel')}
+                      </span>
+                      <span dir="ltr" className="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 block">
+                        @{viewingUser.username}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {tr('Status Standing', 'Xaaladda Akoonka', 'حالة الحساب', 'የመለያ ሁኔታ')}
+                      </span>
+                      <span className={`text-xs font-bold block ${
+                        viewingUser.status === 'Active' ? 'text-emerald-600 dark:text-emerald-400' :
+                        viewingUser.status === 'Locked' ? 'text-amber-600 dark:text-amber-400' :
+                        'text-rose-600 dark:text-rose-400'
+                      }`}>
+                        {formatStatus(viewingUser.status)}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {tr('Account ID', 'Lambarka Aqoonsiga', 'معرف الحساب', 'የመለያ ቁጥር')}
+                      </span>
+                      <span dir="ltr" className="text-xs font-mono text-slate-700 dark:text-slate-300 truncate block" title={viewingUser.id}>
+                        {viewingUser.id}
+                      </span>
+                    </div>
+                  </div>
+                </section>
+
+                {/* 2. Authorized Enterprise Modules */}
+                <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <VerifiedIcon size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '2. Authorized System Modules',
+                          '2. Qeybaha Nidaamka ee u Oggol',
+                          '2. وحدات النظام المصرح بها',
+                          '2. የተፈቀዱ የሲስተም ክፍሎች'
+                        )}
+                      </h4>
+                    </div>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      {formatRoleName(viewingUser.role)}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                    {SYSTEM_PAGES.map(page => {
+                      const hasAccess = viewingUser.role === 'Super Admin' || (Array.isArray(userRoleDef?.capabilities?.[page.id]) && userRoleDef.capabilities[page.id].length > 0);
+                      return (
+                        <div
+                          key={page.id}
+                          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold ${
+                            hasAccess
+                              ? 'bg-slate-50 dark:bg-slate-800/70 text-slate-900 dark:text-white border-slate-200 dark:border-slate-700'
+                              : 'bg-transparent text-slate-400 dark:text-slate-600 border-dashed border-slate-200 dark:border-slate-800'
+                          }`}
+                        >
+                          {hasAccess ? (
+                            <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />
+                          ) : (
+                            <XCircle size={14} className="text-slate-300 dark:text-slate-700 shrink-0" />
+                          )}
+                          <span className="truncate">{getLocalizedPageLabel(page.id, page.label)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {/* 3. Recent Audit History */}
+                <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3.5">
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <History size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {t('recentActivityHeader')}
+                      </h4>
+                    </div>
+                    <span className="text-xs font-mono tabular-nums font-semibold text-indigo-600 dark:text-indigo-400">
+                      {userAuditLogs.length} {tr('Records', 'Diiwaan', 'سجل', 'መዝገቦች')}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[220px] overflow-y-auto custom-scrollbar">
+                    {userAuditLogs.slice(0, 8).map(log => (
+                      <div key={log.id} className="py-2.5 flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-900 dark:text-white leading-snug break-words">
+                            {log.details}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-400">
+                            <span dir="ltr" className="font-mono tabular-nums">{log.timestamp}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-medium text-slate-600 dark:text-slate-300">{formatActionName(log.action)}</span>
+                            {log.affectedNode && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-slate-500 dark:text-slate-400">{log.affectedNode}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <span className={`text-[10px] font-mono font-bold uppercase shrink-0 ${
+                          log.action === 'CREATE' ? 'text-emerald-600 dark:text-emerald-400' :
+                          log.action === 'DELETE' ? 'text-rose-600 dark:text-rose-400' :
+                          log.action === 'ACCOUNT_LOCK' ? 'text-amber-600 dark:text-amber-400' :
+                          'text-indigo-600 dark:text-indigo-400'
                         }`}>
                           {log.action}
                         </span>
@@ -2122,62 +2296,67 @@ export const Management = () => {
                     ))}
 
                     {userAuditLogs.length === 0 && (
-                      <div className="text-center py-6 text-xs text-gray-400 italic bg-white dark:bg-slate-800 rounded-xl border border-dashed border-gray-200 dark:border-slate-700">
+                      <p className="py-6 text-center text-xs text-slate-400">
                         {t('noRecentActivityMsg')}
-                      </div>
+                      </p>
                     )}
                   </div>
-                </div>
+                </section>
+              </div>
 
-                {/* 5. Bottom Action Controls */}
-                <div className={`pt-4 border-t border-gray-100 dark:border-slate-700/80 flex flex-col sm:flex-row items-center justify-between gap-3 ${isRTL ? 'sm:flex-row-reverse' : ''}`}>
-                  <Button 
-                    variant="secondary" 
-                    onClick={() => {
-                      const newStatus = viewingUser.status === 'Locked' ? 'Active' : 'Locked';
-                      updateSystemUser({ ...viewingUser, status: newStatus });
-                      logAction(
-                        newStatus === 'Locked' ? 'ACCOUNT_LOCK' : 'UPDATE', 
-                        'User', 
-                        `${newStatus === 'Locked' ? 'Locked' : 'Unlocked'} user: ${viewingUser.username}`, 
-                        'Management -> Users'
-                      );
-                      setViewingUser({ ...viewingUser, status: newStatus });
-                    }} 
-                    className={`w-full sm:w-auto rounded-2xl px-6 h-11 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                      viewingUser.status === 'Locked' 
-                        ? 'text-emerald-600 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/30 dark:hover:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-800/40' 
-                        : 'text-amber-600 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/30 dark:hover:bg-amber-900/40 border border-amber-200 dark:border-amber-800/40'
-                    }`}
+              {/* Sticky Footer */}
+              <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const newStatus = viewingUser.status === 'Locked' ? 'Active' : 'Locked';
+                    updateSystemUser({ ...viewingUser, status: newStatus });
+                    logAction(
+                      newStatus === 'Locked' ? 'ACCOUNT_LOCK' : 'UPDATE',
+                      'User',
+                      `${newStatus === 'Locked' ? 'Locked' : 'Unlocked'} user: ${viewingUser.username}`,
+                      'Management -> Users'
+                    );
+                    setViewingUser({ ...viewingUser, status: newStatus });
+                  }}
+                  className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer border ${
+                    viewingUser.status === 'Locked'
+                      ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 border-emerald-200 dark:border-emerald-800/60'
+                      : 'text-amber-700 dark:text-amber-300 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 border-amber-200 dark:border-amber-800/60'
+                  }`}
+                >
+                  {viewingUser.status === 'Locked' ? <Unlock size={14} /> : <Lock size={14} />}
+                  <span>{viewingUser.status === 'Locked' ? t('unlockAccountBtnLabel') : t('lockAccountBtnLabel')}</span>
+                </button>
+
+                <div className="flex items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setViewingUser(null)}
+                    className="flex-1 sm:flex-initial min-h-[40px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                   >
-                    {viewingUser.status === 'Locked' ? <Unlock size={15} /> : <Lock size={15} />}
-                    <span>{viewingUser.status === 'Locked' ? t('unlockAccountBtnLabel') : t('lockAccountBtnLabel')}</span>
-                  </Button>
-
-                  <div className="flex items-center gap-2.5 w-full sm:w-auto">
-                    <Button 
-                      variant="secondary" 
-                      onClick={() => setViewingUser(null)} 
-                      className="flex-1 sm:flex-initial rounded-2xl px-7 h-11 text-xs font-black uppercase tracking-wider border border-gray-200 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-700 transition-all cursor-pointer"
+                    {t('closeInspectionBtnLabel')}
+                  </button>
+                  {canUpdateUsers && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        const target = viewingUser;
+                        setViewingUser(null);
+                        handleOpenEdit(e, target);
+                      }}
+                      className="flex-1 sm:flex-initial min-h-[40px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      {t('closeInspectionBtnLabel')}
-                    </Button>
-                    <Button 
-                      onClick={(e) => { 
-                        setViewingUser(null); 
-                        handleOpenEdit(e as any, viewingUser); 
-                      }} 
-                      className="flex-1 sm:flex-initial rounded-2xl px-8 h-11 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
-                    >
-                      <Pencil size={15} />
+                      <Pencil size={14} />
                       <span>{t('editUserBtnLabel')}</span>
-                    </Button>
-                  </div>
+                    </button>
+                  )}
                 </div>
               </div>
-            );
-         })()}
-      </Modal>
+            </div>
+          </div>
+        );
+      })(), document.body)}
 
       {/* LOG VIEWING MODAL */}
       <Modal isOpen={!!viewingLog} onClose={() => setViewingLog(null)} title={t('deepAuditLogModalTitle')}>

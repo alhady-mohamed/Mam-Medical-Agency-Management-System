@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useData } from '../services/dataService';
 import { HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { Transaction, Student, Instructor, SystemUser, AccountingPeriod, PaymentIntegration } from '../types';
@@ -14,7 +15,7 @@ import {
   Calendar, Filter, FileBadge, FileText, Printer,
   ChevronDown, PieChart as PieChartIcon, FileArchive, 
   ArrowRight, Landmark as SchoolIcon, ShieldCheck,
-  ShieldAlert,
+  ShieldAlert, X, Copy,
   FileDown, BookOpen, PackageOpen, FolderLock,
   LayoutDashboard, ListOrdered, GraduationCap,
   DollarSign,
@@ -118,6 +119,9 @@ export const Finance = () => {
   const [activeView, setActiveView] = useState<FinanceTab>(allowedTabs[0] || 'Overview');
   
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [viewingTransaction, setViewingTransaction] = useState<Transaction | null>(null);
+  const [copiedTxId, setCopiedTxId] = useState<string | null>(null);
+  const [txFormError, setTxFormError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategoryFilter, setActiveCategoryFilter] = useState<'All' | string>('All');
   const [draftId, setDraftId] = useState('');
@@ -152,11 +156,47 @@ export const Finance = () => {
   }, [financeSettings]);
 
   const initialFormData: Partial<Transaction> = {
-    date: new Date().toISOString().split('T')[0], description: '', amount: 0, totalAmount: 0, balance: 0,
-    type: 'Income', category: 'Consultation & Referral', relatedName: '', personId: '', paymentMethod: 'Cash', reference: '', status: 'Settled'
+    date: new Date().toISOString().split('T')[0],
+    description: '',
+    amount: 0,
+    totalAmount: 0,
+    balance: 0,
+    type: 'Income',
+    category: 'Consultation & Referral',
+    relatedName: '',
+    personId: '',
+    paymentMethod: 'Cash',
+    reference: '',
+    status: 'Settled',
+    agencyIntakeFee: 0,
+    doctorReviewFee: 0,
+    translationFee: 0,
+    adminOverheadFee: 0
   };
 
   const [formData, setFormData] = useState<Partial<Transaction>>(initialFormData);
+
+  const closePaymentModal = () => {
+    setIsModalOpen(false);
+    setTxFormError(null);
+  };
+
+  useEffect(() => {
+    if (!isModalOpen && !viewingTransaction && !isClosingModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (viewingTransaction) {
+          setViewingTransaction(null);
+        } else if (isModalOpen) {
+          closePaymentModal();
+        } else if (isClosingModalOpen) {
+          setIsClosingModalOpen(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isModalOpen, viewingTransaction, isClosingModalOpen]);
 
   // Auto-Update Category when Type changes (only if current category doesn't belong to the new type)
   useEffect(() => {
@@ -288,6 +328,10 @@ export const Finance = () => {
       case 'Cash': return t('methodCash');
       case 'Bank Transfer': return t('methodBankTransfer');
       case 'Mobile Money': return t('methodMobileMoney');
+      case 'Zaad': return 'Zaad Mobile Money';
+      case 'e-Dahab': return 'e-Dahab Mobile Money';
+      case 'M-Pesa': return 'M-Pesa Mobile Money';
+      case 'Credit Card': return tr('Card / Visa / MasterCard', 'Kaarka Bangiga (Card)', 'بطاقة ائتمان', 'ክሬዲት ካርድ');
       case 'Check':
       case 'Cheque': return t('methodCheque');
       default: return method;
@@ -687,11 +731,32 @@ export const Finance = () => {
     }
   };
 
-  const handleGrossAmountChange = (val: number) => { 
-    setFormData(prev => ({ ...prev, totalAmount: val, balance: Math.max(0, val - (prev.amount || 0)) })); 
+  const handleGrossAmountChange = (val: number) => {
+    setFormData(prev => ({ ...prev, totalAmount: val, balance: Math.max(0, val - (prev.amount || 0)) }));
   };
-  const handlePaidAmountChange = (val: number) => { 
-    setFormData(prev => ({ ...prev, amount: val, balance: Math.max(0, (prev.totalAmount || 0) - val) })); 
+  const handlePaidAmountChange = (val: number) => {
+    setFormData(prev => ({ ...prev, amount: val, balance: Math.max(0, (prev.totalAmount || 0) - val) }));
+  };
+  const handleItemizedFeeChange = (
+    field: 'agencyIntakeFee' | 'doctorReviewFee' | 'translationFee' | 'adminOverheadFee',
+    val: number
+  ) => {
+    setFormData(prev => {
+      const next = { ...prev, [field]: Math.max(0, val) };
+      const sum =
+        (Number(next.agencyIntakeFee) || 0) +
+        (Number(next.doctorReviewFee) || 0) +
+        (Number(next.translationFee) || 0) +
+        (Number(next.adminOverheadFee) || 0);
+      const nextTotal = sum > 0 ? sum : (Number(prev.totalAmount) || 0);
+      const nextPaid = prev.amount && prev.amount > 0 && prev.amount === prev.totalAmount ? nextTotal : (Number(prev.amount) || 0);
+      return {
+        ...next,
+        totalAmount: nextTotal,
+        amount: nextPaid,
+        balance: Math.max(0, nextTotal - nextPaid)
+      };
+    });
   };
 
   const generateProfessionalReceipt = (t: Partial<Transaction>, receiptId: string) => {
@@ -738,30 +803,55 @@ export const Finance = () => {
   };
 
   const handleSaveTransaction = (printReceipt: boolean = false) => {
-    if (!formData.description) {
-      alert(isRTL ? 'يرجى تقديم وصف للمعاملة أو اختيار الطرف المعني.' : 'Please provide a description or select an entity.');
+    setTxFormError(null);
+    if (!formData.description || !formData.description.trim()) {
+      setTxFormError(
+        tr(
+          'Please enter a transaction description or select a client/staff member.',
+          'Fadlan geli faahfaahinta lacag-bixinta ama dooro qofka ay khusayso.',
+          'يرجى إدخال وصف المعاملة أو اختيار العميل/الموظف.',
+          'እባክዎ የግብይት መግለጫ ያስገቡ ወይም ሰው ይምረጡ።'
+        )
+      );
       return;
     }
 
     const finalAmount = Number(formData.amount) || 0;
     const finalTotal = Number(formData.totalAmount) || finalAmount;
     const finalBalance = Math.max(0, finalTotal - finalAmount);
+    const txType = (formData.type as 'Income' | 'Expense' | 'Payroll') || 'Income';
+    const hasItemizedFees =
+      txType === 'Income' &&
+      ((Number(formData.agencyIntakeFee) || 0) > 0 ||
+        (Number(formData.doctorReviewFee) || 0) > 0 ||
+        (Number(formData.translationFee) || 0) > 0 ||
+        (Number(formData.adminOverheadFee) || 0) > 0);
 
     const newTx: Transaction = {
       id: draftId || ('REC-' + Math.random().toString(36).substr(2, 6).toUpperCase()),
       date: formData.date || new Date().toISOString().split('T')[0],
-      description: formData.description,
+      description: formData.description.trim(),
       amount: finalAmount,
       totalAmount: finalTotal,
       balance: finalBalance,
-      type: (formData.type as 'Income' | 'Expense' | 'Payroll') || 'Income',
-      category: formData.category || (formData.type === 'Income' ? 'Tuition' : formData.type === 'Expense' ? 'Maintenance' : 'Salary'),
-      relatedName: formData.relatedName || (isRTL ? 'جهة عامة' : 'General Entity'),
+      type: txType,
+      category: formData.category || (txType === 'Income' ? 'Consultation & Referral' : txType === 'Expense' ? 'Maintenance' : 'Salary'),
+      relatedName: (formData.relatedName || '').trim() || tr('General Entity', 'Hay\'ad Guud', 'جهة عامة', 'አጠቃላይ አካል'),
       personId: formData.personId || '',
-      paymentMethod: (formData.paymentMethod as any) || 'Cash',
-      reference: formData.reference || draftId,
-      status: finalBalance <= 0 ? 'Settled' : (finalAmount === 0 ? 'Pending' : 'Settled'),
+      accountingClassification:
+        txType === 'Income' ? 'Accounts Receivable' : txType === 'Payroll' ? 'Payroll Payable' : 'Accounts Payable',
+      paymentMethod: (formData.paymentMethod as Transaction['paymentMethod']) || 'Cash',
+      reference: (formData.reference || '').trim() || draftId,
+      status: formData.status || (finalBalance <= 0 ? 'Settled' : 'Pending'),
       isArchived: false,
+      ...(hasItemizedFees
+        ? {
+            agencyIntakeFee: Number(formData.agencyIntakeFee) || 0,
+            doctorReviewFee: Number(formData.doctorReviewFee) || 0,
+            translationFee: Number(formData.translationFee) || 0,
+            adminOverheadFee: Number(formData.adminOverheadFee) || 0
+          }
+        : {})
     };
 
     addTransaction(newTx);
@@ -771,7 +861,8 @@ export const Finance = () => {
     if (printReceipt) {
       generateProfessionalReceipt(newTx, newTx.id);
     }
-    setIsModalOpen(false);
+    closePaymentModal();
+    setViewingTransaction(newTx);
   };
 
   const generateTransactionReceipt = (t: Transaction) => generateProfessionalReceipt(t, t.id);
@@ -1464,13 +1555,17 @@ export const Finance = () => {
                 {overviewTelemetry.recentTransactions.length > 0 ? overviewTelemetry.recentTransactions.map((tx) => {
                   const isIncome = tx.type === 'Income';
                   return (
-                    <div key={tx.id} className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-900/30 -mx-2 px-2 rounded-xl transition-colors">
+                    <div
+                      key={tx.id}
+                      onClick={() => setViewingTransaction(tx)}
+                      className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-900/30 -mx-2 px-2 rounded-xl transition-colors cursor-pointer group"
+                    >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className={`p-2 rounded-xl shrink-0 ${isIncome ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400'}`}>
                           {isIncome ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
+                          <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate transition-colors">
                             {tx.relatedName || tx.description}
                           </p>
                           <div className="flex items-center gap-2 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
@@ -1499,6 +1594,14 @@ export const Finance = () => {
                         <div className={`text-xs sm:text-sm font-black tabular-nums ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                           {formatCurrency(tx.amount, isIncome ? '+' : '-')}
                         </div>
+                        <button
+                          type="button"
+                          onClick={e => { e.stopPropagation(); setViewingTransaction(tx); }}
+                          aria-label={tr('View transaction', 'Eeg macaamilka', 'عرض المعاملة', 'ግብይት ይመልከቱ')}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                        >
+                          <Eye size={14} />
+                        </button>
                       </div>
                     </div>
                   );
@@ -1515,37 +1618,80 @@ export const Finance = () => {
 
       {/* Payment List Tab */}
       {activeView === 'Payment List' && (
-        <div className="space-y-8 animate-in slide-in-from-bottom-8 duration-500">
-          <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
-            <div className="flex items-center gap-4">
-              <div className="p-3 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-2xl shadow-inner shrink-0">
-                <ListOrdered size={24} />
+        <div className="space-y-6 animate-in slide-in-from-bottom-8 duration-500">
+          <div className="bg-white dark:bg-slate-800 p-4 sm:p-5 lg:p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <div className="w-11 h-11 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/15 flex items-center justify-center shrink-0">
+                <ListOrdered size={20} />
               </div>
-              <div>
-                <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">{t('transactionRegistry')}</h3>
-                <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest">{t('completeFinancialHistory')}</p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight truncate">
+                    {t('transactionRegistry')}
+                  </h3>
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 tabular-nums shrink-0">
+                    {t('recordsCountBadge').replace('{n}', filteredLedger.length.toString())}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  {t('completeFinancialHistory')}
+                </p>
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full xl:w-auto">
-              <div className="relative group w-full sm:w-72">
-                <Search className={`absolute ${isRTL ? 'right-4' : 'left-4'} top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-500 transition-colors`} size={16} />
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
+              <div className="relative group w-full sm:w-64 xl:w-72">
+                <Search className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-500 transition-colors pointer-events-none`} size={16} />
                 <input 
                   type="text" 
                   placeholder={t('searchTransactionsPlaceholder')} 
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className={`w-full ${isRTL ? 'pr-11 pl-4' : 'pl-11 pr-4'} py-3 bg-gray-50 dark:bg-slate-900/50 rounded-2xl border border-gray-200 dark:border-slate-700 text-sm font-bold focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all`}
+                  className={`w-full min-h-[42px] ${isRTL ? 'pr-10 pl-9' : 'pl-10 pr-9'} py-2 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all`}
                 />
+                {searchTerm && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchTerm('')}
+                    aria-label="Clear search"
+                    className={`absolute ${isRTL ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer`}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
-              <div className="flex items-center bg-gray-50 dark:bg-slate-900/50 p-1.5 rounded-2xl border border-gray-100 dark:border-slate-800">
-                <button onClick={() => setActiveCategoryFilter('All')} className={`px-4 py-2 rounded-xl text-xs font-black tracking-wide transition-all ${activeCategoryFilter === 'All' ? 'bg-white dark:bg-slate-800 text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}>
+              <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/80 min-h-[42px] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveCategoryFilter('All')}
+                  className={`min-h-[32px] px-3.5 py-1.5 rounded-lg text-xs font-bold tracking-wide transition-all cursor-pointer whitespace-nowrap ${
+                    activeCategoryFilter === 'All'
+                      ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                  }`}
+                >
                   {t('filterAll')}
                 </button>
-                <button onClick={() => setActiveCategoryFilter('Income')} className={`px-4 py-2 rounded-xl text-xs font-black tracking-wide transition-all ${activeCategoryFilter === 'Income' ? 'bg-white dark:bg-slate-800 text-emerald-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}>
+                <button
+                  type="button"
+                  onClick={() => setActiveCategoryFilter('Income')}
+                  className={`min-h-[32px] px-3.5 py-1.5 rounded-lg text-xs font-bold tracking-wide transition-all cursor-pointer whitespace-nowrap ${
+                    activeCategoryFilter === 'Income'
+                      ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                  }`}
+                >
                   {t('filterIncome')}
                 </button>
-                <button onClick={() => setActiveCategoryFilter('Expense')} className={`px-4 py-2 rounded-xl text-xs font-black tracking-wide transition-all ${activeCategoryFilter === 'Expense' ? 'bg-white dark:bg-slate-800 text-rose-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}>
+                <button
+                  type="button"
+                  onClick={() => setActiveCategoryFilter('Expense')}
+                  className={`min-h-[32px] px-3.5 py-1.5 rounded-lg text-xs font-bold tracking-wide transition-all cursor-pointer whitespace-nowrap ${
+                    activeCategoryFilter === 'Expense'
+                      ? 'bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                  }`}
+                >
                   {t('filterExpense')}
                 </button>
               </div>
@@ -1568,9 +1714,13 @@ export const Finance = () => {
                   {filteredLedger
                     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
                     .map(tItem => (
-                    <tr key={tItem.id} className="hover:bg-gray-50/50 dark:hover:bg-slate-700/30 transition-colors group">
+                    <tr
+                      key={tItem.id}
+                      onClick={() => setViewingTransaction(tItem)}
+                      className="hover:bg-gray-50/70 dark:hover:bg-slate-700/30 transition-colors group cursor-pointer"
+                    >
                       <td className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'}`}>
-                        <div className="font-mono text-xs font-bold text-gray-900 dark:text-white" dir="ltr">{tItem.id.substring(0, 8)}</div>
+                        <div className="font-mono text-xs font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors" dir="ltr">{tItem.id.substring(0, 8)}</div>
                         <div className="text-[10px] font-bold text-gray-400 mt-0.5">{tItem.date}</div>
                       </td>
                       <td className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'}`}>
@@ -1588,12 +1738,20 @@ export const Finance = () => {
                       <td className={`px-6 py-4 text-sm font-black tabular-nums ${isRTL ? 'text-left' : 'text-right'} ${tItem.type === 'Income' ? 'text-emerald-600' : 'text-rose-600'}`}>
                         {formatCurrency(tItem.amount, tItem.type === 'Income' ? '+' : '-')}
                       </td>
-                      <td className={`px-6 py-4 ${isRTL ? 'text-left' : 'text-right'}`}>
-                        <div className={`flex items-center ${isRTL ? 'justify-start' : 'justify-end'} gap-2 opacity-0 group-hover:opacity-100 transition-opacity`}>
-                          <button onClick={() => generateTransactionReceipt(tItem)} className="p-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 hover:bg-indigo-100 rounded-xl transition-colors" title="Print Receipt">
+                      <td className={`px-6 py-4 ${isRTL ? 'text-left' : 'text-right'}`} onClick={e => e.stopPropagation()}>
+                        <div className={`flex items-center ${isRTL ? 'justify-start' : 'justify-end'} gap-1.5`}>
+                          <button
+                            type="button"
+                            onClick={() => setViewingTransaction(tItem)}
+                            className="p-2 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300 rounded-xl transition-colors cursor-pointer"
+                            title={tr('View Transaction Details', 'Eeg Faahfaahinta Macaamilka', 'عرض تفاصيل المعاملة', 'የግብይት ዝርዝር ይመልከቱ')}
+                          >
+                            <Eye size={16} />
+                          </button>
+                          <button type="button" onClick={() => generateTransactionReceipt(tItem)} className="p-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 hover:bg-indigo-100 rounded-xl transition-colors cursor-pointer" title="Print Receipt">
                             <Printer size={16} />
                           </button>
-                          <button onClick={() => { if(window.confirm(t('deleteTransactionConfirm'))) deleteTransaction(tItem.id); }} className="p-2 bg-rose-50 dark:bg-rose-900/30 text-rose-600 hover:bg-rose-100 rounded-xl transition-colors" title="Delete Record">
+                          <button type="button" onClick={() => { if(window.confirm(t('deleteTransactionConfirm'))) deleteTransaction(tItem.id); }} className="p-2 bg-rose-50 dark:bg-rose-900/30 text-rose-600 hover:bg-rose-100 rounded-xl transition-colors cursor-pointer" title="Delete Record">
                             <Trash2 size={16} />
                           </button>
                         </div>
@@ -2003,11 +2161,15 @@ export const Finance = () => {
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
                       {personFinancials.filteredHistory.map(tItem => (
-                        <tr key={tItem.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
+                        <tr
+                          key={tItem.id}
+                          onClick={() => setViewingTransaction(tItem)}
+                          className="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors cursor-pointer group"
+                        >
                           <td className={`px-5 py-3.5 text-xs font-mono font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums ${isRTL ? 'text-right' : 'text-left'}`}>
                             {tItem.date}
                           </td>
-                          <td className={`px-4 py-3.5 text-xs font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap ${isRTL ? 'text-right' : 'text-left'}`}>
+                          <td className={`px-4 py-3.5 text-xs font-mono text-slate-500 dark:text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 whitespace-nowrap ${isRTL ? 'text-right' : 'text-left'}`}>
                             {tItem.reference || tItem.id}
                           </td>
                           <td className={`px-4 py-3.5 ${isRTL ? 'text-right' : 'text-left'}`}>
@@ -2033,15 +2195,25 @@ export const Finance = () => {
                           <td className={`px-4 py-3.5 text-xs font-bold tabular-nums whitespace-nowrap ${isRTL ? 'text-left' : 'text-right'} ${tItem.type === 'Income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                             {formatCurrency(tItem.amount, tItem.type === 'Income' ? '+' : '-')}
                           </td>
-                          <td className="px-4 py-3.5 text-center">
-                            <button
-                              type="button"
-                              onClick={() => generateTransactionReceipt(tItem)}
-                              title={tr('Download Receipt PDF', 'Soo Degso Rasiidh PDF', 'تحميل الإيصال', 'ደረሰኝ አውርድ')}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                            >
-                              <Printer size={14} />
-                            </button>
+                          <td className="px-4 py-3.5 text-center" onClick={e => e.stopPropagation()}>
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setViewingTransaction(tItem)}
+                                title={tr('View Transaction', 'Eeg Macaamilka', 'عرض المعاملة', 'ግብይት ይመልከቱ')}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                              >
+                                <Eye size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => generateTransactionReceipt(tItem)}
+                                title={tr('Download Receipt PDF', 'Soo Degso Rasiidh PDF', 'تحميل الإيصال', 'ደረሰኝ አውርድ')}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                              >
+                                <Printer size={14} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -2439,181 +2611,752 @@ export const Finance = () => {
         </div>
       )}
 
-      {/* Add New Record Modal */}
-      <Modal 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
-        title={t('addNewFinancialRecord')}
-      >
-        <div className="space-y-6 pt-2" dir={isRTL ? 'rtl' : 'ltr'}>
-          {/* Transaction Type selection */}
-          <div className="space-y-2">
-            <label className="text-xs font-black uppercase tracking-widest text-gray-400 block">{t('transactionTypeLabel')}</label>
-            <div className="grid grid-cols-3 gap-3">
-              {(['Income', 'Expense', 'Payroll'] as const).map(typeKey => (
+      {/* Payment Registry Modal (Portaled over Header & Sidebar) */}
+      {isModalOpen && typeof document !== 'undefined' && createPortal((() => {
+        const txType = (formData.type || 'Income') as 'Income' | 'Expense' | 'Payroll';
+        const txRefPreview = (formData.reference || draftId || 'REC-NEW').toUpperCase();
+        const txTotal = Number(formData.totalAmount) || 0;
+        const txPaid = Number(formData.amount) || 0;
+        const txBalance = Math.max(0, txTotal - txPaid);
+        const txStatus = formData.status || (txBalance <= 0 ? 'Settled' : 'Pending');
+
+        return (
+          <div
+            dir={isRTL ? 'rtl' : 'ltr'}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6"
+            onClick={closePaymentModal}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="payment-registry-modal-title"
+              className={`bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full max-h-[94dvh] sm:max-h-[90vh] shadow-2xl flex flex-col overflow-hidden ${isRTL ? 'text-right' : 'text-left'}`}
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Sticky Executive Header */}
+              <div className="shrink-0 bg-slate-900 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-800 border border-white/15 flex items-center justify-center shrink-0 shadow-md text-indigo-300">
+                    <Receipt size={24} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300">
+                      <span dir="ltr" className="font-mono font-semibold text-indigo-300 tabular-nums">
+                        {txRefPreview}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{getTypeLabel(txType)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-emerald-300 font-semibold">
+                        {formatCurrency(txPaid)}
+                      </span>
+                      {txBalance > 0 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-amber-300 font-semibold">
+                            {tr('Due', 'Haraaga', 'المتبقي', 'ቀሪ')}: {formatCurrency(txBalance)}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <h3
+                      id="payment-registry-modal-title"
+                      className="text-base sm:text-xl font-bold text-white tracking-tight truncate mt-0.5"
+                    >
+                      {t('addNewFinancialRecord') || tr('Payment Registry & Transaction Entry', 'Diiwaanka Lacag-Bixinta (Payment Registry)', 'تسجيل معاملة مالية جديدة', 'የክፍያ ምዝገባ')}
+                    </h3>
+                    <p className="text-xs text-slate-400 truncate mt-0.5">
+                      {formData.relatedName || getCategoryLabel(formData.category || 'Consultation & Referral')}
+                      {' · '}
+                      {getPaymentMethodLabel(formData.paymentMethod || 'Cash')}
+                    </p>
+                  </div>
+                </div>
+
                 <button
-                  key={typeKey}
                   type="button"
-                  onClick={() => setFormData(prev => ({ ...prev, type: typeKey }))}
-                  className={`py-3 px-4 rounded-2xl font-bold text-xs transition-all border ${
-                    formData.type === typeKey
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-600/20'
-                      : 'bg-gray-50 dark:bg-slate-900/60 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-slate-700 hover:bg-gray-100'
-                  }`}
+                  onClick={closePaymentModal}
+                  aria-label={t('cancelBtn') || 'Close'}
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors shrink-0 cursor-pointer"
                 >
-                  {getTypeLabel(typeKey)}
+                  <X size={20} />
                 </button>
-              ))}
-            </div>
-          </div>
+              </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Category selection */}
-            <div className="space-y-1">
-              <label className="text-xs font-black uppercase tracking-widest text-gray-400 block">{t('categoryLabel')}</label>
-              <select
-                value={formData.category}
-                onChange={e => setFormData(prev => ({ ...prev, category: e.target.value }))}
-                className="w-full h-12 px-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+              {/* Scrollable Registry Form Body */}
+              <form
+                onSubmit={e => {
+                  e.preventDefault();
+                  handleSaveTransaction(false);
+                }}
+                className="flex-1 min-h-0 flex flex-col"
               >
-                {CATEGORY_MAP[formData.type as keyof typeof CATEGORY_MAP]?.map(cat => (
-                  <option key={cat.value} value={cat.value}>
-                    {getCategoryLabel(cat.value)}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/70 dark:bg-slate-950/40">
+                  {txFormError && (
+                    <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 flex items-center gap-2.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                      <AlertCircle size={16} className="shrink-0" />
+                      <span>{txFormError}</span>
+                    </div>
+                  )}
 
-            {/* Date */}
-            <div className="space-y-1">
-              <label className="text-xs font-black uppercase tracking-widest text-gray-400 block">{t('tableDate')}</label>
-              <input 
-                type="date" 
-                value={formData.date} 
-                onChange={e => setFormData(prev => ({ ...prev, date: e.target.value }))}
-                className="w-full h-12 px-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
-              />
+                  {/* Section 1: Transaction Type, Category & Counterparty */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <Layers size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '1. Classification & Counterparty',
+                          '1. Nooca Macaamilka & Qofka / Hay\'adda',
+                          '1. تصنيف المعاملة والطرف المعني',
+                          '1. የግብይት አይነት እና ተሳታፊ አካል'
+                        )}
+                      </h4>
+                    </div>
+
+                    {/* Transaction Type Segmented Switcher */}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                        {t('transactionTypeLabel')} *
+                      </label>
+                      <div className="grid grid-cols-3 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80">
+                        {(['Income', 'Expense', 'Payroll'] as const).map(typeKey => {
+                          const active = txType === typeKey;
+                          return (
+                            <button
+                              key={typeKey}
+                              type="button"
+                              onClick={() => {
+                                setTxFormError(null);
+                                setFormData(prev => ({ ...prev, type: typeKey, personId: '', relatedName: '' }));
+                              }}
+                              className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap truncate ${
+                                active
+                                  ? 'bg-slate-900 dark:bg-indigo-600 text-white shadow-xs'
+                                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                              }`}
+                            >
+                              {getTypeLabel(typeKey)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('categoryLabel')} *
+                        </label>
+                        <select
+                          value={formData.category || ''}
+                          onChange={e => setFormData(prev => ({ ...prev, category: e.target.value }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          {CATEGORY_MAP[txType]?.map(cat => (
+                            <option key={cat.value} value={cat.value}>
+                              {getCategoryLabel(cat.value)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('tableDate')} *
+                        </label>
+                        <input
+                          type="date"
+                          required
+                          value={formData.date || ''}
+                          onChange={e => setFormData(prev => ({ ...prev, date: e.target.value }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('clientOrEntityLabel')}
+                        </label>
+                        {modalEntityOptions.length > 0 ? (
+                          <select
+                            value={formData.personId || ''}
+                            onChange={e => handleModalEntityChange(e.target.value)}
+                            className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          >
+                            <option value="">{t('selectStudentOrStaffPrompt')}</option>
+                            {modalEntityOptions.map(opt => (
+                              <option key={opt.value} value={opt.value}>{opt.label}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type="text"
+                            value={formData.relatedName || ''}
+                            onChange={e => setFormData(prev => ({ ...prev, relatedName: e.target.value }))}
+                            placeholder={t('externalEntityPlaceholder')}
+                            className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        )}
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('tableDescription')} *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={formData.description || ''}
+                          onChange={e => {
+                            setTxFormError(null);
+                            setFormData(prev => ({ ...prev, description: e.target.value }));
+                          }}
+                          placeholder={tr(
+                            'e.g., Cardiology Consultation & Somali-Turkish Dossier Translation',
+                            'Tusaale: La-talinta Wadnaha & Turjumaadda Warbixinta Caafimaadka',
+                            'مثال: استشارة قلبية وترجمة الملف الطبي',
+                            'ለምሳሌ፡ የልብ ህክምና ምክክር እና የሰነድ ትርጉም'
+                          )}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 2: Amounts & Medical Invoice Breakdown */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                          <Calculator size={15} />
+                        </div>
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr(
+                            '2. Billing Amounts & Itemization',
+                            '2. Qaddarka Lacagta & Faahfaahinta Khidmadaha',
+                            '2. المبالغ المالية وتفصيل الرسوم',
+                            '2. የክፍያ መጠኖች እና ዝርዝር'
+                          )}
+                        </h4>
+                      </div>
+                      <span className="text-[11px] font-mono text-slate-400">
+                        {financeSettings.currencyCode || 'USD'}
+                      </span>
+                    </div>
+
+                    {txType === 'Income' && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 truncate">
+                            {tr('Intake Fee', 'Khidmadda Qaabilaadda', 'رسوم التسجيل', 'የመግቢያ ክፍያ')}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={formData.agencyIntakeFee || ''}
+                            onChange={e => handleItemizedFeeChange('agencyIntakeFee', parseFloat(e.target.value) || 0)}
+                            placeholder="0"
+                            className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono font-semibold tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 truncate">
+                            {tr('Doctor Fee', 'Khidmadda Dhakhtarka', 'رسوم الطبيب', 'የሐኪም ክፍያ')}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={formData.doctorReviewFee || ''}
+                            onChange={e => handleItemizedFeeChange('doctorReviewFee', parseFloat(e.target.value) || 0)}
+                            placeholder="0"
+                            className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono font-semibold tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 truncate">
+                            {tr('Translation Fee', 'Khidmadda Turjumaadda', 'رسوم الترجمة', 'የትርጉም ክፍያ')}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={formData.translationFee || ''}
+                            onChange={e => handleItemizedFeeChange('translationFee', parseFloat(e.target.value) || 0)}
+                            placeholder="0"
+                            className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono font-semibold tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 truncate">
+                            {tr('Admin Overhead', 'Khidmadda Maamulka', 'الرسوم الإدارية', 'የአስተዳደር ክፍያ')}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={formData.adminOverheadFee || ''}
+                            onChange={e => handleItemizedFeeChange('adminOverheadFee', parseFloat(e.target.value) || 0)}
+                            placeholder="0"
+                            className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono font-semibold tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('totalBillAmountLabel')}
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={formData.totalAmount || ''}
+                          onChange={e => handleGrossAmountChange(parseFloat(e.target.value) || 0)}
+                          placeholder="0"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono font-bold tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-1.5">
+                          {t('amountPaidNowLabel')} *
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          required
+                          value={formData.amount || ''}
+                          onChange={e => handlePaidAmountChange(parseFloat(e.target.value) || 0)}
+                          placeholder="0"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono font-bold tabular-nums rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('remainingBalanceLabel')}
+                        </label>
+                        <div className={`w-full min-h-[42px] px-3.5 py-2 rounded-xl border flex items-center text-sm font-mono font-bold tabular-nums ${
+                          txBalance > 0
+                            ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300'
+                            : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}>
+                          {formatCurrency(txBalance)}
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 3: Payment Gateway, Reference & Transaction Preview */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <CreditCard size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '3. Payment Gateway, Reference & Ledger Preview',
+                          '3. Habka Lacag-Bixinta, Tixraaca & Eegista Macaamilka',
+                          '3. بوابة الدفع والمرجع ومعاينة القيد',
+                          '3. የክፍያ መንገድ፣ ማጣቀሻ እና ቅድመ እይታ'
+                        )}
+                      </h4>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('paymentMethodLabel')}
+                        </label>
+                        <select
+                          value={formData.paymentMethod || 'Cash'}
+                          onChange={e => setFormData(prev => ({ ...prev, paymentMethod: e.target.value as Transaction['paymentMethod'] }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <option value="Cash">{t('methodCash')}</option>
+                          <option value="Zaad">Zaad Mobile Money</option>
+                          <option value="e-Dahab">e-Dahab Mobile Money</option>
+                          <option value="M-Pesa">M-Pesa Mobile Money</option>
+                          <option value="Bank Transfer">{t('methodBankTransfer')}</option>
+                          <option value="Credit Card">{tr('Credit / Debit Card', 'Kaarka Bangiga (Card)', 'بطاقة بنكية', 'ክሬዲት ካርድ')}</option>
+                          <option value="Cheque">{t('methodCheque')}</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('paymentReferenceLabel')}
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={formData.reference || draftId}
+                          onChange={e => setFormData(prev => ({ ...prev, reference: e.target.value }))}
+                          placeholder="REC-001"
+                          className={`w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isRTL ? 'text-right' : ''}`}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Settlement Status', 'Xaaladda Xisaabta', 'حالة التسوية', 'የክፍያ ሁኔታ')}
+                        </label>
+                        <select
+                          value={txStatus}
+                          onChange={e => setFormData(prev => ({ ...prev, status: e.target.value as Transaction['status'] }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <option value="Settled">{tr('Settled', 'La Bixiyay', 'مدفوع', 'ተከፍሏል')}</option>
+                          <option value="Pending">{tr('Pending Balance', 'Sugitaan', 'معلق', 'በመጠባበቅ ላይ')}</option>
+                          <option value="Flagged">{tr('Flagged Review', 'Baaritaan', 'مراجعة', 'ክትትል')}</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Transaction View Preview Strip */}
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                      <div>
+                        <span className="block text-[11px] text-slate-400">{tr('Reference', 'Tixraaca', 'المرجع', 'ማጣቀሻ')}</span>
+                        <span dir="ltr" className="font-mono font-semibold text-slate-800 dark:text-slate-200">{txRefPreview}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[11px] text-slate-400">{tr('Total Bill', 'Wadarta Biilka', 'إجمالي الفاتورة', 'ጠቅላላ ክፍያ')}</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">{formatCurrency(txTotal)}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[11px] text-slate-400">{tr('Paid Now', 'Hadda La Bixiyay', 'المدفوع الآن', 'አሁን የተከፈለ')}</span>
+                        <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{formatCurrency(txPaid)}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[11px] text-slate-400">{tr('Status', 'Xaaladda', 'الحالة', 'ሁኔታ')}</span>
+                        <span className={`font-semibold ${txStatus === 'Settled' ? 'text-emerald-600 dark:text-emerald-400' : txStatus === 'Pending' ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                          {txStatus}
+                        </span>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+
+                {/* Sticky Footer */}
+                <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                  <button
+                    type="button"
+                    onClick={closePaymentModal}
+                    className="min-h-[42px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  >
+                    {t('cancelBtn')}
+                  </button>
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleSaveTransaction(true)}
+                      className="min-h-[42px] px-5 py-2 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Printer size={15} />
+                      <span>{t('recordAndGenerateReceiptBtn')}</span>
+                    </button>
+                    <button
+                      type="submit"
+                      className="min-h-[42px] px-6 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <CheckCircle2 size={15} />
+                      <span>{t('recordTransactionBtn')}</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
             </div>
           </div>
+        );
+      })(), document.body)}
 
-          {/* Associated Person / Entity */}
-          <div className="space-y-1">
-            <label className="text-xs font-black uppercase tracking-widest text-gray-400 block">{t('clientOrEntityLabel')}</label>
-            {modalEntityOptions.length > 0 ? (
-              <select
-                value={formData.personId}
-                onChange={e => handleModalEntityChange(e.target.value)}
-                className="w-full h-12 px-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
-              >
-                <option value="">{t('selectStudentOrStaffPrompt')}</option>
-                {modalEntityOptions.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            ) : (
-              <Input 
-                value={formData.relatedName} 
-                onChange={e => setFormData(prev => ({ ...prev, relatedName: e.target.value }))} 
-                placeholder={t('externalEntityPlaceholder')} 
-              />
-            )}
-          </div>
+      {/* TRANSACTION VIEW SECTION / DOSSIER MODAL (Portaled over Header & Sidebar) */}
+      {viewingTransaction && typeof document !== 'undefined' && createPortal((() => {
+        const tx = viewingTransaction;
+        const isIncome = tx.type === 'Income';
+        const txTotal = Number(tx.totalAmount ?? tx.amount) || 0;
+        const txPaid = Number(tx.amount) || 0;
+        const txBalance = Math.max(0, Number(tx.balance ?? (txTotal - txPaid)) || 0);
+        const linkedPerson = allPeople.find(p => p.id === tx.personId);
+        const hasItemizedFees =
+          (Number(tx.agencyIntakeFee) || 0) > 0 ||
+          (Number(tx.doctorReviewFee) || 0) > 0 ||
+          (Number(tx.translationFee) || 0) > 0 ||
+          (Number(tx.adminOverheadFee) || 0) > 0;
+        const txStatus = tx.status || 'Settled';
 
-          {/* Description */}
-          <div className="space-y-1">
-            <label className="text-xs font-black uppercase tracking-widest text-gray-400 block">{t('tableDescription')}</label>
-            <Input 
-              value={formData.description} 
-              onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))} 
-              placeholder="e.g. Cardiology Consultation & Somali-Turkish Dossier Translation"
-            />
-          </div>
+        return (
+          <div
+            dir={isRTL ? 'rtl' : 'ltr'}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6"
+            onClick={() => setViewingTransaction(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="transaction-view-modal-title"
+              className={`bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full max-h-[94dvh] sm:max-h-[90vh] shadow-2xl flex flex-col overflow-hidden ${isRTL ? 'text-right' : 'text-left'}`}
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Sticky Executive Header */}
+              <div className="shrink-0 bg-slate-900 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl border border-white/15 flex items-center justify-center shrink-0 shadow-md ${
+                    isIncome ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'
+                  }`}>
+                    {isIncome ? <ArrowUpRight size={24} /> : <ArrowDownRight size={24} />}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300">
+                      <span dir="ltr" className="font-mono font-semibold text-indigo-300 tabular-nums">
+                        {tx.reference || tx.id}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{getTypeLabel(tx.type)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className={
+                        txStatus === 'Settled' ? 'text-emerald-300 font-semibold' :
+                        txStatus === 'Pending' ? 'text-amber-300 font-semibold' :
+                        'text-rose-300 font-semibold'
+                      }>
+                        {txStatus}
+                      </span>
+                    </div>
+                    <h3
+                      id="transaction-view-modal-title"
+                      className="text-base sm:text-xl font-bold text-white tracking-tight truncate mt-0.5"
+                    >
+                      {tr('Transaction View & Receipt Summary', 'Faahfaahinta Macaamilka & Rasiidhka', 'عرض تفاصيل المعاملة والإيصال', 'የግብይት ዝርዝር እና ደረሰኝ')}
+                    </h3>
+                    <p className="text-xs text-slate-400 truncate mt-0.5">
+                      {tx.relatedName || tr('External Entity', 'Hay\'ad Dibadda ah', 'جهة خارجية', 'ውጫዊ አካል')}
+                      {' · '}
+                      <span dir="ltr" className="font-mono">{tx.date}</span>
+                    </p>
+                  </div>
+                </div>
 
-          {/* Financial Amounts */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-gray-50 dark:bg-slate-900/40 rounded-2xl border border-gray-100 dark:border-slate-800">
-            <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block">{t('totalBillAmountLabel')}</label>
-              <input 
-                type="number"
-                min="0"
-                value={formData.totalAmount || ''}
-                onChange={e => handleGrossAmountChange(parseFloat(e.target.value) || 0)}
-                className="w-full h-11 px-3 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-black tabular-nums focus:ring-2 focus:ring-indigo-500 outline-none"
-                placeholder="0"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400 block">{t('amountPaidNowLabel')}</label>
-              <input 
-                type="number"
-                min="0"
-                value={formData.amount || ''}
-                onChange={e => handlePaidAmountChange(parseFloat(e.target.value) || 0)}
-                className="w-full h-11 px-3 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-black tabular-nums focus:ring-2 focus:ring-indigo-500 outline-none"
-                placeholder="0"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block">{t('remainingBalanceLabel')}</label>
-              <div className="h-11 px-3 rounded-xl bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 flex items-center font-black text-sm text-rose-600 tabular-nums">
-                {formatCurrency(formData.balance || 0)}
+                <button
+                  type="button"
+                  onClick={() => setViewingTransaction(null)}
+                  aria-label={tr('Close', 'Xir', 'إغلاق', 'ዝጋ')}
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors shrink-0 cursor-pointer"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Scrollable Transaction View Body */}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/70 dark:bg-slate-950/40">
+                {/* Section 1: Financial Summary & Ledger Metadata */}
+                <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <Receipt size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '1. Financial Summary & Settlement',
+                          '1. Xogta Lacag-Bixinta & Xisaab-Xirka',
+                          '1. الملخص المالي وحالة التسوية',
+                          '1. የፋይናንስ ማጠቃለያ'
+                        )}
+                      </h4>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(tx.reference || tx.id);
+                        setCopiedTxId(tx.id);
+                        setTimeout(() => setCopiedTxId(null), 2000);
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                    >
+                      {copiedTxId === tx.id ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
+                      <span dir="ltr">{tx.id}</span>
+                    </button>
+                  </div>
+
+                  {/* Three-Metric Summary Strip */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {t('totalBillAmountLabel')}
+                      </span>
+                      <span className="text-xl font-mono font-bold text-slate-900 dark:text-white tabular-nums">
+                        {formatCurrency(txTotal)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {t('amountPaidNowLabel')}
+                      </span>
+                      <span className={`text-xl font-mono font-bold tabular-nums ${isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                        {formatCurrency(txPaid, isIncome ? '+' : '-')}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {t('remainingBalanceLabel')}
+                      </span>
+                      <span className={`text-xl font-mono font-bold tabular-nums ${txBalance > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                        {formatCurrency(txBalance)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {t('tableDate')}
+                      </span>
+                      <span dir="ltr" className="font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+                        {tx.date}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {t('categoryLabel')}
+                      </span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {getCategoryLabel(tx.category)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {t('paymentMethodLabel')}
+                      </span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {getPaymentMethodLabel(tx.paymentMethod || 'Cash')}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {tr('Classification', 'Qaybta Xisaabta', 'التصنيف المحاسبي', 'የሂሳብ ምድብ')}
+                      </span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {tx.accountingClassification || (isIncome ? 'Accounts Receivable' : tx.type === 'Payroll' ? 'Payroll Payable' : 'Accounts Payable')}
+                      </span>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Section 2: Counterparty Profile & Description / Itemized Breakdown */}
+                <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                  <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                      <FileText size={15} />
+                    </div>
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {tr(
+                        '2. Counterparty Dossier & Fee Breakdown',
+                        '2. Faahfaahinta Qofka & Khidmadaha',
+                        '2. تفاصيل الطرف والرسوم المفصلة',
+                        '2. የተሳታፊ መረጃ እና የክፍያ ዝርዝር'
+                      )}
+                    </h4>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {t('clientOrEntityLabel')}
+                      </span>
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tx.relatedName || linkedPerson?.name || tr('External Entity', 'Hay\'ad Dibadda ah', 'جهة خارجية', 'ውጫዊ አካል')}
+                      </p>
+                      {linkedPerson && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {linkedPerson.roleCategory} · {linkedPerson.code}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        {t('tableDescription')}
+                      </span>
+                      <p className="text-xs font-medium text-slate-700 dark:text-slate-200 leading-relaxed">
+                        {tx.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  {hasItemizedFees && (
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                        {tr('Itemized Medical Invoice Breakdown', 'Kala-qaadka Khidmadaha Caafimaadka', 'تفصيل بنود الفاتورة الطبية', 'የህክምና ደረሰኝ ዝርዝር')}
+                      </span>
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                        {Number(tx.agencyIntakeFee) > 0 && (
+                          <div className="py-2 flex items-center justify-between">
+                            <span className="text-slate-600 dark:text-slate-300">{tr('Agency Intake Fee', 'Khidmadda Qaabilaadda', 'رسوم التسجيل', 'የመግቢያ ክፍያ')}</span>
+                            <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">{formatCurrency(Number(tx.agencyIntakeFee))}</span>
+                          </div>
+                        )}
+                        {Number(tx.doctorReviewFee) > 0 && (
+                          <div className="py-2 flex items-center justify-between">
+                            <span className="text-slate-600 dark:text-slate-300">{tr('Doctor Review / Consultation Fee', 'Khidmadda Dhakhtarka', 'رسوم استشارة الطبيب', 'የሐኪም ምክክር ክፍያ')}</span>
+                            <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">{formatCurrency(Number(tx.doctorReviewFee))}</span>
+                          </div>
+                        )}
+                        {Number(tx.translationFee) > 0 && (
+                          <div className="py-2 flex items-center justify-between">
+                            <span className="text-slate-600 dark:text-slate-300">{tr('Medical Translation Fee', 'Khidmadda Turjumaadda', 'رسوم الترجمة الطبية', 'የትርጉም ክፍያ')}</span>
+                            <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">{formatCurrency(Number(tx.translationFee))}</span>
+                          </div>
+                        )}
+                        {Number(tx.adminOverheadFee) > 0 && (
+                          <div className="py-2 flex items-center justify-between">
+                            <span className="text-slate-600 dark:text-slate-300">{tr('Administrative Overhead', 'Khidmadda Maamulka', 'المصاريف الإدارية', 'የአስተዳደር ክፍያ')}</span>
+                            <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">{formatCurrency(Number(tx.adminOverheadFee))}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              </div>
+
+              {/* Sticky Footer */}
+              <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(t('deleteTransactionConfirm'))) {
+                      deleteTransaction(tx.id);
+                      setViewingTransaction(null);
+                    }
+                  }}
+                  className="min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-900/60 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Trash2 size={14} />
+                  <span>{tr('Delete Record', 'Tirtir Diiwaanka', 'حذف السجل', 'መዝገብ ሰርዝ')}</span>
+                </button>
+
+                <div className="flex items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setViewingTransaction(null)}
+                    className="flex-1 sm:flex-initial min-h-[40px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  >
+                    {tr('Close', 'Xir', 'إغلاق', 'ዝጋ')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => generateTransactionReceipt(tx)}
+                    className="flex-1 sm:flex-initial min-h-[40px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Printer size={14} />
+                    <span>{tr('Download PDF Receipt', 'Soo Degso Rasiidh PDF', 'طباعة الإيصال PDF', 'PDF ደረሰኝ አውርድ')}</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-
-          {/* Payment Method & Reference */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="text-xs font-black uppercase tracking-widest text-gray-400 block">{t('paymentMethodLabel')}</label>
-              <select
-                value={formData.paymentMethod}
-                onChange={e => setFormData(prev => ({ ...prev, paymentMethod: e.target.value as any }))}
-                className="w-full h-12 px-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
-              >
-                <option value="Cash">{t('methodCash')}</option>
-                <option value="Bank Transfer">{t('methodBankTransfer')}</option>
-                <option value="Mobile Money">{t('methodMobileMoney')}</option>
-                <option value="Check">{t('methodCheque')}</option>
-              </select>
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-black uppercase tracking-widest text-gray-400 block">{t('paymentReferenceLabel')}</label>
-              <Input 
-                value={formData.reference || draftId} 
-                onChange={e => setFormData(prev => ({ ...prev, reference: e.target.value }))}
-                placeholder="REC-001"
-              />
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row justify-end items-stretch sm:items-center gap-3 pt-4 border-t dark:border-slate-700">
-            <Button 
-              type="button" 
-              variant="secondary" 
-              onClick={() => setIsModalOpen(false)}
-              className="h-12 px-6 rounded-xl font-bold"
-            >
-              {t('cancelBtn')}
-            </Button>
-            <Button 
-              type="button" 
-              onClick={() => handleSaveTransaction(true)}
-              className="h-12 px-6 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 font-black flex items-center justify-center gap-2"
-            >
-              <Printer size={16} />
-              <span>{t('recordAndGenerateReceiptBtn')}</span>
-            </Button>
-            <Button 
-              type="button" 
-              onClick={() => handleSaveTransaction(false)}
-              className="h-12 px-8 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow-lg shadow-indigo-600/20"
-            >
-              {t('recordTransactionBtn')}
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        );
+      })(), document.body)}
 
       {/* Confirm Period Closure Modal */}
       <Modal

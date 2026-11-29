@@ -26,7 +26,7 @@ export const getInitialsAvatar = (name?: string) => {
 export const SYSTEM_PAGES = [
   { id: 'dashboard', label: 'Dashboard', tabs: ['Summary'] },
   { id: 'patients', label: 'Patients (Bukaanka)', tabs: ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'] },
-  { id: 'appointments', label: 'Appointments (Ballamaha)', tabs: ['Schedule & Queue', 'Clinical SOAP Consult', 'E-Prescriptions'] },
+  { id: 'appointments', label: 'Appointments (Ballamaha)', tabs: ['Schedule & Queue'] },
   { id: 'doctors-translators', label: 'Doctors & Translators', tabs: ['Specialist Doctors', 'Medical Translators', 'Translation Workspace'] },
   { id: 'hospitals', label: 'Hospitals (Cisbitaallada)', tabs: ['Hospital Network', 'Partner Registration'] },
   { id: 'hr', label: 'Human Resources (Shaqaalaha)', tabs: ['Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Recruitment', 'Payroll'] },
@@ -48,7 +48,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
     capabilities: {
       'dashboard': ['Summary'],
       'patients': ['Patient Registry', 'Case Triage & Assignment', 'New Patient Intake'],
-      'appointments': ['Schedule & Queue', 'Clinical SOAP Consult', 'E-Prescriptions'],
+      'appointments': ['Schedule & Queue'],
       'doctors-translators': ['Specialist Doctors', 'Medical Translators', 'Translation Workspace'],
       'hospitals': ['Hospital Network', 'Partner Registration'],
       'hr': ['Dashboard', 'Employees', 'Attendance']
@@ -71,7 +71,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
     capabilities: {
       'dashboard': ['Summary'],
       'patients': ['Patient Registry'],
-      'appointments': ['Schedule & Queue', 'Clinical SOAP Consult', 'E-Prescriptions'],
+      'appointments': ['Schedule & Queue'],
       'hospitals': ['Hospital Network']
     }
   },

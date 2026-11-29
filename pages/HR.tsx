@@ -1,7 +1,9 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useData } from '../services/dataService';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { Instructor, LeaveRequest, JobVacancy, Transaction, StaffAttendanceRecord } from '../types';
+import { getInitialsAvatar } from '../constants';
 import { Button, Input, Modal, Select } from '../components/ui';
 import { 
   Users, Briefcase, DollarSign, Search, 
@@ -10,7 +12,8 @@ import {
   Receipt, CreditCard, Printer, ArrowUpRight, ArrowRight, LayoutGrid, List, Wallet, X, TableProperties, FileSpreadsheet, Database, FileDown, 
   Zap, FileBadge, Upload, Camera, Calendar, CalendarDays, Eye, 
   Activity, Check, AlertCircle, Hourglass, MapPin, Building2,
-  TrendingUp, Layers, PieChart as PieChartIcon, Play, Square, Timer
+  TrendingUp, Layers, PieChart as PieChartIcon, Play, Square, Timer,
+  Image as ImageIcon, Mail, Phone
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell 
@@ -289,8 +292,20 @@ export const HR = () => {
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
   const [viewingStaff, setViewingStaff] = useState<Instructor | null>(null);
+  const [staffAvatarUploadError, setStaffAvatarUploadError] = useState<string | null>(null);
+  const staffAvatarInputRef = useRef<HTMLInputElement | null>(null);
   const [staffFormData, setStaffFormData] = useState<Partial<Instructor>>({
-    firstName: '', lastName: '', email: '', faculty: '', subject: '', salary: 0, status: 'Active', phone: '', program: '', avatarUrl: ''
+    firstName: '',
+    lastName: '',
+    email: '',
+    faculty: '',
+    subject: '',
+    salary: 0,
+    status: 'Active',
+    phone: '',
+    program: '',
+    joinDate: new Date().toISOString().split('T')[0],
+    avatarUrl: ''
   });
 
   // Leave Modal & Filtering
@@ -567,46 +582,148 @@ export const HR = () => {
     setIsVacancyModalOpen(false);
   };
 
+  const closeStaffModal = () => {
+    setIsStaffModalOpen(false);
+    setEditingStaffId(null);
+    setStaffAvatarUploadError(null);
+  };
+
+  useEffect(() => {
+    if (!isStaffModalOpen && !viewingStaff) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (isStaffModalOpen) {
+          closeStaffModal();
+        } else if (viewingStaff) {
+          setViewingStaff(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isStaffModalOpen, viewingStaff]);
+
+  const processStaffAvatarFile = (file: File) => {
+    setStaffAvatarUploadError(null);
+    if (!file.type.startsWith('image/')) {
+      setStaffAvatarUploadError(
+        tr(
+          'Please select a valid image file (PNG, JPG, SVG, or WEBP).',
+          'Fadlan dooro fayl sawir ah (PNG, JPG, SVG, WEBP).',
+          'يرجى اختيار ملف صورة صالح (PNG أو JPG أو SVG أو WEBP).',
+          'እባክዎ ትክክለኛ የምስል ፋይል ይምረጡ (PNG, JPG, SVG, WEBP)።'
+        )
+      );
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setStaffAvatarUploadError(
+        tr(
+          'Image exceeds 5MB limit. Please choose a smaller photo.',
+          'Cabirka sawirku wuxuu ka weyn yahay 5MB. Fadlan dooro mid yar.',
+          'يتجاوز حجم الصورة 5 ميجابايت. يرجى اختيار صورة أصغر.',
+          'የምስሉ መጠን ከ5MB ይበልጣል። እባክዎ ትንሽ ምስል ይምረጡ።'
+        )
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!result) return;
+      if (file.type === 'image/svg+xml' && result.length < 180000) {
+        setStaffFormData(prev => ({ ...prev, avatarUrl: result }));
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 256;
+        const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+        const width = Math.max(1, Math.round((img.width || maxDim) * scale));
+        const height = Math.max(1, Math.round((img.height || maxDim) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setStaffFormData(prev => ({ ...prev, avatarUrl: result }));
+          return;
+        }
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        setStaffFormData(prev => ({ ...prev, avatarUrl: canvas.toDataURL('image/jpeg', 0.88) }));
+      };
+      img.onerror = () => {
+        setStaffFormData(prev => ({ ...prev, avatarUrl: result }));
+      };
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleStaffAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setStaffFormData(prev => ({ ...prev, avatarUrl: reader.result as string }));
-      };
-      reader.readAsDataURL(file);
-    }
+    if (file) processStaffAvatarFile(file);
+    e.target.value = '';
   };
 
   const handleOpenAddStaff = () => {
     setEditingStaffId(null);
-    setStaffFormData({ firstName: '', lastName: '', email: '', faculty: faculties[0]?.name || '', subject: '', salary: 0, status: 'Active', phone: '', program: '', avatarUrl: '' });
+    setStaffAvatarUploadError(null);
+    setStaffFormData({
+      firstName: '',
+      lastName: '',
+      email: '',
+      faculty: faculties[0]?.name || '',
+      subject: '',
+      salary: 0,
+      status: 'Active',
+      phone: '',
+      program: '',
+      joinDate: new Date().toISOString().split('T')[0],
+      avatarUrl: ''
+    });
     setIsStaffModalOpen(true);
   };
 
   const handleOpenEditStaff = (inst: Instructor) => {
     setEditingStaffId(inst.id);
-    setStaffFormData({ ...inst });
+    setStaffAvatarUploadError(null);
+    setStaffFormData({
+      ...inst,
+      joinDate: inst.joinDate || new Date().toISOString().split('T')[0],
+      avatarUrl: inst.avatarUrl || ''
+    });
     setIsStaffModalOpen(true);
   };
 
   const handleAddStaffSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedAvatarUrl = (staffFormData.avatarUrl || '').trim();
+    const payload: Partial<Instructor> = {
+      ...staffFormData,
+      avatarUrl: cleanedAvatarUrl,
+      joinDate: staffFormData.joinDate || new Date().toISOString().split('T')[0],
+      salary: Number(staffFormData.salary) || 0,
+      program: (staffFormData.program || '').trim(),
+      phone: (staffFormData.phone || '').trim()
+    };
+
     if (editingStaffId) {
       const original = instructors.find(i => i.id === editingStaffId);
-      const photoAdded = !original?.avatarUrl && !!staffFormData.avatarUrl;
-      const photoReplaced = !!original?.avatarUrl && !!staffFormData.avatarUrl && original.avatarUrl !== staffFormData.avatarUrl;
-      const photoRemoved = !!original?.avatarUrl && !staffFormData.avatarUrl;
-      updateInstructor({ ...staffFormData, id: editingStaffId } as Instructor);
+      const photoAdded = !original?.avatarUrl && !!cleanedAvatarUrl;
+      const photoReplaced = !!original?.avatarUrl && !!cleanedAvatarUrl && original.avatarUrl !== cleanedAvatarUrl;
+      const photoRemoved = !!original?.avatarUrl && !cleanedAvatarUrl;
+      updateInstructor({ ...payload, id: editingStaffId } as Instructor);
       if (photoAdded) {
-        logAction('UPDATE', 'Staff Photo', `Uploaded photo for employee dossier: ${staffFormData.firstName} ${staffFormData.lastName}`, 'HR -> Personnel Media');
+        logAction('UPDATE', 'Staff Photo', `Uploaded photo for employee dossier: ${payload.firstName} ${payload.lastName}`, 'HR -> Personnel Media');
       } else if (photoReplaced) {
-        logAction('UPDATE', 'Staff Photo', `Updated photo for employee dossier: ${staffFormData.firstName} ${staffFormData.lastName}`, 'HR -> Personnel Media');
+        logAction('UPDATE', 'Staff Photo', `Updated photo for employee dossier: ${payload.firstName} ${payload.lastName}`, 'HR -> Personnel Media');
       } else if (photoRemoved) {
-        logAction('DELETE', 'Staff Photo', `Removed photo for employee dossier: ${staffFormData.firstName} ${staffFormData.lastName}`, 'HR -> Personnel Media');
+        logAction('DELETE', 'Staff Photo', `Removed photo for employee dossier: ${payload.firstName} ${payload.lastName}`, 'HR -> Personnel Media');
       }
     } else {
-      const newStaff = { ...staffFormData, id: crypto.randomUUID() } as Instructor;
+      const newStaff = { ...payload, id: crypto.randomUUID() } as Instructor;
       addInstructor(newStaff);
       if (newStaff.avatarUrl) {
         logAction('CREATE', 'Staff Photo', `Uploaded initial photo for new employee: ${newStaff.firstName} ${newStaff.lastName}`, 'HR -> Personnel Media');
@@ -614,7 +731,20 @@ export const HR = () => {
     }
     setIsStaffModalOpen(false);
     setEditingStaffId(null);
-    setStaffFormData({ firstName: '', lastName: '', email: '', faculty: '', subject: '', salary: 0, status: 'Active', phone: '', program: '', avatarUrl: '' });
+    setStaffAvatarUploadError(null);
+    setStaffFormData({
+      firstName: '',
+      lastName: '',
+      email: '',
+      faculty: '',
+      subject: '',
+      salary: 0,
+      status: 'Active',
+      phone: '',
+      program: '',
+      joinDate: new Date().toISOString().split('T')[0],
+      avatarUrl: ''
+    });
   };
 
   const toHHMM = (isoOrTime?: string) => {
@@ -3986,134 +4116,527 @@ export const HR = () => {
          </div>
       </Modal>
 
-      {/* Add / Edit Staff Modal */}
-      <Modal isOpen={isStaffModalOpen} onClose={() => { setIsStaffModalOpen(false); setEditingStaffId(null); }} title={editingStaffId ? t('updateEmployeeProfileTitle') : t('registerNewStaffTitle')}>
-         <form onSubmit={handleAddStaffSubmit} dir={isRTL ? 'rtl' : 'ltr'} className={`space-y-6 p-2 ${isRTL ? 'text-right' : 'text-left'}`}>
-            {/* Profile Picture Upload Section */}
-            <div className="flex flex-col sm:flex-row items-center gap-5 p-5 bg-slate-50 dark:bg-slate-900/60 rounded-3xl border border-dashed border-indigo-200 dark:border-slate-700">
-               <div className="relative group shrink-0">
-                  <div className="w-24 h-24 rounded-2xl overflow-hidden bg-white dark:bg-slate-800 border-2 border-indigo-100 dark:border-slate-700 shadow-md flex items-center justify-center text-2xl font-black text-indigo-600">
-                     {staffFormData.avatarUrl ? (
-                        <img src={staffFormData.avatarUrl} alt="Employee Preview" className="w-full h-full object-cover" />
-                     ) : (
-                        <div className="flex flex-col items-center justify-center text-gray-400">
-                           <Camera size={28} className="text-indigo-400 mb-1" />
-                           <span className="text-[9px] font-black uppercase tracking-wider">{t('noPhotoBadge')}</span>
-                        </div>
-                     )}
-                  </div>
-                  <label className="absolute inset-0 flex flex-col items-center justify-center bg-indigo-600/80 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-all cursor-pointer rounded-2xl text-white">
-                     <Camera size={22} className="mb-0.5" />
-                     <span className="text-[9px] font-black uppercase tracking-wider">{t('choosePhotoBtn')}</span>
-                     <input type="file" className="hidden" accept="image/*" onChange={handleStaffAvatarUpload} />
-                  </label>
-               </div>
-               <div className={`flex-1 text-center ${isRTL ? 'sm:text-right' : 'sm:text-left'} space-y-1.5`}>
-                  <div className={`flex items-center justify-center ${isRTL ? 'sm:justify-start' : 'sm:justify-start'} gap-2`}>
-                     <Camera size={14} className="text-indigo-600 dark:text-indigo-400" />
-                     <span className="text-xs font-black uppercase text-gray-900 dark:text-white tracking-wider">{t('staffAvatarLabel')}</span>
-                  </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                     {t('staffAvatarDesc')}
-                  </p>
-                  <div className={`flex flex-wrap items-center justify-center ${isRTL ? 'sm:justify-start' : 'sm:justify-start'} gap-2 pt-1`}>
-                     <label className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-sm active:scale-95">
-                        <Upload size={12} />
-                        <span>{t('choosePhotoBtn')}</span>
-                        <input type="file" className="hidden" accept="image/*" onChange={handleStaffAvatarUpload} />
-                     </label>
-                     {staffFormData.avatarUrl && (
-                        <button 
-                           type="button" 
-                           onClick={() => setStaffFormData(prev => ({ ...prev, avatarUrl: '' }))}
-                           className="px-3 py-2 text-[10px] font-black uppercase tracking-widest text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-xl transition-all"
-                        >
-                           {t('deletePhotoBtn')}
-                        </button>
-                     )}
-                  </div>
-               </div>
-            </div>
+      {/* Add / Edit Employee Registry Modal (Portaled over Header & Sidebar) */}
+      {isStaffModalOpen && typeof document !== 'undefined' && createPortal((() => {
+        const previewFullName = `${staffFormData.firstName || ''} ${staffFormData.lastName || ''}`.trim() || tr('New Employee', 'Shaqaale Cusub', 'موظف جديد', 'አዲስ ሰራተኛ');
+        const previewAvatar = (staffFormData.avatarUrl || '').trim() || getInitialsAvatar(previewFullName);
+        const deptLabel = staffFormData.faculty ? getLocalizedDepartment(staffFormData.faculty) : tr('Department Pending', 'Waaxda Lama Dooran', 'لم يحدد القسم', 'ክፍል አልተመረጠም');
 
-            <div className="grid grid-cols-2 gap-4">
-                <Input label={t('firstNameLabel')} required value={staffFormData.firstName} onChange={e => setStaffFormData({...staffFormData, firstName: e.target.value})} />
-                <Input label={t('lastNameLabel')} required value={staffFormData.lastName} onChange={e => setStaffFormData({...staffFormData, lastName: e.target.value})} />
-            </div>
-            <Input label={t('institutionalEmailLabel')} type="email" required value={staffFormData.email} onChange={e => setStaffFormData({...staffFormData, email: e.target.value})} />
-            <div className="grid grid-cols-2 gap-4">
-                <Select label={t('departmentLabel')} required value={staffFormData.faculty} onChange={e => setStaffFormData({...staffFormData, faculty: e.target.value, program: ''})} options={[{ value: '', label: t('selectEmployeePrompt') }, ...faculties.map(f => ({ value: f.name, label: getLocalizedDepartment(f.name) }))]} />
-                <Input label={t('rolePositionLabel')} required value={staffFormData.subject} onChange={e => setStaffFormData({...staffFormData, subject: e.target.value})} placeholder={isRTL ? "مثال: طبيب استشاري / مترجم طبي" : "e.g. Senior Specialist / Medical Interpreter"} />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-                <Input label={t('monthlySalaryLabel')} type="number" required value={staffFormData.salary} onChange={e => setStaffFormData({...staffFormData, salary: parseFloat(e.target.value) || 0})} />
-                <Select label={t('statusLabel')} value={staffFormData.status} onChange={e => setStaffFormData({...staffFormData, status: e.target.value as any})} options={[{value: 'Active', label: getStatusLabel('Active')}, {value: 'On Leave', label: getStatusLabel('On Leave')}]} />
-            </div>
-            <Input label={t('contactPhoneLabel')} value={staffFormData.phone || ''} onChange={e => setStaffFormData({...staffFormData, phone: e.target.value})} placeholder={isRTL ? "مثال: +252 61 2345678" : "e.g. +252 61 2345678"} />
-            <div className="flex justify-end gap-3 pt-6 border-t dark:border-slate-700">
-               <Button type="button" variant="ghost" onClick={() => { setIsStaffModalOpen(false); setEditingStaffId(null); }} className="rounded-xl px-8 h-12 text-[10px] font-black uppercase text-gray-400">{t('cancelBtn')}</Button>
-               <Button type="submit" className="h-12 px-10 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-[10px] tracking-widest shadow-xl shadow-indigo-600/20 active:scale-95 transition-all">
-                  {editingStaffId ? (isRTL ? 'تحديث الموظف' : 'Update Employee') : (isRTL ? 'تسجيل الموظف' : 'Register Employee')}
-               </Button>
-            </div>
-         </form>
-      </Modal>
-
-      {/* Employee Profile Dossier Modal */}
-      <Modal isOpen={!!viewingStaff} onClose={() => setViewingStaff(null)} title={t('employeeProfileDossierTitle')}>
-         {viewingStaff && (
-            <div dir={isRTL ? 'rtl' : 'ltr'} className={`space-y-6 p-2 ${isRTL ? 'text-right' : 'text-left'}`}>
-               <div className="bg-gradient-to-br from-indigo-700 via-indigo-800 to-slate-900 p-6 rounded-3xl text-white flex flex-col sm:flex-row items-center gap-6 shadow-xl relative overflow-hidden">
-                  <div className="w-24 h-24 rounded-2xl border-4 border-white/20 bg-white/10 flex items-center justify-center text-3xl font-black shadow-inner overflow-hidden shrink-0">
-                     {viewingStaff.avatarUrl ? (
-                        <img src={viewingStaff.avatarUrl} alt="" className="w-full h-full object-cover" />
-                     ) : (
-                        <span>{viewingStaff.firstName[0]}{viewingStaff.lastName[0]}</span>
-                     )}
+        return (
+          <div
+            dir={isRTL ? 'rtl' : 'ltr'}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6"
+            onClick={closeStaffModal}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="employee-registry-modal-title"
+              className={`bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full max-h-[94dvh] sm:max-h-[90vh] shadow-2xl flex flex-col overflow-hidden ${isRTL ? 'text-right' : 'text-left'}`}
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Sticky Executive Header */}
+              <div className="shrink-0 bg-slate-900 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-800 border border-white/15 overflow-hidden shrink-0 shadow-md">
+                    <img
+                      src={previewAvatar}
+                      alt={previewFullName}
+                      className="w-full h-full object-cover"
+                    />
                   </div>
-                  <div className={`text-center ${isRTL ? 'sm:text-right' : 'sm:text-left'} flex-1`}>
-                     <div className={`flex items-center justify-center ${isRTL ? 'sm:justify-start' : 'sm:justify-start'} gap-2 mb-2`}>
-                        <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border border-white/20 ${viewingStaff.status === 'Active' ? 'bg-emerald-500/80' : 'bg-rose-500/80'}`}>
-                           {getStatusLabel(viewingStaff.status)}
-                        </span>
-                        {viewingStaff.avatarUrl && (
-                           <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-white/20 border border-white/20 flex items-center gap-1">
-                              <CheckCircle2 size={10} /> {t('photoVerifiedBadge')}
-                           </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300">
+                      <span className="font-semibold text-indigo-300 truncate max-w-[180px]">
+                        {deptLabel}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{getStatusLabel(staffFormData.status || 'Active')}</span>
+                      <span aria-hidden="true">·</span>
+                      <span dir="ltr" className="font-mono font-semibold text-emerald-300 tabular-nums">
+                        ${(Number(staffFormData.salary) || 0).toLocaleString()}
+                      </span>
+                    </div>
+                    <h3
+                      id="employee-registry-modal-title"
+                      className="text-base sm:text-xl font-bold text-white tracking-tight truncate mt-0.5"
+                    >
+                      {editingStaffId
+                        ? (t('updateEmployeeProfileTitle') || tr('Update Employee Profile', 'Cusboonaysii Diiwaanka Shaqaalaha', 'تحديث ملف الموظف', 'የሰራተኛ መገለጫ አዘምን'))
+                        : (t('registerNewStaffTitle') || tr('Employee Registry & Onboarding', 'Diiwaangelinta Shaqaalaha Cusub', 'تسجيل موظف جديد', 'የሰራተኛ ምዝገባ'))}
+                    </h3>
+                    <p className="text-xs text-slate-400 truncate mt-0.5">
+                      {previewFullName}
+                      {staffFormData.subject ? ` · ${staffFormData.subject}` : ''}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={closeStaffModal}
+                  aria-label={t('closeBtn') || 'Close'}
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors shrink-0 cursor-pointer"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Scrollable Form Body */}
+              <form onSubmit={handleAddStaffSubmit} className="flex-1 min-h-0 flex flex-col">
+                <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/70 dark:bg-slate-950/40">
+                  {/* Section 1: Employee Profile Photo & Identity */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <Camera size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '1. Employee Profile Photo & Identity',
+                          '1. Sawirka Profile-ka & Aqoonsiga Shaqaalaha',
+                          '1. الصورة الشخصية والهوية الوظيفية',
+                          '1. የሰራተኛ መገለጫ ፎቶ እና ማንነት'
                         )}
-                     </div>
-                     <h3 className="text-2xl font-black">{viewingStaff.firstName} {viewingStaff.lastName}</h3>
-                     <p className="text-indigo-200 text-sm font-bold">{viewingStaff.subject}</p>
-                  </div>
-               </div>
+                      </h4>
+                    </div>
 
-               <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-gray-50 dark:bg-slate-900/50 p-4 rounded-2xl border border-gray-100 dark:border-slate-800">
-                     <span className="text-[10px] font-black uppercase text-gray-400 tracking-widest block mb-1">{t('departmentLabel')}</span>
-                     <span className="text-sm font-bold text-gray-800 dark:text-gray-200">{getLocalizedDepartment(viewingStaff.faculty)}</span>
-                  </div>
-                  <div className="bg-gray-50 dark:bg-slate-900/50 p-4 rounded-2xl border border-gray-100 dark:border-slate-800">
-                     <span className="text-[10px] font-black uppercase text-gray-400 tracking-widest block mb-1">{t('monthlySalaryLabel')}</span>
-                     <span className="text-sm font-black text-indigo-600 dark:text-indigo-400"><span dir="ltr">${(viewingStaff.salary || 0).toLocaleString()}</span></span>
-                  </div>
-                  <div className="bg-gray-50 dark:bg-slate-900/50 p-4 rounded-2xl border border-gray-100 dark:border-slate-800">
-                     <span className="text-[10px] font-black uppercase text-gray-400 tracking-widest block mb-1">{t('emailAddressLabel')}</span>
-                     <span className="text-xs font-bold text-gray-800 dark:text-gray-200 truncate block">{viewingStaff.email}</span>
-                  </div>
-                  <div className="bg-gray-50 dark:bg-slate-900/50 p-4 rounded-2xl border border-gray-100 dark:border-slate-800">
-                     <span className="text-[10px] font-black uppercase text-gray-400 tracking-widest block mb-1">{t('phoneLabel')}</span>
-                     <span className="text-xs font-bold text-gray-800 dark:text-gray-200"><span dir="ltr">{viewingStaff.phone || (isRTL ? 'غير متوفر' : 'N/A')}</span></span>
-                  </div>
-               </div>
+                    {/* Profile Photo Dropzone & URL Uploader */}
+                    <div
+                      onDragOver={e => e.preventDefault()}
+                      onDrop={e => {
+                        e.preventDefault();
+                        const file = e.dataTransfer.files?.[0];
+                        if (file) processStaffAvatarFile(file);
+                      }}
+                      className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/40 p-4 transition-colors hover:border-indigo-400 dark:hover:border-indigo-600"
+                    >
+                      <input
+                        ref={staffAvatarInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                        onChange={handleStaffAvatarUpload}
+                        className="hidden"
+                      />
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                        <div className="flex items-center gap-3.5 shrink-0">
+                          <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 overflow-hidden shadow-xs shrink-0">
+                            <img
+                              src={previewAvatar}
+                              alt="Employee preview"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <div className="sm:hidden">
+                            <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                              {t('staffAvatarLabel') || tr('Employee Profile Photo', 'Sawirka Profile-ka Shaqaalaha', 'الصورة الشخصية للموظف', 'የሰራተኛ መገለጫ ፎቶ')}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              PNG, JPG, WEBP, SVG
+                            </p>
+                          </div>
+                        </div>
 
-               <div className="flex justify-between items-center pt-4 border-t dark:border-slate-700">
-                  <Button variant="ghost" onClick={() => setViewingStaff(null)} className="rounded-xl px-6">{t('closeBtn')}</Button>
-                  <Button onClick={() => { const s = viewingStaff; setViewingStaff(null); handleOpenEditStaff(s); }} className="rounded-xl px-8 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-[10px] tracking-wider shadow-lg flex items-center gap-2">
-                     <Pencil size={14} /> {t('editProfilePhotoBtn')}
-                  </Button>
-               </div>
+                        <div className="flex-1 min-w-0 w-full space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="hidden sm:block">
+                              <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                                {t('staffAvatarLabel') || tr('Employee Profile Photo', 'Sawirka Profile-ka Shaqaalaha', 'الصورة الشخصية للموظف', 'የሰራተኛ መገለጫ ፎቶ')}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {tr(
+                                  'Drag & drop or upload PNG, JPG, SVG, WEBP (max 5MB), or paste an image URL.',
+                                  'Soo jiid ama dooro sawirka shaqaalaha (PNG, JPG, SVG, WEBP — ugu badnaan 5MB) ama geli URL.',
+                                  'اسحب وأفلت أو ارفع صورة (PNG أو JPG أو SVG أو WEBP بحد أقصى 5 ميجابايت) أو الصق رابطاً.',
+                                  'ምስል ይጎትቱ ወይም ይምረጡ (PNG, JPG, SVG, WEBP — ከ5MB ያልበለጠ) ወይም URL ያስገቡ።'
+                                )}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => staffAvatarInputRef.current?.click()}
+                                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <Upload size={14} />
+                                <span>{t('choosePhotoBtn') || tr('Upload Photo', 'Soo Geli Sawir', 'رفع صورة', 'ፎቶ ስቀል')}</span>
+                              </button>
+                              {staffFormData.avatarUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setStaffFormData(prev => ({ ...prev, avatarUrl: '' }));
+                                    setStaffAvatarUploadError(null);
+                                  }}
+                                  className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <Trash2 size={13} />
+                                  <span>{t('deletePhotoBtn') || tr('Remove', 'Ka Saar', 'حذف', 'አስወግድ')}</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="relative">
+                            <ImageIcon size={14} className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                            <input
+                              type="text"
+                              value={(staffFormData.avatarUrl || '').startsWith('data:') ? '' : (staffFormData.avatarUrl || '')}
+                              onChange={e => {
+                                setStaffAvatarUploadError(null);
+                                setStaffFormData(prev => ({ ...prev, avatarUrl: e.target.value }));
+                              }}
+                              placeholder={
+                                (staffFormData.avatarUrl || '').startsWith('data:')
+                                  ? tr('Uploaded photo ready ✓ (paste URL to replace)', 'Sawirka shaqaalaha waa la soo geliyay ✓', 'تم رفع الصورة ✓ (الصق رابطاً للاستبدال)', 'ፎቶው ተሰቅሏል ✓ (ለመተካት URL ያስገቡ)')
+                                  : tr('Optional: paste image URL (https://...)', 'Ama halkan ku dheji URL-ka sawirka (https://...)', 'اختياري: الصق رابط الصورة (https://...)', 'አማራጭ፡ የምስል URL ያስገቡ (https://...)')
+                              }
+                              className={`w-full min-h-[38px] ${isRTL ? 'pr-9 pl-3' : 'pl-9 pr-3'} py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                            />
+                          </div>
+
+                          {staffAvatarUploadError && (
+                            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                              {staffAvatarUploadError}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('firstNameLabel')} *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={staffFormData.firstName || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, firstName: e.target.value }))}
+                          placeholder={tr('e.g., Amina', 'Tusaale: Amina', 'مثال: أمينة', 'ለምሳሌ፡ አሚና')}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('lastNameLabel')} *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={staffFormData.lastName || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, lastName: e.target.value }))}
+                          placeholder={tr('e.g., Hassan', 'Tusaale: Hassan', 'مثال: حسن', 'ለምሳሌ፡ ሀሰን')}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 2: Department, Clinical Role & Contact Details */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <Building2 size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '2. Department, Clinical Role & Contact',
+                          '2. Waaxda, Xilka & Xiriirka Shaqaalaha',
+                          '2. القسم والدور الوظيفي ومعلومات الاتصال',
+                          '2. ክፍል፣ የስራ ድርሻ እና የመገኛ አድራሻ'
+                        )}
+                      </h4>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('departmentLabel')} *
+                        </label>
+                        <select
+                          required
+                          value={staffFormData.faculty || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, faculty: e.target.value }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <option value="">{t('selectEmployeePrompt') || tr('Select Department', 'Dooro Waaxda', 'اختر القسم', 'ክፍል ይምረጡ')}</option>
+                          {faculties.map(f => (
+                            <option key={f.name} value={f.name}>
+                              {getLocalizedDepartment(f.name)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('rolePositionLabel')} *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={staffFormData.subject || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, subject: e.target.value }))}
+                          placeholder={tr('e.g. Senior Specialist / Medical Interpreter', 'Tusaale: Dhakhtar Takhasus / Turjubaan Caafimaad', 'مثال: طبيب استشاري / مترجم طبي', 'ለምሳሌ፡ ስፔሻሊስት ሐኪም / የህክምና አስተርጓሚ')}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('institutionalEmailLabel')} *
+                        </label>
+                        <div className="relative">
+                          <Mail size={15} className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                          <input
+                            type="email"
+                            required
+                            value={staffFormData.email || ''}
+                            onChange={e => setStaffFormData(prev => ({ ...prev, email: e.target.value }))}
+                            placeholder="name@medibridge.org"
+                            className={`w-full min-h-[42px] ${isRTL ? 'pr-10 pl-3.5' : 'pl-10 pr-3.5'} py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('contactPhoneLabel')}
+                        </label>
+                        <div className="relative">
+                          <Phone size={15} className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={staffFormData.phone || ''}
+                            onChange={e => setStaffFormData(prev => ({ ...prev, phone: e.target.value }))}
+                            placeholder="+252 61 2345678"
+                            className={`w-full min-h-[42px] ${isRTL ? 'pr-10 pl-3.5 text-right' : 'pl-10 pr-3.5'} py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Clinical Unit / Team Program', 'Qeybta / Barnaamijka Shaqada', 'الوحدة / البرنامج التخصصي', 'የስራ ክፍል / ፕሮግራም')}
+                        </label>
+                        <input
+                          type="text"
+                          value={staffFormData.program || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, program: e.target.value }))}
+                          placeholder={tr('e.g., International Patient Facilitation, Tele-Consult Unit', 'Tusaale: Xiriirinta Bukaanada Caalamiga / Tele-Consult', 'مثال: تنسيق المرضى الدوليين', 'ለምሳሌ፡ ዓለም አቀፍ የታካሚ ማስተባበሪያ')}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Section 3: Compensation, Employment Status & Join Date */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <DollarSign size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          '3. Compensation, Employment Status & Tenure',
+                          '3. Mushaarka, Xaaladda Shaqada & Taariikhda Bilaabidda',
+                          '3. الراتب والحالة الوظيفية وتاريخ الالتحاق',
+                          '3. ደመወዝ፣ የስራ ሁኔታ እና የቅጥር ቀን'
+                        )}
+                      </h4>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('monthlySalaryLabel')} (USD) *
+                        </label>
+                        <div className="relative">
+                          <DollarSign size={14} className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                          <input
+                            type="number"
+                            min={0}
+                            step="1"
+                            required
+                            value={staffFormData.salary ?? 0}
+                            onChange={e => setStaffFormData(prev => ({ ...prev, salary: parseFloat(e.target.value) || 0 }))}
+                            className={`w-full min-h-[42px] ${isRTL ? 'pr-9 pl-3.5 text-right' : 'pl-9 pr-3.5'} py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('statusLabel')}
+                        </label>
+                        <select
+                          value={staffFormData.status || 'Active'}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, status: e.target.value as Instructor['status'] }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <option value="Active">{getStatusLabel('Active')}</option>
+                          <option value="On Leave">{getStatusLabel('On Leave')}</option>
+                          <option value="Terminated">{getStatusLabel('Terminated')}</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {t('joinedLabel') || tr('Join Date', 'Taariikhda Biirista', 'تاريخ الالتحاق', 'የተቀጠረበት ቀን')}
+                        </label>
+                        <input
+                          type="date"
+                          value={staffFormData.joinDate || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, joinDate: e.target.value }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+                  </section>
+                </div>
+
+                {/* Sticky Modal Footer */}
+                <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                  <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">
+                    {tr('* Required employee profile fields', '* Meelaha xiddigta leh waa khasab', '* الحقول المحددة مطلوبة', '* ኮከብ ያላቸው መስኮች አስፈላጊ ናቸው')}
+                  </span>
+                  <div className="flex items-center justify-end gap-2.5 w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={closeStaffModal}
+                      className="min-h-[42px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                    >
+                      {t('cancelBtn')}
+                    </button>
+                    <button
+                      type="submit"
+                      className="min-h-[42px] px-6 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {editingStaffId
+                        ? tr('Update Employee', 'Cusboonaysii Shaqaalaha', 'تحديث الموظف', 'ሰራተኛ አዘምን')
+                        : tr('Register Employee', 'Diiwaangeli Shaqaalaha', 'تسجيل الموظف', 'ሰራተኛ መዝግብ')}
+                    </button>
+                  </div>
+                </div>
+              </form>
             </div>
-         )}
-      </Modal>
+          </div>
+        );
+      })(), document.body)}
+
+      {/* Employee Profile Dossier Modal (Portaled over Header & Sidebar) */}
+      {viewingStaff && typeof document !== 'undefined' && createPortal(
+        <div
+          dir={isRTL ? 'rtl' : 'ltr'}
+          className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6"
+          onClick={() => setViewingStaff(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="employee-dossier-modal-title"
+            className={`bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-w-2xl w-full max-h-[92dvh] shadow-2xl flex flex-col overflow-hidden ${isRTL ? 'text-right' : 'text-left'}`}
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Header Banner */}
+            <div className="shrink-0 bg-slate-900 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-4 min-w-0">
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-white/15 bg-slate-800 flex items-center justify-center text-xl font-black overflow-hidden shrink-0 shadow-md">
+                  {viewingStaff.avatarUrl ? (
+                    <img src={viewingStaff.avatarUrl} alt={`${viewingStaff.firstName} ${viewingStaff.lastName}`} className="w-full h-full object-cover" />
+                  ) : (
+                    <span>{viewingStaff.firstName?.[0]}{viewingStaff.lastName?.[0]}</span>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300">
+                    <span className={viewingStaff.status === 'Active' ? 'text-emerald-300 font-semibold' : viewingStaff.status === 'On Leave' ? 'text-amber-300 font-semibold' : 'text-rose-300 font-semibold'}>
+                      {getStatusLabel(viewingStaff.status)}
+                    </span>
+                    {viewingStaff.avatarUrl && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1 text-indigo-300">
+                          <CheckCircle2 size={11} /> {t('photoVerifiedBadge')}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <h3 id="employee-dossier-modal-title" className="text-lg sm:text-xl font-bold text-white tracking-tight truncate mt-0.5">
+                    {viewingStaff.firstName} {viewingStaff.lastName}
+                  </h3>
+                  <p className="text-xs text-slate-400 truncate mt-0.5">{viewingStaff.subject}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingStaff(null)}
+                aria-label={t('closeBtn') || 'Close'}
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors shrink-0 cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6 bg-slate-50/70 dark:bg-slate-950/40">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('departmentLabel')}</span>
+                  <span className="text-sm font-bold text-slate-900 dark:text-white">{getLocalizedDepartment(viewingStaff.faculty)}</span>
+                </div>
+                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('monthlySalaryLabel')}</span>
+                  <span className="text-sm font-mono font-bold text-indigo-600 dark:text-indigo-400 tabular-nums"><span dir="ltr">${(viewingStaff.salary || 0).toLocaleString()}</span></span>
+                </div>
+                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('emailAddressLabel')}</span>
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate block">{viewingStaff.email}</span>
+                </div>
+                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('phoneLabel')}</span>
+                  <span className="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums"><span dir="ltr">{viewingStaff.phone || (isRTL ? 'غير متوفر' : 'N/A')}</span></span>
+                </div>
+                {viewingStaff.program && (
+                  <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{tr('Unit / Program', 'Qeybta / Barnaamijka', 'الوحدة / البرنامج', 'ክፍል / ፕሮግራም')}</span>
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{viewingStaff.program}</span>
+                  </div>
+                )}
+                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('joinedLabel')}</span>
+                  <span className="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums"><span dir="ltr">{viewingStaff.joinDate || '2025-01-15'}</span></span>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setViewingStaff(null)}
+                className="min-h-[40px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+              >
+                {t('closeBtn')}
+              </button>
+              {canUpdateCurrent && (
+                <button
+                  type="button"
+                  onClick={() => { const s = viewingStaff; setViewingStaff(null); handleOpenEditStaff(s); }}
+                  className="min-h-[40px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm flex items-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Pencil size={14} /> {t('editProfilePhotoBtn') || tr('Edit Employee Profile', 'Wax Ka Beddel Profile-ka', 'تعديل ملف الموظف', 'የሰራተኛ መገለጫ አስተካክል')}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* Leave Request Modal */}
       <Modal isOpen={isLeaveModalOpen} onClose={() => setIsLeaveModalOpen(false)} title={editingLeaveId ? t('updateLeaveRequestTitle') : t('newLeaveRequestTitle')}>
