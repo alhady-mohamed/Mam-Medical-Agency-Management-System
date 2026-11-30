@@ -83,8 +83,10 @@ export const DoctorsTranslators: React.FC = () => {
     canAccessTab,
     getTabPermissions,
     theme,
-    addNotification
+    addNotification,
+    financeSettings
   } = useData();
+  const currSym = financeSettings?.currencySymbol || '$';
 
   const lang = theme.language || 'en';
   const isSo = lang === 'so';
@@ -857,7 +859,7 @@ export const DoctorsTranslators: React.FC = () => {
                   onClick={e => e.stopPropagation()}
                 >
                   <span className="font-mono font-semibold text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
-                    ${trItem.consultationRate ?? trItem.ratePerConsult ?? 45}/consult · ${trItem.ratePerWord}/w
+                    {currSym}{trItem.consultationRate ?? trItem.ratePerConsult ?? 45}/consult · {currSym}{trItem.ratePerWord}/w
                   </span>
 
                   <div className="flex items-center gap-1.5">
@@ -999,7 +1001,7 @@ export const DoctorsTranslators: React.FC = () => {
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
-                        ${trItem.consultationRate ?? trItem.ratePerConsult ?? 45} / ${trItem.ratePerWord}w
+                        {currSym}{trItem.consultationRate ?? trItem.ratePerConsult ?? 45} / {currSym}{trItem.ratePerWord}w
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
                         <div className="inline-flex items-center justify-end gap-1.5">
@@ -1111,7 +1113,7 @@ export const DoctorsTranslators: React.FC = () => {
                         <span>{viewingTranslator.certificationLevel || 'Certified Medical Interpreter (CMI)'}</span>
                         <span className="hidden sm:inline">·</span>
                         <span className="font-mono text-purple-300 font-bold tabular-nums">
-                          ${viewingTranslator.consultationRate ?? viewingTranslator.ratePerConsult ?? 45}/consult · ${viewingTranslator.ratePerWord}/word
+                          {currSym}{viewingTranslator.consultationRate ?? viewingTranslator.ratePerConsult ?? 45}/consult · {currSym}{viewingTranslator.ratePerWord}/word
                         </span>
                       </p>
                     </div>
@@ -1730,7 +1732,7 @@ export const DoctorsTranslators: React.FC = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('Consult Rate ($)', 'Khidmadda Ballanta ($)', 'رسوم الاستشارة ($)', 'የምክክር ክፍያ ($)')}
+                          {tr(`Consult Rate (${currSym})`, `Khidmadda Ballanta (${currSym})`, `رسوم الاستشارة (${currSym})`, `የምክክር ክፍያ (${currSym})`)}
                         </label>
                         <input
                           type="number"
@@ -1743,7 +1745,7 @@ export const DoctorsTranslators: React.FC = () => {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('Rate / Word ($)', 'Qiimaha Ereyga ($)', 'السعر / كلمة ($)', 'ክፍያ / ቃል ($)')}
+                          {tr(`Rate / Word (${currSym})`, `Qiimaha Ereyga (${currSym})`, `السعر / كلمة (${currSym})`, `ክፍያ / ቃል (${currSym})`)}
                         </label>
                         <input
                           type="number"

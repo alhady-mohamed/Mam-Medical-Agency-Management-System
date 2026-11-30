@@ -4733,10 +4733,25 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const financeSettings = useMemo<FinanceSettings>(() => {
     const isStaleSchool = !rawFinanceSettings?.schoolName || rawFinanceSettings.schoolName.toLowerCase().includes('edubahsan') || rawFinanceSettings.schoolName.toLowerCase().includes('university');
+    const defaultIntegrations = [
+      { id: 'gw-cash', providerName: 'Cash', type: 'Other' as const, accountName: 'Main Clinical Cash Desk', accountNumber: 'DESK-01', status: 'Active' as const },
+      { id: 'gw-zaad', providerName: 'Zaad', type: 'Mobile Money' as const, accountName: 'Medi-Bridge Zaad Merchant', accountNumber: '440219', status: 'Active' as const },
+      { id: 'gw-edahab', providerName: 'e-Dahab', type: 'Mobile Money' as const, accountName: 'Medi-Bridge e-Dahab Pay', accountNumber: '620815', status: 'Active' as const },
+      { id: 'gw-mpesa', providerName: 'M-Pesa', type: 'Mobile Money' as const, accountName: 'Medi-Bridge M-Pesa Till', accountNumber: '529104', status: 'Active' as const },
+      { id: 'gw-bank', providerName: 'Bank Transfer', type: 'Bank' as const, accountName: 'Medi-Bridge Clinical Clearing', accountNumber: 'IBAN-MB-994021', status: 'Active' as const },
+      { id: 'gw-card', providerName: 'Credit Card', type: 'Card' as const, accountName: 'Visa / MasterCard POS', accountNumber: 'MERCH-MB-01', status: 'Active' as const },
+      { id: 'gw-cheque', providerName: 'Cheque', type: 'Bank' as const, accountName: 'Corporate Clearing Cheque', accountNumber: 'CHQ-01', status: 'Active' as const }
+    ];
+    const hasIntegrations = Array.isArray(rawFinanceSettings?.paymentIntegrations) && rawFinanceSettings.paymentIntegrations.length > 0;
     return {
       ...rawFinanceSettings,
+      currencySymbol: rawFinanceSettings?.currencySymbol || '$',
+      currencyCode: rawFinanceSettings?.currencyCode || 'USD',
+      taxName: rawFinanceSettings?.taxName || 'VAT',
+      taxRate: Number(rawFinanceSettings?.taxRate) || 0,
       schoolName: isStaleSchool ? 'Medi-Bridge Medical Facilitation & Hospital' : rawFinanceSettings.schoolName,
       contactEmail: (!rawFinanceSettings?.contactEmail || rawFinanceSettings.contactEmail.toLowerCase().includes('university')) ? 'billing@medibridge.health' : rawFinanceSettings.contactEmail,
+      paymentIntegrations: hasIntegrations ? rawFinanceSettings.paymentIntegrations : defaultIntegrations,
     };
   }, [rawFinanceSettings]);
 

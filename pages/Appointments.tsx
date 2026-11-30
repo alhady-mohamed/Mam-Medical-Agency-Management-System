@@ -51,8 +51,10 @@ export const Appointments: React.FC = () => {
     canAccessTab,
     getTabPermissions,
     theme,
-    addNotification
+    addNotification,
+    financeSettings
   } = useData();
+  const currSym = financeSettings?.currencySymbol || '$';
 
   const lang = theme.language || 'en';
   const isSo = lang === 'so';
@@ -881,7 +883,7 @@ export const Appointments: React.FC = () => {
                         <span aria-hidden="true" className="text-slate-600">·</span>
                         <span className="text-slate-300">{viewingAppointment.type}</span>
                         <span aria-hidden="true" className="text-slate-600">·</span>
-                        <span className="font-mono font-bold text-emerald-300 tabular-nums">${consultFee}</span>
+                        <span className="font-mono font-bold text-emerald-300 tabular-nums">{currSym}{consultFee}</span>
                       </div>
                       <h3 id="appointment-view-title" className="text-xl sm:text-2xl font-black text-white mt-1 truncate">
                         {viewingAppointment.patientName} — <span className="text-indigo-300">{viewingAppointment.specialty}</span>
@@ -1193,7 +1195,7 @@ export const Appointments: React.FC = () => {
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono font-semibold text-emerald-300 tabular-nums">
-                            ${previewFee}
+                            {currSym}{previewFee}
                           </span>
                         </>
                       )}

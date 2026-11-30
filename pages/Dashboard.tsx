@@ -111,8 +111,10 @@ export const Dashboard = () => {
     auditLogs,
     canAccessTab, 
     t, 
-    theme 
+    theme,
+    financeSettings
   } = useData();
+  const currSym = financeSettings?.currencySymbol || '$';
 
   const lang = theme.language || 'en';
   const isRTL = lang === 'ar';
@@ -338,7 +340,7 @@ export const Dashboard = () => {
                   {tr('5-Month Total', 'Wadarta 5-ta Bilood', 'إجمالي 5 أشهر', 'የ5 ወር ጠቅላላ')}
                 </span>
                 <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums">
-                  ${revenueSummary.totalIncome.toLocaleString()}
+                  {currSym}{revenueSummary.totalIncome.toLocaleString()}
                 </span>
               </div>
               <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
@@ -348,7 +350,7 @@ export const Dashboard = () => {
                 </span>
                 <div className="flex items-center gap-1.5">
                   <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums">
-                    ${revenueSummary.latest.toLocaleString()}
+                    {currSym}{revenueSummary.latest.toLocaleString()}
                   </span>
                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                     +{revenueSummary.growthPct}%
@@ -395,7 +397,7 @@ export const Dashboard = () => {
                   stroke="#94a3b8" 
                   axisLine={false} 
                   tickLine={false} 
-                  tickFormatter={(v) => v >= 1000 ? `$${(v / 1000).toFixed(1).replace(/\.0$/, '')}k` : `$${v}`}
+                  tickFormatter={(v) => v >= 1000 ? `${currSym}${(v / 1000).toFixed(1).replace(/\.0$/, '')}k` : `${currSym}${v}`}
                   tick={{ fontSize: 11, fontWeight: 700, fill: '#94a3b8' }} 
                 />
                 <Tooltip 
@@ -417,7 +419,7 @@ export const Dashboard = () => {
                                   : tr('Clinician Payouts', 'Mushaharka & Bixinta', 'مدفوعات الأطباء', 'የሐኪሞች ክፍያ')}
                               </span>
                               <span className="font-black text-white tabular-nums">
-                                ${Number(entry.value).toLocaleString()}
+                                {currSym}{Number(entry.value).toLocaleString()}
                               </span>
                             </div>
                           ))}

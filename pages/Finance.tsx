@@ -43,7 +43,11 @@ import {
   Target,
   Clock,
   Activity,
-  Layers
+  Layers,
+  Mail,
+  Phone,
+  Percent,
+  RotateCcw
 } from 'lucide-react';
 import { 
   AreaChart, Area, CartesianGrid as RechartsGrid, XAxis as RechartsXAxis, YAxis as RechartsYAxis,
@@ -151,22 +155,46 @@ export const Finance = () => {
 
   // Settings State
   const [localSettings, setLocalSettings] = useState(financeSettings);
-  
+  const [settingsSavedToast, setSettingsSavedToast] = useState(false);
+  const [customGatewayName, setCustomGatewayName] = useState('');
+  const [confirmDeleteTxId, setConfirmDeleteTxId] = useState<string | null>(null);
+
   useEffect(() => {
     setLocalSettings(financeSettings);
   }, [financeSettings]);
+
+  const activePaymentGateways = useMemo(() => {
+    const integrations = financeSettings.paymentIntegrations || [];
+    const active = integrations.filter(p => p.status === 'Active');
+    return active.length > 0
+      ? active
+      : [{ id: 'gw-cash', providerName: 'Cash', type: 'Other' as const, accountName: 'Main Treasury', accountNumber: 'CASH-DESK', status: 'Active' as const }];
+  }, [financeSettings.paymentIntegrations]);
+
+  const CURRENCY_PRESETS = [
+    { code: 'USD', symbol: '$', label: 'US Dollar' },
+    { code: 'EUR', symbol: '€', label: 'Euro' },
+    { code: 'GBP', symbol: '£', label: 'British Pound' },
+    { code: 'SOS', symbol: 'Sh', label: 'Somali Shilling' },
+    { code: 'KES', symbol: 'KSh', label: 'Kenyan Shilling' },
+    { code: 'TRY', symbol: '₺', label: 'Turkish Lira' },
+    { code: 'SAR', symbol: '﷼', label: 'Saudi Riyal' },
+    { code: 'ETB', symbol: 'Br', label: 'Ethiopian Birr' }
+  ];
 
   const initialFormData: Partial<Transaction> = {
     date: new Date().toISOString().split('T')[0],
     description: '',
     amount: 0,
+    subtotalAmount: 0,
+    taxAmount: 0,
     totalAmount: 0,
     balance: 0,
     type: 'Income',
     category: 'Consultation & Referral',
     relatedName: '',
     personId: '',
-    paymentMethod: 'Cash',
+    paymentMethod: (activePaymentGateways[0]?.providerName as Transaction['paymentMethod']) || 'Cash',
     reference: '',
     status: 'Settled',
     agencyIntakeFee: 0,
@@ -714,30 +742,73 @@ export const Finance = () => {
     return [];
   }, [formData.type, patients, doctors, translators, systemUsers]);
 
+  const computeTaxFields = (subtotal: number, txType: string) => {
+    const rate = txType === 'Income' ? Math.max(0, Number(financeSettings.taxRate) || 0) : 0;
+    const taxAmt = rate > 0 ? Math.round(subtotal * (rate / 100) * 100) / 100 : 0;
+    const totalWithTax = Math.round((subtotal + taxAmt) * 100) / 100;
+    return {
+      subtotalAmount: subtotal,
+      taxAmount: taxAmt,
+      taxRateApplied: rate,
+      taxNameApplied: financeSettings.taxName || 'VAT',
+      totalAmount: totalWithTax
+    };
+  };
+
   const handleModalEntityChange = (id: string) => {
     const selected = modalEntityOptions.find(o => o.value === id);
     if (selected) {
       const cleanName = selected.label.split(' (')[0];
-      setFormData(prev => ({ 
-        ...prev, 
-        personId: id, 
-        relatedName: cleanName, 
-        totalAmount: selected.amount, 
-        amount: selected.amount, 
-        balance: 0, 
-        description: `${getCategoryLabel(prev.category || '')} - ${cleanName}` 
+      const taxCalc = computeTaxFields(selected.amount, formData.type || 'Income');
+      setFormData(prev => ({
+        ...prev,
+        personId: id,
+        relatedName: cleanName,
+        ...taxCalc,
+        amount: taxCalc.totalAmount,
+        balance: 0,
+        description: `${getCategoryLabel(prev.category || '')} - ${cleanName}`
       }));
     } else {
-      setFormData(prev => ({ ...prev, personId: '', relatedName: '', totalAmount: 0, amount: 0, balance: 0 }));
+      setFormData(prev => ({
+        ...prev,
+        personId: '',
+        relatedName: '',
+        subtotalAmount: 0,
+        taxAmount: 0,
+        totalAmount: 0,
+        amount: 0,
+        balance: 0
+      }));
     }
   };
 
   const handleGrossAmountChange = (val: number) => {
-    setFormData(prev => ({ ...prev, totalAmount: val, balance: Math.max(0, val - (prev.amount || 0)) }));
+    const cleanVal = Math.max(0, val);
+    setFormData(prev => {
+      const txType = prev.type || 'Income';
+      const taxCalc = computeTaxFields(cleanVal, txType);
+      const wasFullyPaid =
+        (Number(prev.amount) || 0) === (Number(prev.totalAmount) || 0) && (Number(prev.totalAmount) || 0) > 0;
+      const nextPaid = wasFullyPaid ? taxCalc.totalAmount : (Number(prev.amount) || 0);
+      return {
+        ...prev,
+        ...taxCalc,
+        amount: nextPaid,
+        balance: Math.max(0, Math.round((taxCalc.totalAmount - nextPaid) * 100) / 100)
+      };
+    });
   };
+
   const handlePaidAmountChange = (val: number) => {
-    setFormData(prev => ({ ...prev, amount: val, balance: Math.max(0, (prev.totalAmount || 0) - val) }));
+    const cleanVal = Math.max(0, val);
+    setFormData(prev => ({
+      ...prev,
+      amount: cleanVal,
+      balance: Math.max(0, Math.round(((prev.totalAmount || 0) - cleanVal) * 100) / 100)
+    }));
   };
+
   const handleItemizedFeeChange = (
     field: 'agencyIntakeFee' | 'doctorReviewFee' | 'translationFee' | 'adminOverheadFee',
     val: number
@@ -749,13 +820,16 @@ export const Finance = () => {
         (Number(next.doctorReviewFee) || 0) +
         (Number(next.translationFee) || 0) +
         (Number(next.adminOverheadFee) || 0);
-      const nextTotal = sum > 0 ? sum : (Number(prev.totalAmount) || 0);
-      const nextPaid = prev.amount && prev.amount > 0 && prev.amount === prev.totalAmount ? nextTotal : (Number(prev.amount) || 0);
+      const baseSubtotal = sum > 0 ? sum : (Number(prev.subtotalAmount) || Number(prev.totalAmount) || 0);
+      const taxCalc = computeTaxFields(baseSubtotal, prev.type || 'Income');
+      const wasFullyPaid =
+        prev.amount && prev.amount > 0 && Math.abs((Number(prev.amount) || 0) - (Number(prev.totalAmount) || 0)) < 0.01;
+      const nextPaid = wasFullyPaid ? taxCalc.totalAmount : (Number(prev.amount) || 0);
       return {
         ...next,
-        totalAmount: nextTotal,
+        ...taxCalc,
         amount: nextPaid,
-        balance: Math.max(0, nextTotal - nextPaid)
+        balance: Math.max(0, Math.round((taxCalc.totalAmount - nextPaid) * 100) / 100)
       };
     });
   };
@@ -764,22 +838,31 @@ export const Finance = () => {
     const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a5' });
     const primaryColor: [number, number, number] = [63, 81, 181];
     const secondaryColor: [number, number, number] = [100, 116, 139];
-    
-    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]); doc.rect(0, 0, 148, 30, 'F');
-    doc.setTextColor(255, 255, 255); doc.setFontSize(16); doc.setFont("helvetica", "bold"); doc.text("OFFICIAL RECEIPT", 74, 12, { align: "center" });
-    doc.setFontSize(9); doc.setFont("helvetica", "normal"); doc.text(financeSettings.schoolName.toUpperCase(), 74, 18, { align: "center" }); doc.text(`RECEIPT #: ${receiptId?.substring(0, 12).toUpperCase()}`, 74, 24, { align: "center" });
+    const sym = financeSettings.currencySymbol || '$';
+    const currCode = financeSettings.currencyCode || 'USD';
+    const orgName = (financeSettings.schoolName || 'Medi-Bridge Enterprise').toUpperCase();
+    const orgContacts = [financeSettings.contactPhone, financeSettings.contactEmail].filter(Boolean).join(' · ');
 
-    const startY = 40;
+    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]); doc.rect(0, 0, 148, 34, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFontSize(15); doc.setFont("helvetica", "bold"); doc.text("OFFICIAL RECEIPT", 74, 11, { align: "center" });
+    doc.setFontSize(9); doc.setFont("helvetica", "bold"); doc.text(orgName, 74, 17, { align: "center" });
+    doc.setFontSize(7.5); doc.setFont("helvetica", "normal");
+    if (orgContacts) {
+      doc.text(orgContacts, 74, 23, { align: "center" });
+    }
+    doc.text(`RECEIPT #: ${receiptId?.substring(0, 14).toUpperCase()} · ${currCode}`, 74, 29, { align: "center" });
+
+    const startY = 42;
     doc.setTextColor(0, 0, 0); doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.text("DATE:", 95, startY); doc.setFont("helvetica", "normal"); doc.text(t.date || new Date().toISOString().split('T')[0], 110, startY);
 
     doc.setDrawColor(200, 200, 200); doc.setFillColor(250, 250, 250); doc.roundedRect(10, startY + 5, 128, 25, 2, 2, 'FD');
-    doc.setFontSize(8); doc.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]); doc.text("RECEIVED FROM", 15, startY + 10);
+    doc.setFontSize(8); doc.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]); doc.text("RECEIVED FROM / ENTITY", 15, startY + 10);
     doc.setFontSize(11); doc.setTextColor(0, 0, 0); doc.setFont("helvetica", "bold"); doc.text(t.relatedName || 'Unknown Payer', 15, startY + 18);
-    doc.setFontSize(9); doc.setFont("helvetica", "normal"); doc.text(`Payment Method: ${t.paymentMethod || 'Cash'}`, 15, startY + 24);
+    doc.setFontSize(9); doc.setFont("helvetica", "normal"); doc.text(`Payment Gateway: ${t.paymentMethod || 'Cash'}`, 15, startY + 24);
 
     autoTable(doc, {
-      startY: startY + 35, head: [['Description', 'Category', 'Amount']],
-      body: [[t.description || 'Payment', t.category || 'General', `${financeSettings.currencySymbol}${(t.amount || 0).toLocaleString()}`]],
+      startY: startY + 35, head: [['Description', 'Category', `Amount (${currCode})`]],
+      body: [[t.description || 'Payment', t.category || 'General', `${sym}${(t.amount || 0).toLocaleString()}`]],
       theme: 'grid', headStyles: { fillColor: primaryColor, textColor: 255, fontStyle: 'bold', halign: 'center' },
       bodyStyles: { textColor: 0, halign: 'center', cellPadding: 3 },
       columnStyles: { 0: { halign: 'left', cellWidth: 'auto' }, 2: { halign: 'right', fontStyle: 'bold' } }, styles: { fontSize: 9 }
@@ -787,19 +870,33 @@ export const Finance = () => {
 
     let finalY = (doc as any).lastAutoTable.finalY + 10;
     doc.setDrawColor(primaryColor[0], primaryColor[1], primaryColor[2]); doc.setLineWidth(0.5); doc.line(10, finalY, 138, finalY); finalY += 8;
-    const rightColX = 90; const valueColX = 138;
+    const rightColX = 86; const valueColX = 138;
 
-    doc.setFontSize(9); doc.setFont("helvetica", "normal"); doc.text("Total Bill:", rightColX, finalY); doc.text(`${financeSettings.currencySymbol}${(t.totalAmount || 0).toLocaleString()}`, valueColX, finalY, { align: "right" });
-    if (financeSettings.taxRate > 0) {
-      finalY += 6; const taxAmount = (t.totalAmount || 0) * (financeSettings.taxRate / 100);
-      doc.text(`${financeSettings.taxName} (${financeSettings.taxRate}%):`, rightColX, finalY); doc.text(`${financeSettings.currencySymbol}${taxAmount.toLocaleString()}`, valueColX, finalY, { align: "right" });
+    const totalBill = Number(t.totalAmount) || 0;
+    const hasSavedTax = typeof t.taxAmount === 'number' && t.taxAmount > 0;
+    const subtotalVal = typeof t.subtotalAmount === 'number' && t.subtotalAmount > 0
+      ? t.subtotalAmount
+      : (hasSavedTax ? Math.max(0, totalBill - (t.taxAmount || 0)) : totalBill);
+    const appliedTaxVal = hasSavedTax
+      ? (t.taxAmount || 0)
+      : (t.type === 'Income' && financeSettings.taxRate > 0 ? Math.round(subtotalVal * (financeSettings.taxRate / 100) * 100) / 100 : 0);
+    const appliedTaxName = t.taxNameApplied || financeSettings.taxName || 'VAT';
+    const appliedTaxRate = t.taxRateApplied ?? financeSettings.taxRate;
+
+    doc.setFontSize(9); doc.setFont("helvetica", "normal");
+    if (appliedTaxVal > 0) {
+      doc.text("Subtotal:", rightColX, finalY); doc.text(`${sym}${subtotalVal.toLocaleString()}`, valueColX, finalY, { align: "right" });
+      finalY += 6;
+      doc.text(`${appliedTaxName} (${appliedTaxRate}%):`, rightColX, finalY); doc.text(`${sym}${appliedTaxVal.toLocaleString()}`, valueColX, finalY, { align: "right" });
+      finalY += 6;
     }
-    finalY += 6; doc.text("Amount Paid:", rightColX, finalY); doc.setFont("helvetica", "bold"); doc.text(`${financeSettings.currencySymbol}${(t.amount || 0).toLocaleString()}`, valueColX, finalY, { align: "right" });
-    finalY += 6; doc.setFont("helvetica", "normal"); doc.text("Balance Due:", rightColX, finalY); doc.setTextColor(220, 38, 38); doc.text(`${financeSettings.currencySymbol}${(t.balance || 0).toLocaleString()}`, valueColX, finalY, { align: "right" });
+    doc.text("Total Bill:", rightColX, finalY); doc.text(`${sym}${totalBill.toLocaleString()}`, valueColX, finalY, { align: "right" });
+    finalY += 6; doc.text("Amount Paid:", rightColX, finalY); doc.setFont("helvetica", "bold"); doc.text(`${sym}${(t.amount || 0).toLocaleString()}`, valueColX, finalY, { align: "right" });
+    finalY += 6; doc.setFont("helvetica", "normal"); doc.text("Balance Due:", rightColX, finalY); doc.setTextColor(220, 38, 38); doc.text(`${sym}${(t.balance || 0).toLocaleString()}`, valueColX, finalY, { align: "right" });
 
     const footerY = 180;
     doc.setTextColor(0, 0, 0); doc.setLineWidth(0.3); doc.setDrawColor(100, 100, 100); doc.line(15, footerY, 65, footerY); doc.setFontSize(7); doc.text("Authorized Signature", 40, footerY + 4, { align: "center" });
-    doc.setFontSize(8); doc.setFont("helvetica", "italic"); doc.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]); doc.text(financeSettings.receiptFooter, 74, 200, { align: "center" }); doc.text("This receipt is system generated.", 74, 204, { align: "center" });
+    doc.setFontSize(8); doc.setFont("helvetica", "italic"); doc.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]); doc.text(financeSettings.receiptFooter || 'Thank you for your payment', 74, 198, { align: "center" }); doc.text(`This receipt is system generated (${currCode}).`, 74, 203, { align: "center" });
     doc.save(`Receipt_${receiptId}.pdf`);
   };
 
@@ -817,10 +914,12 @@ export const Finance = () => {
       return;
     }
 
-    const finalAmount = Number(formData.amount) || 0;
-    const finalTotal = Number(formData.totalAmount) || finalAmount;
-    const finalBalance = Math.max(0, finalTotal - finalAmount);
     const txType = (formData.type as 'Income' | 'Expense' | 'Payroll') || 'Income';
+    const finalAmount = Number(formData.amount) || 0;
+    const rawSubtotal = Number(formData.subtotalAmount) || Number(formData.totalAmount) || finalAmount;
+    const taxCalc = computeTaxFields(rawSubtotal, txType);
+    const finalTotal = Number(formData.totalAmount) || taxCalc.totalAmount || finalAmount;
+    const finalBalance = Math.max(0, Math.round((finalTotal - finalAmount) * 100) / 100);
     const hasItemizedFees =
       txType === 'Income' &&
       ((Number(formData.agencyIntakeFee) || 0) > 0 ||
@@ -841,10 +940,18 @@ export const Finance = () => {
       personId: formData.personId || '',
       accountingClassification:
         txType === 'Income' ? 'Accounts Receivable' : txType === 'Payroll' ? 'Payroll Payable' : 'Accounts Payable',
-      paymentMethod: (formData.paymentMethod as Transaction['paymentMethod']) || 'Cash',
+      paymentMethod: (formData.paymentMethod as Transaction['paymentMethod']) || (activePaymentGateways[0]?.providerName as Transaction['paymentMethod']) || 'Cash',
       reference: (formData.reference || '').trim() || draftId,
       status: formData.status || (finalBalance <= 0 ? 'Settled' : 'Pending'),
       isArchived: false,
+      ...(txType === 'Income' && taxCalc.taxRateApplied > 0
+        ? {
+            subtotalAmount: taxCalc.subtotalAmount,
+            taxAmount: taxCalc.taxAmount,
+            taxRateApplied: taxCalc.taxRateApplied,
+            taxNameApplied: taxCalc.taxNameApplied
+          }
+        : {}),
       ...(hasItemizedFees
         ? {
             agencyIntakeFee: Number(formData.agencyIntakeFee) || 0,
@@ -857,7 +964,7 @@ export const Finance = () => {
 
     addTransaction(newTx);
     if (logAction) {
-      logAction('CREATE', 'Financial Record', `Created ${newTx.type} record ${newTx.id} of ${financeSettings.currencySymbol}${newTx.amount}`);
+      logAction('CREATE', 'Financial Record', `Created ${newTx.type} record ${newTx.id} of ${financeSettings.currencySymbol}${newTx.amount} (${financeSettings.currencyCode || 'USD'})`);
     }
     if (printReceipt) {
       generateProfessionalReceipt(newTx, newTx.id);
@@ -1047,7 +1154,10 @@ export const Finance = () => {
           <div className="shrink-0 self-start sm:self-center">
             <Button 
               onClick={() => { 
-                setFormData(initialFormData); 
+                setFormData({
+                  ...initialFormData,
+                  paymentMethod: (activePaymentGateways[0]?.providerName as Transaction['paymentMethod']) || 'Cash'
+                }); 
                 setDraftId('REC-' + Math.random().toString(36).substr(2, 6).toUpperCase()); 
                 setIsModalOpen(true); 
               }} 
@@ -2534,71 +2644,534 @@ export const Finance = () => {
       )}
 
       {/* Settings Tab */}
-      {activeView === 'Settings' && (
-        <div className="space-y-8 animate-in slide-in-from-bottom-8 duration-500 max-w-5xl mx-auto">
-          <div className="bg-white dark:bg-slate-800 p-8 rounded-[2.5rem] border border-gray-100 dark:border-slate-700 shadow-sm flex flex-col items-start gap-4">
-            <div className="p-3 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-2xl shadow-inner">
-              <Settings size={32} />
-            </div>
-            <div>
-              <h3 className="text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight">{t('financeConfigurations')}</h3>
-              <p className="text-xs font-bold text-gray-400 mt-1">{t('financeConfigurationsSubtitle')}</p>
-            </div>
-          </div>
+      {activeView === 'Settings' && (() => {
+        const hasUnsavedChanges = JSON.stringify(localSettings) !== JSON.stringify(financeSettings);
+        const integrations = localSettings.paymentIntegrations || [];
+        const activeGwCount = integrations.filter(g => g.status === 'Active').length;
+        const previewTaxRate = Math.max(0, Number(localSettings.taxRate) || 0);
+        const previewSubtotal = 100;
+        const previewTaxAmt = Math.round(previewSubtotal * (previewTaxRate / 100) * 100) / 100;
+        const previewTotal = previewSubtotal + previewTaxAmt;
+        const previewSym = localSettings.currencySymbol || '$';
+        const previewCode = localSettings.currencyCode || 'USD';
 
-          <div className="bg-white dark:bg-slate-800 p-10 rounded-[3rem] border border-gray-100 dark:border-slate-700 shadow-sm">
-            <h4 className="text-xs font-black uppercase tracking-widest text-gray-400 mb-8 flex items-center gap-3">
-              <Building size={18} />
-              <span>{t('globalBillingInfo')}</span>
-            </h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block px-2">{t('schoolBusinessName')}</label>
-                <Input value={localSettings.schoolName} onChange={(e) => setLocalSettings({...localSettings, schoolName: e.target.value})} placeholder="e.g. Medi-Bridge Medical Center" className="h-14 rounded-2xl bg-gray-50 dark:bg-slate-900 border-gray-100 dark:border-slate-700" />
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block px-2">{t('currencySymbolLabel')}</label>
-                <Input value={localSettings.currencySymbol} onChange={(e) => setLocalSettings({...localSettings, currencySymbol: e.target.value})} placeholder="$" className="h-14 rounded-2xl bg-gray-50 dark:bg-slate-900 border-gray-100 dark:border-slate-700" />
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block px-2">{t('currencyCodeLabel')}</label>
-                <Input value={localSettings.currencyCode} onChange={(e) => setLocalSettings({...localSettings, currencyCode: e.target.value})} placeholder="USD" className="h-14 rounded-2xl bg-gray-50 dark:bg-slate-900 border-gray-100 dark:border-slate-700" />
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block px-2">{t('contactPhoneReceipts')}</label>
-                <Input value={localSettings.contactPhone} onChange={(e) => setLocalSettings({...localSettings, contactPhone: e.target.value})} placeholder="+1 234 567 890" className="h-14 rounded-2xl bg-gray-50 dark:bg-slate-900 border-gray-100 dark:border-slate-700" />
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block px-2">{t('taxNameLabel')}</label>
-                <Input value={localSettings.taxName} onChange={(e) => setLocalSettings({...localSettings, taxName: e.target.value})} placeholder="VAT / GST" className="h-14 rounded-2xl bg-gray-50 dark:bg-slate-900 border-gray-100 dark:border-slate-700" />
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block px-2">{t('taxRateLabel')}</label>
-                <Input type="number" value={localSettings.taxRate} onChange={(e) => setLocalSettings({...localSettings, taxRate: parseFloat(e.target.value) || 0})} placeholder="0" className="h-14 rounded-2xl bg-gray-50 dark:bg-slate-900 border-gray-100 dark:border-slate-700" />
-              </div>
-            </div>
-            <div className="space-y-2 mt-8">
-              <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block px-2">{t('receiptFooterText')}</label>
-              <Input value={localSettings.receiptFooter} onChange={(e) => setLocalSettings({...localSettings, receiptFooter: e.target.value})} placeholder="Thank you for your payment" className="h-14 rounded-2xl bg-gray-50 dark:bg-slate-900 border-gray-100 dark:border-slate-700" />
-            </div>
-          </div>
+        const handleToggleGateway = (gwId: string) => {
+          const updated = integrations.map(gw =>
+            gw.id === gwId
+              ? { ...gw, status: (gw.status === 'Active' ? 'Inactive' : 'Active') as PaymentIntegration['status'] }
+              : gw
+          );
+          setLocalSettings(prev => ({ ...prev, paymentIntegrations: updated }));
+        };
 
-          <div className="flex justify-end gap-4">
-            <Button 
-              onClick={() => setLocalSettings(financeSettings)} 
-              className="h-14 px-8 rounded-2xl bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-200 hover:bg-gray-200 font-black uppercase text-xs tracking-wider border-none transition-colors"
-            >
-              {t('discardChanges')}
-            </Button>
-            <Button 
-              onClick={() => updateFinanceSettings(localSettings)} 
-              className="h-14 px-10 rounded-2xl bg-indigo-600 text-white hover:bg-indigo-700 font-black uppercase text-xs tracking-wider shadow-xl shadow-indigo-500/20 border-none"
-            >
-              {t('saveConfigurations')}
-            </Button>
+        const handleUpdateGatewayField = (gwId: string, field: 'accountName' | 'accountNumber', val: string) => {
+          const updated = integrations.map(gw => (gw.id === gwId ? { ...gw, [field]: val } : gw));
+          setLocalSettings(prev => ({ ...prev, paymentIntegrations: updated }));
+        };
+
+        const handleAddCustomGateway = () => {
+          const cleanName = customGatewayName.trim();
+          if (!cleanName) return;
+          if (integrations.some(g => g.providerName.toLowerCase() === cleanName.toLowerCase())) {
+            setCustomGatewayName('');
+            return;
+          }
+          const newGw: PaymentIntegration = {
+            id: `gw-${Date.now()}`,
+            providerName: cleanName,
+            type: 'Other',
+            accountName: cleanName,
+            accountNumber: '',
+            status: 'Active'
+          };
+          setLocalSettings(prev => ({
+            ...prev,
+            paymentIntegrations: [...(prev.paymentIntegrations || []), newGw]
+          }));
+          setCustomGatewayName('');
+        };
+
+        const handleSaveSettings = () => {
+          updateFinanceSettings(localSettings);
+          if (logAction) {
+            logAction(
+              'UPDATE',
+              'Finance Settings',
+              `Updated system-wide finance config (${localSettings.currencyCode} ${localSettings.currencySymbol}, Tax ${localSettings.taxRate}%, ${activeGwCount} active gateways)`
+            );
+          }
+          setSettingsSavedToast(true);
+          setTimeout(() => setSettingsSavedToast(false), 3500);
+        };
+
+        return (
+          <div className="space-y-6 animate-in slide-in-from-bottom-6 duration-400 max-w-6xl mx-auto">
+            {/* Header Strip */}
+            <div className="bg-white dark:bg-slate-800 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start sm:items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-200/70 dark:border-indigo-800/60 flex items-center justify-center shrink-0">
+                  <Settings size={24} />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
+                      {t('financeConfigurations')}
+                    </h3>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <span>{previewCode} ({previewSym})</span>
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    {tr(
+                      'System-wide billing currency, automated tax calculation, and active payment gateways synced across every module.',
+                      'Dejinta lacagta, canshuurta otomaatiga ah, iyo kanaallada lacag-bixinta ee ka shaqeeya dhammaan qaybaha system-ka.',
+                      'إعدادات العملة والضرائب التلقائية وبوابات الدفع المعتمدة على مستوى النظام بالكامل.',
+                      'በመላው ሲስተም ውስጥ የሚሰሩ የገንዘብ፣ የታክስ እና የክፍያ ዘዴ ቅንብሮች።'
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 self-start sm:self-center shrink-0">
+                {settingsSavedToast && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold animate-in fade-in">
+                    <CheckCircle2 size={14} />
+                    <span>{tr('Synced System-Wide', 'Waa la Keydiyay', 'تم الحفظ', 'ተቀምጧል')}</span>
+                  </span>
+                )}
+                {hasUnsavedChanges && !settingsSavedToast && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-bold">
+                    {tr('Unsaved Changes', 'Isbeddel aan la keydin', 'تغييرات غير محفوظة', 'ያልተቀመጠ ለውጥ')}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Main Enterprise Configuration Suite (Focused Section) */}
+            <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden">
+              {/* Quick System Status Summary Bar */}
+              <div className="px-5 sm:px-7 py-4 bg-slate-50/90 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <Building size={16} className="text-indigo-600 dark:text-indigo-400" />
+                  <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                    {t('globalBillingInfo')}
+                  </h4>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <span>
+                    {tr('Active Currency', 'Lacagta Shaqaynaysa', 'العملة النشطة', 'ንቁ ምንዛሬ')}:{' '}
+                    <strong className="text-slate-900 dark:text-white font-mono">{previewCode} ({previewSym})</strong>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {tr('Tax Engine', 'Canshuurta', 'الضريبة', 'ታክስ')}:{' '}
+                    <strong className="text-slate-900 dark:text-white font-mono">
+                      {previewTaxRate > 0 ? `${localSettings.taxName || 'VAT'} ${previewTaxRate}%` : tr('0% (Exempt)', '0%', '0%', '0%')}
+                    </strong>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {tr('Active Gateways', 'Kanaallada Furan', 'بوابات الدفع', 'ንቁ መንገዶች')}:{' '}
+                    <strong className="text-emerald-600 dark:text-emerald-400 font-mono">{activeGwCount}/{integrations.length}</strong>
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-5 sm:p-7 space-y-8">
+                {/* 1. Institutional Billing Identity */}
+                <section className="space-y-4">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-700/80">
+                    <div className="flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-xs font-black flex items-center justify-center">1</span>
+                      <h5 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr('Institutional Billing Identity & Receipts Contact', 'Magaca Hay\'adda & Xiriirka Rasiidhada', 'بيانات المؤسسة والتواصل للفواتير', 'የተቋም ክፍያ መለያ እና መገኛ')}
+                      </h5>
+                    </div>
+                    <span className="text-[11px] text-slate-400 hidden sm:inline">
+                      {tr('Printed on all PDF invoices & statements', 'Waxay ka muuqanaysaa dhammaan rasiidhada PDF', 'تظهر في جميع الفواتير الرسمية', 'በሁሉም PDF ደረሰኞች ላይ ይታያል')}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                        {t('schoolBusinessName')}
+                      </label>
+                      <div className="relative">
+                        <Building size={15} className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                        <input
+                          type="text"
+                          value={localSettings.schoolName || ''}
+                          onChange={e => setLocalSettings({ ...localSettings, schoolName: e.target.value })}
+                          placeholder="Medi-Bridge Medical Consultancy"
+                          className={`w-full min-h-[42px] ${isRTL ? 'pr-10 pl-3.5' : 'pl-10 pr-3.5'} py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                        {t('contactPhoneReceipts')}
+                      </label>
+                      <div className="relative">
+                        <Phone size={15} className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={localSettings.contactPhone || ''}
+                          onChange={e => setLocalSettings({ ...localSettings, contactPhone: e.target.value })}
+                          placeholder="+252 61 500 0000"
+                          className={`w-full min-h-[42px] ${isRTL ? 'pr-10 pl-3.5 text-right' : 'pl-10 pr-3.5'} py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                        {tr('Billing & Receipts Email', 'Email-ka Xisaabaadka', 'بريد الفواتير الرسمي', 'የክፍያ ኢሜይል')}
+                      </label>
+                      <div className="relative">
+                        <Mail size={15} className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                        <input
+                          type="email"
+                          dir="ltr"
+                          value={localSettings.contactEmail || ''}
+                          onChange={e => setLocalSettings({ ...localSettings, contactEmail: e.target.value })}
+                          placeholder="finance@medibridge.org"
+                          className={`w-full min-h-[42px] ${isRTL ? 'pr-10 pl-3.5 text-right' : 'pl-10 pr-3.5'} py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                {/* 2. Currency Standard & Tax Engine */}
+                <section className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-700/80">
+                    <div className="flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-black flex items-center justify-center">2</span>
+                      <h5 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr('System-Wide Currency & Automated Tax Engine', 'Lacagta Guud & Nidaamka Canshuurta', 'العملة الموحدة ومحرك الضرائب التلقائي', 'የስርዓት ምንዛሬ እና ታክስ ቅንብር')}
+                      </h5>
+                    </div>
+                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      {tr('Applies to Dashboard, Patients, HR, Appointments & Invoices', 'Wuxuu ku xiran yahay dhammaan qaybaha lacagta', 'ينطبق على جميع وحدات النظام', 'በሁሉም ክፍሎች ላይ ይተገበራል')}
+                    </span>
+                  </div>
+
+                  {/* Quick Currency Presets */}
+                  <div>
+                    <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2">
+                      {tr('Quick Currency Presets', 'Doorasho Degdeg ah oo Lacagta ah', 'اختيار سريع للعملة', 'ፈጣን የምንዛሬ ምርጫ')}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {CURRENCY_PRESETS.map(preset => {
+                        const isSelected = localSettings.currencyCode === preset.code && localSettings.currencySymbol === preset.symbol;
+                        return (
+                          <button
+                            key={preset.code}
+                            type="button"
+                            onClick={() => setLocalSettings({ ...localSettings, currencyCode: preset.code, currencySymbol: preset.symbol })}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                              isSelected
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                            }`}
+                          >
+                            <span className="font-mono">{preset.symbol}</span>
+                            <span>{preset.code}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                        {t('currencySymbolLabel')}
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={localSettings.currencySymbol || ''}
+                        onChange={e => setLocalSettings({ ...localSettings, currencySymbol: e.target.value })}
+                        placeholder="$"
+                        className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                        {t('currencyCodeLabel')}
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={localSettings.currencyCode || ''}
+                        onChange={e => setLocalSettings({ ...localSettings, currencyCode: e.target.value.toUpperCase() })}
+                        placeholder="USD"
+                        className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono font-bold uppercase rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                        {t('taxNameLabel')}
+                      </label>
+                      <input
+                        type="text"
+                        value={localSettings.taxName || ''}
+                        onChange={e => setLocalSettings({ ...localSettings, taxName: e.target.value })}
+                        placeholder="VAT / Service Tax"
+                        className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                        {t('taxRateLabel')}
+                      </label>
+                      <div className="relative">
+                        <Percent size={14} className={`absolute ${isRTL ? 'left-3.5' : 'right-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step="0.5"
+                          value={localSettings.taxRate ?? 0}
+                          onChange={e => setLocalSettings({ ...localSettings, taxRate: Math.max(0, Math.min(100, parseFloat(e.target.value) || 0)) })}
+                          placeholder="0"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono font-bold tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Live Tax Formula Strip */}
+                  <div className="px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-500 dark:text-slate-400 font-medium">
+                      {tr('Live Invoice Simulation (Example 100.00):', 'Tusaale Xisaabeed Toos ah:', 'معاينة احتساب الضريبة:', 'የቀጥታ ታክስ ስሌት ምሳሌ:')}
+                    </span>
+                    <div dir="ltr" className="font-mono font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 tabular-nums">
+                      <span>{previewSym}100</span>
+                      <span className="text-slate-400">+</span>
+                      <span className="text-indigo-600 dark:text-indigo-400">
+                        {previewSym}{previewTaxAmt} ({localSettings.taxName || 'VAT'} {previewTaxRate}%)
+                      </span>
+                      <span className="text-slate-400">=</span>
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                        {previewSym}{previewTotal} {previewCode}
+                      </span>
+                    </div>
+                  </div>
+                </section>
+
+                {/* 3. Payment Gateways & Collection Accounts */}
+                <section className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-700/80">
+                    <div className="flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-black flex items-center justify-center">3</span>
+                      <h5 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr('Payment Gateways & Collection Accounts', 'Kanaallada Lacag-Bixinta & Akoonnada', 'بوابات الدفع وحسابات التحصيل', 'የክፍያ መንገዶች እና አካውንቶች')}
+                      </h5>
+                    </div>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {tr('Only enabled gateways appear in payment intake forms', 'Kanaallada furan oo kaliya ayaa ka muuqda qaabilaadda lacagta', 'البوابات المفعلة فقط تظهر في نماذج الدفع', 'ንቁ የሆኑት ብቻ በክፍያ መመዝገቢያ ላይ ይታያሉ')}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    {integrations.map(gw => {
+                      const isActive = gw.status === 'Active';
+                      return (
+                        <div
+                          key={gw.id}
+                          className={`p-4 rounded-xl border transition-all space-y-3 ${
+                            isActive
+                              ? 'bg-white dark:bg-slate-900/90 border-indigo-200 dark:border-indigo-800/70 shadow-2xs'
+                              : 'bg-slate-50/70 dark:bg-slate-900/30 border-slate-200 dark:border-slate-700/60 opacity-75'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                                isActive
+                                  ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
+                                  : 'bg-slate-200/70 dark:bg-slate-800 text-slate-400'
+                              }`}>
+                                {gw.providerName.includes('Zaad') || gw.providerName.includes('Dahab') || gw.providerName.includes('Pesa')
+                                  ? <Smartphone size={16} />
+                                  : gw.providerName.includes('Card')
+                                    ? <CreditCard size={16} />
+                                    : gw.providerName.includes('Bank')
+                                      ? <Landmark size={16} />
+                                      : <Banknote size={16} />}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{gw.providerName}</p>
+                                <p className={`text-[10px] font-bold uppercase tracking-wider ${isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
+                                  {isActive ? tr('Enabled', 'Shaqaynaya', 'مفعل', 'ንቁ') : tr('Disabled', 'Xiran', 'معطل', 'ዝግ')}
+                                </p>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={isActive}
+                              onClick={() => handleToggleGateway(gw.id)}
+                              className={`w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 flex items-center ${
+                                isActive ? 'bg-indigo-600 justify-end' : 'bg-slate-300 dark:bg-slate-700 justify-start'
+                              }`}
+                            >
+                              <span className="w-5 h-5 rounded-full bg-white shadow-xs block" />
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-2">
+                            <input
+                              type="text"
+                              value={gw.accountName || ''}
+                              onChange={e => handleUpdateGatewayField(gw.id, 'accountName', e.target.value)}
+                              placeholder={tr('Account / Wallet Name', 'Magaca Akoonka', 'اسم الحساب', 'የአካውንት ስም')}
+                              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                            />
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={gw.accountNumber || ''}
+                              onChange={e => handleUpdateGatewayField(gw.id, 'accountNumber', e.target.value)}
+                              placeholder={tr('Merchant / Till / IBAN #', 'Lambarka Merchant / IBAN', 'رقم الحساب / التاجر', 'የነጋዴ / አካውንት ቁጥር')}
+                              className={`w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 ${isRTL ? 'text-right' : ''}`}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Add Custom Payment Gateway */}
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+                    <input
+                      type="text"
+                      value={customGatewayName}
+                      onChange={e => setCustomGatewayName(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCustomGateway();
+                        }
+                      }}
+                      placeholder={tr('Add another gateway (e.g., Sahal, EvcPlus, Hormuud, Stripe)...', 'Ku dar hab cusub (tusaale: EvcPlus, Sahal)...', 'إضافة بوابة دفع أخرى...', 'ተጨማሪ የክፍያ መንገድ ያክሉ...')}
+                      className="flex-1 min-h-[40px] px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustomGateway}
+                      className="min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-indigo-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Plus size={14} />
+                      <span>{tr('Add Gateway', 'Ku Dar Kanaal', 'إضافة بوابة', 'መንገድ ጨምር')}</span>
+                    </button>
+                  </div>
+                </section>
+
+                {/* 4. Receipt Footer & Live Official Receipt Preview */}
+                <section className="space-y-4">
+                  <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-700/80">
+                    <span className="w-6 h-6 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-black flex items-center justify-center">4</span>
+                    <h5 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {tr('Receipt Footer & Live Receipt Preview', 'Qoraalka Hoose & Muuqaalka Rasiidhka', 'تذييل الإيصال والمعاينة الحية', 'የደረሰኝ ግርጌ እና ቀጥታ ቅድመ እይታ')}
+                    </h5>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                    <div className="space-y-2">
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        {t('receiptFooterText')}
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={localSettings.receiptFooter || ''}
+                        onChange={e => setLocalSettings({ ...localSettings, receiptFooter: e.target.value })}
+                        placeholder="Thank you for choosing Medi-Bridge Medical Consultancy. Official electronic receipt."
+                        className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                      />
+                      <p className="text-[11px] text-slate-400">
+                        {tr(
+                          'Changes take effect across Patient Invoices, HR Payroll Vouchers, Appointment Fees, and PDF Receipts immediately upon saving.',
+                          'Markaad kaydiso, waxay si toos ah uga hawlgalaysaa dhammaan qaybaha lacagta, rasiidhada bukaanka, iyo mushaharka.',
+                          'تُسري التغييرات فوراً على جميع الفواتير والرواتب والإيصالات عند الحفظ.',
+                          'ሲያስቀምጡ ለውጦቹ በሁሉም የክፍያ እና የደረሰኝ ክፍሎች ላይ ወዲያውኑ ይተገበራሉ።'
+                        )}
+                      </p>
+                    </div>
+
+                    {/* Live Mini A5 Receipt Preview */}
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/90 overflow-hidden shadow-2xs">
+                      <div className="bg-indigo-600 text-white px-4 py-3 text-center">
+                        <p className="text-[10px] font-black uppercase tracking-widest opacity-80">OFFICIAL RECEIPT PREVIEW</p>
+                        <p className="text-sm font-black tracking-tight truncate mt-0.5">
+                          {(localSettings.schoolName || 'MEDI-BRIDGE ENTERPRISE').toUpperCase()}
+                        </p>
+                        <p className="text-[10px] opacity-90 truncate mt-0.5 font-mono" dir="ltr">
+                          {[localSettings.contactPhone, localSettings.contactEmail].filter(Boolean).join(' · ') || '+252 61 500 0000'}
+                        </p>
+                      </div>
+                      <div className="p-4 space-y-2.5 text-xs">
+                        <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 pb-2 border-b border-slate-200 dark:border-slate-800">
+                          <span>{tr('Consultation & Dossier', 'La-talin & Diiwaan', 'استشارة وملف', 'ምክክር እና ሰነድ')}</span>
+                          <span dir="ltr" className="font-mono font-bold text-slate-900 dark:text-white">{previewSym}100</span>
+                        </div>
+                        {previewTaxRate > 0 && (
+                          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                            <span>{localSettings.taxName || 'VAT'} ({previewTaxRate}%)</span>
+                            <span dir="ltr" className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">{previewSym}{previewTaxAmt}</span>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between font-black text-slate-900 dark:text-white pt-1">
+                          <span>{tr('Total Paid', 'Wadarta La Bixiyay', 'الإجمالي المدفوع', 'ጠቅላላ ክፍያ')} ({previewCode})</span>
+                          <span dir="ltr" className="font-mono text-emerald-600 dark:text-emerald-400">{previewSym}{previewTotal}</span>
+                        </div>
+                        <p className="text-[11px] italic text-center text-slate-400 pt-2 border-t border-dashed border-slate-200 dark:border-slate-800">
+                          {localSettings.receiptFooter || 'Thank you for your payment'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </div>
+
+              {/* Action Footer */}
+              <div className="px-5 sm:px-7 py-4 bg-slate-50 dark:bg-slate-900/70 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocalSettings(financeSettings);
+                    setSettingsSavedToast(false);
+                  }}
+                  disabled={!hasUnsavedChanges}
+                  className="min-h-[42px] px-5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <RotateCcw size={14} />
+                  <span>{t('discardChanges')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSaveSettings}
+                  className="min-h-[42px] px-7 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/20 inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <Save size={15} />
+                  <span>{t('saveConfigurations')}</span>
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Payment Registry Modal (Portaled over Header & Sidebar) */}
       {isModalOpen && typeof document !== 'undefined' && createPortal((() => {
@@ -2895,16 +3468,27 @@ export const Finance = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {t('totalBillAmountLabel')}
+                          {txType === 'Income' && (Number(financeSettings.taxRate) || 0) > 0
+                            ? tr('Subtotal (Pre-Tax)', 'Wadarta Kahor Canshuurta', 'المجموع قبل الضريبة', 'ከታክስ በፊት ድምር')
+                            : t('totalBillAmountLabel')}
                         </label>
                         <input
                           type="number"
                           min="0"
-                          value={formData.totalAmount || ''}
+                          value={
+                            txType === 'Income' && (Number(financeSettings.taxRate) || 0) > 0
+                              ? (formData.subtotalAmount || '')
+                              : (formData.totalAmount || '')
+                          }
                           onChange={e => handleGrossAmountChange(parseFloat(e.target.value) || 0)}
                           placeholder="0"
                           className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono font-bold tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         />
+                        {txType === 'Income' && (Number(financeSettings.taxRate) || 0) > 0 && (
+                          <p className="text-[11px] font-mono text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
+                            +{financeSettings.taxName || 'VAT'} ({financeSettings.taxRate}%): {formatCurrency(Number(formData.taxAmount) || 0)} → {formatCurrency(txTotal)}
+                          </p>
+                        )}
                       </div>
 
                       <div>
@@ -2959,18 +3543,28 @@ export const Finance = () => {
                           {t('paymentMethodLabel')}
                         </label>
                         <select
-                          value={formData.paymentMethod || 'Cash'}
+                          value={formData.paymentMethod || activePaymentGateways[0]?.providerName || 'Cash'}
                           onChange={e => setFormData(prev => ({ ...prev, paymentMethod: e.target.value as Transaction['paymentMethod'] }))}
                           className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         >
-                          <option value="Cash">{t('methodCash')}</option>
-                          <option value="Zaad">Zaad Mobile Money</option>
-                          <option value="e-Dahab">e-Dahab Mobile Money</option>
-                          <option value="M-Pesa">M-Pesa Mobile Money</option>
-                          <option value="Bank Transfer">{t('methodBankTransfer')}</option>
-                          <option value="Credit Card">{tr('Credit / Debit Card', 'Kaarka Bangiga (Card)', 'بطاقة بنكية', 'ክሬዲት ካርድ')}</option>
-                          <option value="Cheque">{t('methodCheque')}</option>
+                          {activePaymentGateways.map(gw => (
+                            <option key={gw.id} value={gw.providerName}>
+                              {getPaymentMethodLabel(gw.providerName)}
+                            </option>
+                          ))}
+                          {formData.paymentMethod && !activePaymentGateways.some(g => g.providerName === formData.paymentMethod) && (
+                            <option value={formData.paymentMethod}>{getPaymentMethodLabel(formData.paymentMethod)}</option>
+                          )}
                         </select>
+                        {(() => {
+                          const selGw = activePaymentGateways.find(g => g.providerName === (formData.paymentMethod || activePaymentGateways[0]?.providerName));
+                          if (!selGw || !selGw.accountNumber) return null;
+                          return (
+                            <p dir="ltr" className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 truncate">
+                              {selGw.accountName}: {selGw.accountNumber}
+                            </p>
+                          );
+                        })()}
                       </div>
 
                       <div>
@@ -3272,10 +3866,10 @@ export const Finance = () => {
                     </div>
                   </div>
 
-                  {hasItemizedFees && (
+                  {((hasItemizedFees) || (Number(tx.taxAmount) > 0)) && (
                     <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
                       <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                        {tr('Itemized Medical Invoice Breakdown', 'Kala-qaadka Khidmadaha Caafimaadka', 'تفصيل بنود الفاتورة الطبية', 'የህክምና ደረሰኝ ዝርዝር')}
+                        {tr('Itemized Medical Invoice & Tax Breakdown', 'Kala-qaadka Khidmadaha & Canshuurta', 'تفصيل بنود الفاتورة والضريبة', 'የህክምና ደረሰኝ እና ታክስ ዝርዝር')}
                       </span>
                       <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                         {Number(tx.agencyIntakeFee) > 0 && (
@@ -3302,6 +3896,14 @@ export const Finance = () => {
                             <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">{formatCurrency(Number(tx.adminOverheadFee))}</span>
                           </div>
                         )}
+                        {Number(tx.taxAmount) > 0 && (
+                          <div className="py-2 flex items-center justify-between text-indigo-600 dark:text-indigo-400">
+                            <span>
+                              {tx.taxNameApplied || financeSettings.taxName || 'VAT'} ({tx.taxRateApplied ?? financeSettings.taxRate}%)
+                            </span>
+                            <span className="font-mono font-semibold tabular-nums">{formatCurrency(Number(tx.taxAmount))}</span>
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
@@ -3310,19 +3912,38 @@ export const Finance = () => {
 
               {/* Sticky Footer */}
               <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (window.confirm(t('deleteTransactionConfirm'))) {
-                      deleteTransaction(tx.id);
-                      setViewingTransaction(null);
-                    }
-                  }}
-                  className="min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-900/60 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Trash2 size={14} />
-                  <span>{tr('Delete Record', 'Tirtir Diiwaanka', 'حذف السجل', 'መዝገብ ሰርዝ')}</span>
-                </button>
+                {confirmDeleteTxId === tx.id ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        deleteTransaction(tx.id);
+                        setConfirmDeleteTxId(null);
+                        setViewingTransaction(null);
+                      }}
+                      className="min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Check size={14} />
+                      <span>{tr('Confirm Delete', 'Xaqiiji Tirtirista', 'تأكيد الحذف', 'መሰረዝ አረጋግጥ')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteTxId(null)}
+                      className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                    >
+                      {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteTxId(tx.id)}
+                    className="min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-900/60 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Trash2 size={14} />
+                    <span>{tr('Delete Record', 'Tirtir Diiwaanka', 'حذف السجل', 'መዝገብ ሰርዝ')}</span>
+                  </button>
+                )}
 
                 <div className="flex items-center justify-end gap-2.5">
                   <button

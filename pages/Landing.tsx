@@ -118,8 +118,10 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
     appointments,
     diagnosticReports,
     transactions,
-    universityInfo
+    universityInfo,
+    financeSettings
   } = useData();
+  const currSym = financeSettings?.currencySymbol || '$';
 
   const lang = theme?.language || 'en';
   const isRTL = lang === 'ar';
@@ -465,7 +467,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
         ['Primary Condition', dossierPatient.primaryCondition || dossierPatient.chiefComplaint || '-'],
         ['Assigned Specialist', assignedDoctorForDossier?.fullName || 'Pending Board Assignment'],
         ['Assigned Interpreter', assignedTranslatorForDossier?.fullName || 'Pending Pairing'],
-        ['Total Billed / Paid', `$${dossierBilling.totalBilled.toLocaleString()} / $${dossierBilling.totalPaid.toLocaleString()} (Bal: $${dossierBilling.balance.toLocaleString()})`]
+        ['Total Billed / Paid', `${currSym}${dossierBilling.totalBilled.toLocaleString()} / ${currSym}${dossierBilling.totalPaid.toLocaleString()} (Bal: ${currSym}${dossierBilling.balance.toLocaleString()})`]
       ],
       theme: 'grid',
       headStyles: { fillColor: [4, 120, 87] }
@@ -1810,7 +1812,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                           {(doc.languages || []).join(' · ')}
                         </span>
                         <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
-                          ${doc.consultationFee}
+                          {currSym}{doc.consultationFee}
                         </span>
                       </div>
                     </motion.div>
@@ -2862,7 +2864,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                           <div className="p-4">
                             <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Account Balance', 'Haraaga Xisaabta', 'الرصيد المتبقي', 'ቀሪ ክፍያ')}</p>
                             <p className={`text-lg font-bold font-mono tabular-nums mt-0.5 ${dossierBilling.balance > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                              ${dossierBilling.balance.toLocaleString()}
+                              {currSym}{dossierBilling.balance.toLocaleString()}
                             </p>
                           </div>
                         </section>
@@ -3408,19 +3410,19 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                             <div className="p-4">
                               <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Total Estimated / Billed', 'Wadarta Guud', 'إجمالي الفاتورة', 'ጠቅላላ ክፍያ')}</p>
                               <p className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
-                                ${dossierBilling.totalBilled.toLocaleString()}
+                                {currSym}{dossierBilling.totalBilled.toLocaleString()}
                               </p>
                             </div>
                             <div className="p-4">
                               <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Amount Paid', 'Lacagta La Bixiyay', 'المبلغ المدفوع', 'የተከፈለ መጠን')}</p>
                               <p className="text-xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">
-                                ${dossierBilling.totalPaid.toLocaleString()}
+                                {currSym}{dossierBilling.totalPaid.toLocaleString()}
                               </p>
                             </div>
                             <div className="p-4">
                               <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Remaining Balance', 'Haraaga Dhiman', 'المبلغ المتبقي', 'ቀሪ ሂሳብ')}</p>
                               <p className={`text-xl font-bold font-mono tabular-nums mt-0.5 ${dossierBilling.balance > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                                ${dossierBilling.balance.toLocaleString()}
+                                {currSym}{dossierBilling.balance.toLocaleString()}
                               </p>
                             </div>
                           </div>
@@ -3429,15 +3431,15 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
                             <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                               <span className="text-slate-600 dark:text-slate-300">{tr('Agency Intake & Triage', 'Khidmada Xafiiska', 'رسوم التنسيق', 'የቢሮ አገልግሎት')}</span>
-                              <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">${dossierBilling.intakeFee.toLocaleString()}</span>
+                              <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">{currSym}{dossierBilling.intakeFee.toLocaleString()}</span>
                             </div>
                             <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                               <span className="text-slate-600 dark:text-slate-300">{tr('Specialist Consult Fee', 'Khidmada Dhakhtarka', 'رسوم الاستشارة', 'የሐኪም ምክክር')}</span>
-                              <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">${dossierBilling.consultFee.toLocaleString()}</span>
+                              <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">{currSym}{dossierBilling.consultFee.toLocaleString()}</span>
                             </div>
                             <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                               <span className="text-slate-600 dark:text-slate-300">{tr('Medical Translation', 'Khidmada Turjumaadda', 'رسوم الترجمة', 'የትርጉም ክፍያ')}</span>
-                              <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">${dossierBilling.translationFee.toLocaleString()}</span>
+                              <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">{currSym}{dossierBilling.translationFee.toLocaleString()}</span>
                             </div>
                           </div>
                         </section>
@@ -3460,7 +3462,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                                   </div>
                                   <div className="text-end shrink-0">
                                     <p className="font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                                      ${Number(tx.amount || 0).toLocaleString()}
+                                      {currSym}{Number(tx.amount || 0).toLocaleString()}
                                     </p>
                                     <p className="text-[11px] text-slate-500 dark:text-slate-400">{tx.status || 'Settled'}</p>
                                   </div>

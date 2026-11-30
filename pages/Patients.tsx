@@ -210,8 +210,10 @@ export const Patients: React.FC = () => {
     getTabPermissions,
     currentUser,
     theme,
-    addNotification
+    addNotification,
+    financeSettings
   } = useData();
+  const currSym = financeSettings?.currencySymbol || '$';
 
   const lang = theme.language || 'en';
   const isSo = lang === 'so';
@@ -2632,7 +2634,7 @@ export const Patients: React.FC = () => {
                     {tr('Outstanding Balance', 'Haraaga Xisaabta', 'الرصيد المتبقي', 'ቀሪ ክፍያ')}
                   </p>
                   <p className={`text-sm font-bold font-mono tabular-nums mt-0.5 truncate ${balance > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                    ${balance.toLocaleString()}{' '}
+                    {currSym}{balance.toLocaleString()}{' '}
                     <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
                       ({paidPercent}% {tr('paid', 'la bixiyay', 'مدفوع', 'ተከፍሏል')})
                     </span>
@@ -3366,16 +3368,16 @@ export const Patients: React.FC = () => {
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-px rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-800 border border-slate-200 dark:border-slate-800">
                         <div className="p-4 bg-slate-50 dark:bg-slate-950">
                           <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Total Billed', 'Wadarta Guud', 'إجمالي الفاتورة', 'ጠቅላላ ክፍያ')}</p>
-                          <p className="text-xl font-black font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">${totalBilled.toLocaleString()}</p>
+                          <p className="text-xl font-black font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">{currSym}{totalBilled.toLocaleString()}</p>
                         </div>
                         <div className="p-4 bg-slate-50 dark:bg-slate-950">
                           <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Total Paid', 'La Bixiyay', 'المبلغ المدفوع', 'የተከፈለ')}</p>
-                          <p className="text-xl font-black font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">${totalPaid.toLocaleString()}</p>
+                          <p className="text-xl font-black font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">{currSym}{totalPaid.toLocaleString()}</p>
                         </div>
                         <div className="p-4 bg-slate-50 dark:bg-slate-950">
                           <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Remaining Balance', 'Haraaga Dhiman', 'المتبقي', 'ቀሪ ሂሳብ')}</p>
                           <p className={`text-xl font-black font-mono tabular-nums mt-0.5 ${balance > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                            ${balance.toLocaleString()}
+                            {currSym}{balance.toLocaleString()}
                           </p>
                         </div>
                       </div>
@@ -3390,15 +3392,15 @@ export const Patients: React.FC = () => {
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                         <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                           <span className="text-slate-600 dark:text-slate-300">{tr('Doctor Consultation Fee', 'Khidmada Dhakhtarka', 'رسوم الاستشارة', 'የሐኪም ክፍያ')}</span>
-                          <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">${consultFee.toLocaleString()}</span>
+                          <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">{currSym}{consultFee.toLocaleString()}</span>
                         </div>
                         <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                           <span className="text-slate-600 dark:text-slate-300">{tr('Medical Translation', 'Khidmada Turjumaadda', 'رسوم الترجمة', 'የትርጉም ክፍያ')}</span>
-                          <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">${translationFee.toLocaleString()}</span>
+                          <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">{currSym}{translationFee.toLocaleString()}</span>
                         </div>
                         <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                           <span className="text-slate-600 dark:text-slate-300">{tr('Agency Coordination Fee', 'Khidmada Wakaaladda', 'رسوم التنسيق', 'የቢሮ አገልግሎት')}</span>
-                          <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">${agencyFee.toLocaleString()}</span>
+                          <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">{currSym}{agencyFee.toLocaleString()}</span>
                         </div>
                       </div>
                     </section>

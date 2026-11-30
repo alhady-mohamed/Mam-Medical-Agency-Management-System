@@ -120,8 +120,10 @@ export const Hospitals: React.FC = () => {
     canAccessTab,
     getTabPermissions,
     theme,
-    addNotification
+    addNotification,
+    financeSettings
   } = useData();
+  const currSym = financeSettings?.currencySymbol || '$';
 
   const lang = theme.language || 'en';
   const isSo = lang === 'so';
@@ -2437,7 +2439,7 @@ export const Hospitals: React.FC = () => {
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? 'Khidmadda La-talinta ($)' : 'Consult Fee ($)'}</label>
+                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">{isSo ? `Khidmadda La-talinta (${currSym})` : `Consult Fee (${currSym})`}</label>
                             <input
                               type="number"
                               value={newDocForm.consultationFee}
@@ -2503,7 +2505,7 @@ export const Hospitals: React.FC = () => {
                                   </span>
                                   {doc.consultationFee !== undefined && (
                                     <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-200 tabular-nums">
-                                      ${doc.consultationFee}
+                                      {currSym}{doc.consultationFee}
                                     </span>
                                   )}
                                 </div>

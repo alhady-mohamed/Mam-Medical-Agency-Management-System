@@ -35,8 +35,10 @@ export const HR = () => {
     addStaffAttendance, updateStaffAttendance, deleteStaffAttendance,
     startUserShift, endUserShift,
     addTransaction, deleteTransaction, addInstructor, updateInstructor, deleteInstructor, transactions,
-    logAction, theme, t, userProfile, currentUser, addNotification
+    logAction, theme, t, userProfile, currentUser, addNotification, financeSettings
   } = useData();
+  const currSym = financeSettings?.currencySymbol || '$';
+  const currCode = financeSettings?.currencyCode || 'USD';
 
   const isRTL = theme?.language === 'ar';
   const currentLang = theme?.language || 'en';
@@ -1074,6 +1076,10 @@ export const HR = () => {
 
   const runPayroll = () => {
     const date = new Date().toISOString().split('T')[0];
+    const preferredGateway =
+      financeSettings?.paymentIntegrations?.find(g => g.status === 'Active' && g.providerName === 'Bank Transfer')?.providerName ||
+      financeSettings?.paymentIntegrations?.find(g => g.status === 'Active')?.providerName ||
+      'Bank Transfer';
     activeEmployees.forEach(emp => {
       addTransaction({
         id: crypto.randomUUID(),
@@ -1085,7 +1091,7 @@ export const HR = () => {
         personId: emp.id,
         relatedName: `${emp.firstName} ${emp.lastName}`,
         status: 'Settled',
-        paymentMethod: 'Bank Transfer'
+        paymentMethod: preferredGateway
       } as Transaction);
     });
     setIsPayrollModalOpen(false);
@@ -1232,7 +1238,7 @@ export const HR = () => {
 
     if (activeTab === 'Employees') {
         head = [[t('firstNameLabel') + ' & ' + t('lastNameLabel'), t('institutionalEmailLabel'), t('rolePositionLabel'), t('monthlySalaryLabel'), t('statusLabel')]];
-        body = instructors.map(i => [`${i.firstName} ${i.lastName}`, i.email, i.subject, `$${i.salary}`, getStatusLabel(i.status)]);
+        body = instructors.map(i => [`${i.firstName} ${i.lastName}`, i.email, i.subject, `${currSym}${i.salary}`, getStatusLabel(i.status)]);
     } else if (activeTab === 'Attendance') {
         head = [[tr('Staff Member', 'Shaqaalaha', 'الموظف', 'ሰራተኛ'), tr('Role', 'Xilka', 'الدور الوظيفي', 'የስራ ድርሻ'), t('colDate'), tr('Shift', 'Shift-ka', 'الوردية', 'ፈረቃ'), tr('Check-In', 'Soo-gelitaan', 'الحضور', 'መግቢያ'), tr('Check-Out', 'Bixitaan', 'الانصراف', 'መውጫ'), tr('Duration', 'Muddada', 'المدة', 'ቆይታ'), t('statusLabel')]];
         body = filteredStaffAttendance.map(a => [
@@ -1256,7 +1262,7 @@ export const HR = () => {
         body = jobVacancies.map(j => [j.title, getJobTypeLabel(j.type), j.location || 'Main Hospital', getStatusLabel(j.status), j.applicantsCount]);
     } else if (activeTab === 'Payroll') {
         head = [[t('colDate'), t('colBeneficiary'), t('colDescription'), t('colAmount'), t('statusLabel')]];
-        body = payrollHistory.map(p => [p.date, p.relatedName, p.description, `$${p.amount}`, getStatusLabel(p.status)]);
+        body = payrollHistory.map(p => [p.date, p.relatedName, p.description, `${currSym}${p.amount}`, getStatusLabel(p.status)]);
     }
 
     autoTable(doc, { startY: 50, head, body, theme: 'grid', headStyles: { fillColor: primary } });
@@ -1488,7 +1494,7 @@ export const HR = () => {
                         </div>
                      </div>
                      <div className="text-2xl sm:text-3xl font-black font-mono text-indigo-600 dark:text-indigo-400">
-                        <span dir="ltr">${stats.totalSalary.toLocaleString()}</span>
+                        <span dir="ltr">{currSym}{stats.totalSalary.toLocaleString()}</span>
                      </div>
                      <div className="flex items-center justify-between mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                         <span className="flex items-center gap-1.5 truncate">
@@ -2517,7 +2523,7 @@ export const HR = () => {
                                     {/* Salary */}
                                     <td className={`px-4 sm:px-6 py-3.5 whitespace-nowrap ${isRTL ? 'text-left' : 'text-right'}`}>
                                        <span className="font-mono font-black text-sm text-slate-900 dark:text-white">
-                                          <span dir="ltr">${inst.salary?.toLocaleString() || '0'}</span>
+                                          <span dir="ltr">{currSym}{inst.salary?.toLocaleString() || '0'}</span>
                                        </span>
                                     </td>
 
@@ -2653,7 +2659,7 @@ export const HR = () => {
                                  </div>
                                  <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
                                     <span>{t('monthlySalaryLabel')}</span>
-                                    <span className="font-mono font-black text-emerald-600 dark:text-emerald-400">${inst.salary?.toLocaleString() || '0'}</span>
+                                    <span className="font-mono font-black text-emerald-600 dark:text-emerald-400">{currSym}{inst.salary?.toLocaleString() || '0'}</span>
                                  </div>
                               </div>
                            </div>
@@ -3966,7 +3972,7 @@ export const HR = () => {
                      </div>
                   </div>
                   <div className="text-2xl sm:text-3xl font-black font-mono text-emerald-600 dark:text-emerald-400">
-                     <span dir="ltr">${stats.totalSalary.toLocaleString()}</span>
+                     <span dir="ltr">{currSym}{stats.totalSalary.toLocaleString()}</span>
                   </div>
                   <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
@@ -4008,7 +4014,7 @@ export const HR = () => {
                      </div>
                   </div>
                   <div className="text-2xl sm:text-3xl font-black font-mono text-purple-600 dark:text-purple-400">
-                     <span dir="ltr">${payrollStats.avgSalary.toLocaleString()}</span>
+                     <span dir="ltr">{currSym}{payrollStats.avgSalary.toLocaleString()}</span>
                   </div>
                   <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
                      <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
@@ -4029,7 +4035,7 @@ export const HR = () => {
                      </div>
                   </div>
                   <div className="text-2xl sm:text-3xl font-black font-mono text-blue-600 dark:text-blue-400">
-                     <span dir="ltr">${payrollStats.totalDisbursedAllTime.toLocaleString()}</span>
+                     <span dir="ltr">{currSym}{payrollStats.totalDisbursedAllTime.toLocaleString()}</span>
                   </div>
                   <div className="flex items-center gap-1.5 mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
                      <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
@@ -4065,7 +4071,7 @@ export const HR = () => {
                         </div>
                         <div className="flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-xl backdrop-blur-xs">
                            <DollarSign size={13} className="text-emerald-400" />
-                           <span>{theme?.language === 'so' ? 'Wadarta Bishan:' : isRTL ? 'إجمالي الدفعة:' : 'Run Total:'} <strong className="font-mono">${stats.totalSalary.toLocaleString()}</strong></span>
+                           <span>{theme?.language === 'so' ? 'Wadarta Bishan:' : isRTL ? 'إجمالي الدفعة:' : 'Run Total:'} <strong className="font-mono">{currSym}{stats.totalSalary.toLocaleString()}</strong></span>
                         </div>
                      </div>
                   </div>
@@ -4270,7 +4276,7 @@ export const HR = () => {
                                  {/* Amount */}
                                  <td className={`px-4 sm:px-6 py-3.5 whitespace-nowrap ${isRTL ? 'text-left' : 'text-right'}`}>
                                     <span className="font-mono font-black text-sm text-emerald-600 dark:text-emerald-400">
-                                       <span dir="ltr">${p.amount.toLocaleString()}</span>
+                                       <span dir="ltr">{currSym}{p.amount.toLocaleString()}</span>
                                     </span>
                                  </td>
 
@@ -4470,7 +4476,7 @@ export const HR = () => {
                       <span>{getStatusLabel(staffFormData.status || 'Active')}</span>
                       <span aria-hidden="true">·</span>
                       <span dir="ltr" className="font-mono font-semibold text-emerald-300 tabular-nums">
-                        ${(Number(staffFormData.salary) || 0).toLocaleString()}
+                        {currSym}{(Number(staffFormData.salary) || 0).toLocaleString()}
                       </span>
                     </div>
                     <h3
@@ -4750,7 +4756,7 @@ export const HR = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {t('monthlySalaryLabel')} (USD) *
+                          {t('monthlySalaryLabel')} ({currCode}) *
                         </label>
                         <div className="relative">
                           <DollarSign size={14} className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
@@ -5287,7 +5293,7 @@ export const HR = () => {
                   </div>
                   <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
                     <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('monthlySalaryLabel')}</span>
-                    <span className="text-sm font-mono font-bold text-indigo-600 dark:text-indigo-400 tabular-nums"><span dir="ltr">${(viewingStaff.salary || 0).toLocaleString()}</span></span>
+                    <span className="text-sm font-mono font-bold text-indigo-600 dark:text-indigo-400 tabular-nums"><span dir="ltr">{currSym}{(viewingStaff.salary || 0).toLocaleString()}</span></span>
                   </div>
                   <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
                     <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('joinedLabel')}</span>
@@ -5747,7 +5753,7 @@ export const HR = () => {
                   <div className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                      <div className="flex items-center justify-between p-3 bg-slate-50/50 dark:bg-slate-800/40">
                         <span className="font-semibold text-slate-600 dark:text-slate-300">{theme?.language === 'so' ? 'Mushaharka Aasaasiga ah (Base Salary)' : 'Base Monthly Salary'}</span>
-                        <span className="font-mono font-bold text-slate-900 dark:text-white">${viewingPayrollDetail.amount.toLocaleString()}</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white">{currSym}{viewingPayrollDetail.amount.toLocaleString()}</span>
                      </div>
                      <div className="flex items-center justify-between p-3 bg-slate-50/50 dark:bg-slate-800/40">
                         <span className="font-semibold text-slate-600 dark:text-slate-300">{theme?.language === 'so' ? 'Gunnooyinka Dhaqtarka & Kalkaaliyaha' : 'Clinical & On-Call Allowances'}</span>
@@ -5755,11 +5761,11 @@ export const HR = () => {
                      </div>
                      <div className="flex items-center justify-between p-3 bg-slate-50/50 dark:bg-slate-800/40">
                         <span className="font-semibold text-slate-600 dark:text-slate-300">{theme?.language === 'so' ? 'Jariidada Canshuurta & Caymiska' : 'Deductions & Withholdings'}</span>
-                        <span className="font-mono text-slate-400">$0.00</span>
+                        <span className="font-mono text-slate-400">{currSym}0.00</span>
                      </div>
                      <div className="flex items-center justify-between p-3.5 bg-indigo-50/70 dark:bg-indigo-950/40 text-sm font-bold">
                         <span className="text-indigo-900 dark:text-indigo-200">{theme?.language === 'so' ? 'Wadarta Net ee La Bixiyay' : 'Net Disbursed Amount'}</span>
-                        <span className="font-mono font-black text-emerald-600 dark:text-emerald-400 text-base">${viewingPayrollDetail.amount.toLocaleString()}</span>
+                        <span className="font-mono font-black text-emerald-600 dark:text-emerald-400 text-base">{currSym}{viewingPayrollDetail.amount.toLocaleString()}</span>
                      </div>
                   </div>
 

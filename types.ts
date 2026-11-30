@@ -684,6 +684,11 @@ export interface Transaction {
   doctorReviewFee?: number;
   translationFee?: number;
   adminOverheadFee?: number;
+  // Tax Breakdown Snapshot
+  subtotalAmount?: number;
+  taxAmount?: number;
+  taxRateApplied?: number;
+  taxNameApplied?: string;
 }
 
 export interface AccountingPeriod {
