@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useData, resolveDeviceMacForLog } from '../services/dataService';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { HeaderTabBar } from '../components/HeaderTabBar';
-import { SystemUser, AuditLog, RoleDefinition, TabAction, TabActionPermissions } from '../types';
+import { SystemUser, AuditLog, RoleDefinition, TabAction, TabActionPermissions, Instructor } from '../types';
 import { Button, Input, Modal, Select } from '../components/ui';
 import { SYSTEM_PAGES, getInitialsAvatar } from '../constants';
 import { 
@@ -61,7 +61,7 @@ const resizePersonnelPhoto = (file: File, maxDim = 320): Promise<string> => {
 
 export const Management = () => {
   const { 
-    systemUsers, auditLogs, roleDefinitions, faculties,
+    systemUsers, instructors, auditLogs, roleDefinitions, faculties,
     addSystemUser, updateSystemUser, deleteSystemUser, 
     addRoleDefinition, updateRoleDefinition, deleteRoleDefinition, cloneRoleDefinition,
     currentUser, logAction, t, theme, canAccessTab, canPerformAction
@@ -145,14 +145,94 @@ export const Management = () => {
   const [formData, setFormData] = useState<Partial<SystemUser>>({
     username: '', fullName: '', email: '', password: '', role: 'Triage Officer', status: 'Active', assignedFacultyId: '', avatarUrl: ''
   });
+  const [selectedHrEmployeeId, setSelectedHrEmployeeId] = useState<string>('');
   const [showPassword, setShowPassword] = useState(false);
   const [isPhotoUploading, setIsPhotoUploading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const userAvatarInputRef = useRef<HTMLInputElement | null>(null);
 
+  const sortedHrEmployees = useMemo(() => {
+    return [...(instructors || [])].sort((a, b) => {
+      const aActive = a.status === 'Active' ? 0 : 1;
+      const bActive = b.status === 'Active' ? 0 : 1;
+      if (aActive !== bActive) return aActive - bActive;
+      return `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`);
+    });
+  }, [instructors]);
+
+  const selectedHrEmployee = useMemo(
+    () => sortedHrEmployees.find(emp => emp.id === selectedHrEmployeeId) || null,
+    [sortedHrEmployees, selectedHrEmployeeId]
+  );
+
+  const isEmployeeAlreadyUser = (emp: Instructor) => {
+    const empName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim().toLowerCase();
+    const empEmail = (emp.email || '').trim().toLowerCase();
+    return systemUsers.some(u =>
+      (editingUser ? u.id !== editingUser.id : true) &&
+      (
+        (empEmail && (u.email || '').trim().toLowerCase() === empEmail) ||
+        (empName && (u.fullName || '').trim().toLowerCase() === empName)
+      )
+    );
+  };
+
+  const handleSelectHrEmployee = (empId: string) => {
+    setSelectedHrEmployeeId(empId);
+    if (!empId) return;
+    const emp = sortedHrEmployees.find(item => item.id === empId);
+    if (!emp) return;
+
+    const empFullName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
+    const emailLocal = (emp.email || '').split('@')[0] || '';
+    const generatedUsername = (
+      emailLocal ||
+      `${emp.firstName || ''}.${emp.lastName || ''}`
+    )
+      .toLowerCase()
+      .replace(/\s+/g, '.')
+      .replace(/[^a-z0-9._-]/g, '');
+
+    const hay = `${emp.subject || ''} ${emp.faculty || ''} ${emp.program || ''}`.toLowerCase();
+    const findRole = (keywords: string[]) =>
+      roleDefinitions.find(r => keywords.some(k => r.name.toLowerCase().includes(k)));
+
+    let inferredRole: SystemUser['role'] | undefined;
+    if (hay.includes('interpret') || hay.includes('translat') || hay.includes('language')) {
+      inferredRole = findRole(['translator', 'interpreter'])?.name as SystemUser['role'] | undefined;
+    } else if (hay.includes('doctor') || hay.includes('surgeon') || hay.includes('cardio') || hay.includes('neuro') || hay.includes('medical') || hay.includes('physician')) {
+      inferredRole = findRole(['doctor', 'specialist', 'medical officer'])?.name as SystemUser['role'] | undefined;
+    } else if (hay.includes('finance') || hay.includes('account')) {
+      inferredRole = findRole(['finance'])?.name as SystemUser['role'] | undefined;
+    } else if (hay.includes('hr') || hay.includes('human resource')) {
+      inferredRole = findRole(['hr'])?.name as SystemUser['role'] | undefined;
+    } else if (hay.includes('triage')) {
+      inferredRole = findRole(['triage'])?.name as SystemUser['role'] | undefined;
+    }
+
+    const matchedFaculty = faculties.find(
+      f =>
+        emp.faculty &&
+        (f.id === emp.faculty || f.name.toLowerCase().includes(emp.faculty.toLowerCase()))
+    );
+
+    setPhotoError(null);
+    setFormData(prev => ({
+      ...prev,
+      fullName: empFullName || prev.fullName,
+      email: emp.email || prev.email,
+      username: editingUser ? prev.username : (generatedUsername || prev.username),
+      avatarUrl: emp.avatarUrl || prev.avatarUrl,
+      status: emp.status === 'Active' ? 'Active' : 'Locked',
+      role: inferredRole || prev.role,
+      assignedFacultyId: matchedFaculty?.id || prev.assignedFacultyId
+    }));
+  };
+
   const closeUserModal = () => {
     setIsModalOpen(false);
     setEditingUser(null);
+    setSelectedHrEmployeeId('');
     setPhotoError(null);
   };
 
@@ -480,6 +560,7 @@ export const Management = () => {
 
   const handleOpenAdd = () => {
     setEditingUser(null);
+    setSelectedHrEmployeeId('');
     const defaultRole = roleDefinitions[1] || roleDefinitions[0];
     setFormData({ username: '', fullName: '', email: '', password: '', role: defaultRole.name, status: 'Active', assignedFacultyId: '', avatarUrl: '' });
     setShowPassword(false);
@@ -490,6 +571,11 @@ export const Management = () => {
   const handleOpenEdit = (e: React.MouseEvent, user: SystemUser) => {
     e.stopPropagation();
     setEditingUser(user);
+    const matchedHr = sortedHrEmployees.find(emp =>
+      (user.email && emp.email && emp.email.trim().toLowerCase() === user.email.trim().toLowerCase()) ||
+      (`${emp.firstName} ${emp.lastName}`.trim().toLowerCase() === (user.fullName || '').trim().toLowerCase())
+    );
+    setSelectedHrEmployeeId(matchedHr?.id || '');
     setFormData({ ...user, avatarUrl: user.avatarUrl || '' });
     setShowPassword(false);
     setPhotoError(null);
@@ -1677,6 +1763,108 @@ export const Management = () => {
               {/* Scrollable Form Body */}
               <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
                 <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/70 dark:bg-slate-950/40">
+                  {/* HR Employee Quick-Select Dropdown */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-indigo-200/80 dark:border-indigo-800/60 p-4 sm:p-5 space-y-3 shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                          <UserCheck size={15} />
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                            {tr(
+                              'Select Employee from HR Registry',
+                              'Ka Soo Dooro Shaqaalaha HR-ka',
+                              'اختر موظفاً من سجل الموارد البشرية',
+                              'ከHR ሰራተኞች መዝገብ ይምረጡ'
+                            )}
+                          </h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {tr(
+                              'Choose an HR employee to auto-fill full name, username, email, photo, and suggested role.',
+                              'Si fudud uga soo dooro shaqaalaha ku diiwaangashan HR-ka si xogta user-ka si toos ah loogu buuxiyo.',
+                              'اختر موظفاً من سجل HR لتعبئة الاسم الكامل واسم المستخدم والبريد والصورة والدور تلقائياً.',
+                              'ሙሉ ስም፣ የተጠቃሚ ስም፣ ኢሜይል፣ ፎቶ እና ሚና በራስ-ሰር ለመሙላት የHR ሰራተኛ ይምረጡ።'
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      {selectedHrEmployeeId && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedHrEmployeeId('')}
+                          className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white underline cursor-pointer"
+                        >
+                          {tr('Clear selection', 'Ka saar doorashada', 'مسح الاختيار', 'ምርጫን አጽዳ')}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="relative">
+                      <select
+                        value={selectedHrEmployeeId}
+                        onChange={e => handleSelectHrEmployee(e.target.value)}
+                        aria-label={tr('Select Employee from HR Registry', 'Ka Soo Dooro Shaqaalaha HR-ka', 'اختر موظفاً من سجل الموارد البشرية', 'ከHR ሰራተኞች ይምረጡ')}
+                        className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/40 dark:bg-slate-800 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                      >
+                        <option value="">
+                          {sortedHrEmployees.length > 0
+                            ? tr(
+                                '-- Select an HR employee (or enter user details manually below) --',
+                                '-- Ka dooro shaqaalaha HR-ka (ama gacanta ku qor hoos) --',
+                                '-- اختر موظفاً من HR (أو أدخل البيانات يدوياً أدناه) --',
+                                '-- ከHR ሰራተኛ ይምረጡ (ወይም ከታች በእጅ ያስገቡ) --'
+                              )
+                            : tr(
+                                'No employees registered on HR page yet',
+                                'Weli shaqaale lagama diiwaangelin bogga HR-ka',
+                                'لا يوجد موظفون مسجلون في الموارد البشرية بعد',
+                                'በHR ገጽ ላይ የተመዘገበ ሰራተኛ የለም'
+                              )}
+                        </option>
+                        {sortedHrEmployees.map(emp => {
+                          const empFullName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.email;
+                          const roleLabel = emp.subject || emp.program || emp.faculty || 'Staff';
+                          const alreadyUser = isEmployeeAlreadyUser(emp);
+                          const statusTag = emp.status === 'On Leave'
+                            ? tr('On Leave', 'Fasax', 'إجازة', 'በፈቃድ')
+                            : emp.status === 'Terminated'
+                              ? tr('Terminated', 'Ka Tagay', 'منتهي', 'የተቋረጠ')
+                              : tr('Active', 'Shaqeeya', 'نشط', 'ንቁ');
+                          return (
+                            <option key={emp.id} value={emp.id}>
+                              {empFullName} — {roleLabel} ({statusTag}){alreadyUser ? ` • [${tr('Has Account', 'Akoon Leh', 'لديه حساب', 'መለያ አለው')}]` : ''}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+
+                    {selectedHrEmployee && (
+                      <div className="rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <img
+                            src={selectedHrEmployee.avatarUrl || getInitialsAvatar(`${selectedHrEmployee.firstName} ${selectedHrEmployee.lastName}`)}
+                            alt={`${selectedHrEmployee.firstName} ${selectedHrEmployee.lastName}`}
+                            className="w-8 h-8 rounded-lg object-cover border border-indigo-200 dark:border-indigo-800 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 dark:text-white truncate">
+                              {selectedHrEmployee.firstName} {selectedHrEmployee.lastName}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {selectedHrEmployee.subject || selectedHrEmployee.program} · {selectedHrEmployee.email}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                          <Check size={13} />
+                          <span>{tr('Auto-filled from HR', 'Xogta HR waa la soo buuxiyay', 'تمت التعبئة من HR', 'ከHR ተሞልቷል')}</span>
+                        </span>
+                      </div>
+                    )}
+                  </section>
+
                   {/* Section 1: User Profile Photo & Account Identity */}
                   <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
                     <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">

@@ -44,7 +44,9 @@ import {
   Plus,
   FlaskConical,
   Image as ImageIcon,
-  ClipboardList
+  ClipboardList,
+  MessageCircle,
+  ArrowUpRight
 } from 'lucide-react';
 import { useData } from '../services/dataService';
 import { useOfflineSync } from '../hooks/useOfflineSync';
@@ -65,6 +67,19 @@ import {
   deleteLocalAttachmentBlob,
   formatFileSize
 } from '../services/patientFileStorage';
+
+const toTelHref = (raw?: string): string | null => {
+  const cleaned = (raw || '').trim().replace(/[^\d+]/g, '');
+  const digitsOnly = cleaned.replace(/[^\d]/g, '');
+  if (digitsOnly.length < 6) return null;
+  return `tel:${cleaned}`;
+};
+
+const toWhatsappHref = (raw?: string): string | null => {
+  const digits = (raw || '').replace(/[^\d]/g, '').replace(/^00/, '');
+  if (digits.length < 6) return null;
+  return `https://wa.me/${digits}`;
+};
 
 const AttachmentThumbnail: React.FC<{
   att: PatientMedicalAttachment;
@@ -981,9 +996,12 @@ export const Patients: React.FC = () => {
     gender: 'Male' as 'Male' | 'Female',
     bloodGroup: 'O+',
     phone: '+252 61 ',
+    extraPhone: '',
+    whatsappNumber: '',
     email: '',
     emergencyContactName: '',
     emergencyContactPhone: '+252 61 ',
+    emergencyContactWhatsapp: '',
     nationality: 'Somali',
     city: 'Mogadishu',
     passportNumber: '',
@@ -1099,6 +1117,10 @@ export const Patients: React.FC = () => {
         name.includes(q) ||
         p.patientCode.toLowerCase().includes(q) ||
         p.phone.toLowerCase().includes(q) ||
+        (p.extraPhone || '').toLowerCase().includes(q) ||
+        (p.whatsappNumber || '').toLowerCase().includes(q) ||
+        (p.emergencyContactPhone || '').toLowerCase().includes(q) ||
+        (p.emergencyContactWhatsapp || '').toLowerCase().includes(q) ||
         complaint.includes(q) ||
         (p.passportNumber || '').toLowerCase().includes(q);
       const matchesStatus = statusFilter === 'All' || p.caseStatus === statusFilter;
@@ -1193,10 +1215,21 @@ export const Patients: React.FC = () => {
     const lastName = nameParts.slice(1).join(' ') || '';
     const resolvedAvatar = formData.avatarUrl.trim() || getInitialsAvatar(cleanName);
 
+    const cleanPhone = formData.phone.trim();
+    const cleanExtraPhone = formData.extraPhone.trim();
+    const cleanWhatsapp = formData.whatsappNumber.trim();
+    const cleanEmergencyPhone = formData.emergencyContactPhone.trim();
+    const cleanEmergencyWhatsapp = formData.emergencyContactWhatsapp.trim();
+
     if (editingPatient) {
       const updated: Patient = {
         ...editingPatient,
         ...formData,
+        phone: cleanPhone,
+        extraPhone: cleanExtraPhone,
+        whatsappNumber: cleanWhatsapp,
+        emergencyContactPhone: cleanEmergencyPhone,
+        emergencyContactWhatsapp: cleanEmergencyWhatsapp,
         fullName: cleanName,
         firstName,
         lastName,
@@ -1231,6 +1264,11 @@ export const Patients: React.FC = () => {
       id: `PAT-${nextNum}-${Date.now().toString().slice(-4)}`,
       patientCode: `MB-PAT-2026-0${nextNum}`,
       ...formData,
+      phone: cleanPhone,
+      extraPhone: cleanExtraPhone,
+      whatsappNumber: cleanWhatsapp,
+      emergencyContactPhone: cleanEmergencyPhone,
+      emergencyContactWhatsapp: cleanEmergencyWhatsapp,
       fullName: cleanName,
       firstName,
       lastName,
@@ -1271,9 +1309,12 @@ export const Patients: React.FC = () => {
       gender: p.gender,
       bloodGroup: p.bloodGroup,
       phone: p.phone,
+      extraPhone: p.extraPhone || '',
+      whatsappNumber: p.whatsappNumber || '',
       email: p.email || '',
       emergencyContactName: p.emergencyContactName,
       emergencyContactPhone: p.emergencyContactPhone,
+      emergencyContactWhatsapp: p.emergencyContactWhatsapp || '',
       nationality: p.nationality || 'Somali',
       city: getPatCity(p),
       passportNumber: p.passportNumber || '',
@@ -1601,9 +1642,36 @@ export const Patients: React.FC = () => {
 
                       {/* Col 3: Contact Phone & City */}
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                          <Phone size={12} className="text-slate-400 shrink-0" />
-                          <span>{patient.phone}</span>
+                        <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                          {toTelHref(patient.phone) ? (
+                            <a
+                              href={toTelHref(patient.phone)!}
+                              onClick={e => e.stopPropagation()}
+                              title={tr('Call patient', 'Toos u wac bukaanka', 'اتصل بالمريض', 'ለታካሚ ይደውሉ')}
+                              className="inline-flex items-center gap-1.5 hover:text-blue-600 dark:hover:text-blue-400 hover:underline transition-colors"
+                            >
+                              <Phone size={12} className="text-blue-500 shrink-0" />
+                              <span dir="ltr">{patient.phone}</span>
+                            </a>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5">
+                              <Phone size={12} className="text-slate-400 shrink-0" />
+                              <span dir="ltr">{patient.phone}</span>
+                            </span>
+                          )}
+                          {toWhatsappHref(patient.whatsappNumber) && (
+                            <a
+                              href={toWhatsappHref(patient.whatsappNumber)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={e => e.stopPropagation()}
+                              title={`WhatsApp: ${patient.whatsappNumber}`}
+                              className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors shrink-0"
+                              aria-label="Patient WhatsApp"
+                            >
+                              <MessageCircle size={11} />
+                            </a>
+                          )}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
                           <MapPin size={11} className="text-slate-400 shrink-0" />
@@ -1973,16 +2041,48 @@ export const Patients: React.FC = () => {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Telefoonka Bukaanka *' : 'Patient Phone *'}
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                          <Phone size={12} className="text-blue-500 shrink-0" />
+                          <span>{tr('Patient Phone *', 'Telefoonka Bukaanka *', 'هاتف المريض *', 'የታካሚ ስልክ *')}</span>
                         </label>
                         <input
-                          type="text"
+                          type="tel"
+                          dir="ltr"
                           required
                           value={formData.phone}
                           onChange={e => setFormData({ ...formData, phone: e.target.value })}
                           placeholder="+252 61 ..."
-                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                          <Phone size={12} className="text-indigo-500 shrink-0" />
+                          <span>{tr('Extra Phone (2nd Number)', 'Lambar Dheeraad ah (Extra)', 'رقم هاتف إضافي', 'ተጨማሪ ስልክ')}</span>
+                        </label>
+                        <input
+                          type="tel"
+                          dir="ltr"
+                          value={formData.extraPhone}
+                          onChange={e => setFormData({ ...formData, extraPhone: e.target.value })}
+                          placeholder="+252 63 ... (Optional)"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                          <MessageCircle size={12} className="text-emerald-500 shrink-0" />
+                          <span>{tr('Patient WhatsApp', 'WhatsApp-ka Bukaanka', 'واتساب المريض', 'የታካሚ ዋትስአፕ')}</span>
+                        </label>
+                        <input
+                          type="tel"
+                          dir="ltr"
+                          value={formData.whatsappNumber}
+                          onChange={e => setFormData({ ...formData, whatsappNumber: e.target.value })}
+                          placeholder="+252 61 ..."
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         />
                       </div>
 
@@ -2088,7 +2188,7 @@ export const Patients: React.FC = () => {
                         </select>
                       </div>
 
-                      <div>
+                      <div className="sm:col-span-2 lg:col-span-2">
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
                           {isSo ? 'Cisbitaalka Loo Gudbinayo' : 'Target Referral Hospital'}
                         </label>
@@ -2100,30 +2200,49 @@ export const Patients: React.FC = () => {
                         />
                       </div>
 
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Xiriirka Gurmadka (Qoyska)' : 'Emergency Family Representative'}
-                        </label>
-                        <input
-                          type="text"
-                          value={formData.emergencyContactName}
-                          onChange={e => setFormData({ ...formData, emergencyContactName: e.target.value })}
-                          placeholder="Name & Relationship"
-                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                      </div>
+                      <div className="sm:col-span-2 lg:col-span-3 pt-3 mt-1 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                            {tr('Emergency Family Representative', 'Magaca Qofka Emergency-ga / Qoyska', 'ممثل الأسرة / الطوارئ', 'የአደጋ ጊዜ ተወካይ ስም')}
+                          </label>
+                          <input
+                            type="text"
+                            value={formData.emergencyContactName}
+                            onChange={e => setFormData({ ...formData, emergencyContactName: e.target.value })}
+                            placeholder={tr('Name & Relationship', 'Magaca & Xiriirka (Tusaale: Hooyo)', 'الاسم وصلة القرابة', 'ስም እና ዝምድና')}
+                            className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
 
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {isSo ? 'Telefoonka Qoyska / Gurmadka' : 'Emergency Contact Phone'}
-                        </label>
-                        <input
-                          type="text"
-                          value={formData.emergencyContactPhone}
-                          onChange={e => setFormData({ ...formData, emergencyContactPhone: e.target.value })}
-                          placeholder="+252 61 ..."
-                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                            <Phone size={12} className="text-blue-500 shrink-0" />
+                            <span>{tr('Emergency Contact Phone', 'Telefoonka Qofka Emergency-ga', 'هاتف الطوارئ', 'የአደጋ ጊዜ ስልክ')}</span>
+                          </label>
+                          <input
+                            type="tel"
+                            dir="ltr"
+                            value={formData.emergencyContactPhone}
+                            onChange={e => setFormData({ ...formData, emergencyContactPhone: e.target.value })}
+                            placeholder="+252 61 ..."
+                            className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                            <MessageCircle size={12} className="text-emerald-500 shrink-0" />
+                            <span>{tr('Emergency WhatsApp', 'WhatsApp-ka Qofka Emergency-ga', 'واتساب الطوارئ', 'የአደጋ ጊዜ ዋትስአፕ')}</span>
+                          </label>
+                          <input
+                            type="tel"
+                            dir="ltr"
+                            value={formData.emergencyContactWhatsapp}
+                            onChange={e => setFormData({ ...formData, emergencyContactWhatsapp: e.target.value })}
+                            placeholder="+252 61 ..."
+                            className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          />
+                        </div>
                       </div>
                     </div>
                   </section>
@@ -2755,24 +2874,149 @@ export const Patients: React.FC = () => {
                           <span>{tr('Contact, Location & Family Representative', 'Xiriirka, Goobta & Wakiilka Qoyska', 'التواصل والموقع وجهة الطوارئ', 'መገኛ፣ አድራሻ እና ተወካይ')}</span>
                         </h3>
                         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                          <div className="space-y-1">
-                            <dt className="text-slate-500 dark:text-slate-400">{tr('Phone & Email', 'Telefoonka & Email-ka', 'الهاتف والبريد', 'ስልክ እና ኢሜይል')}</dt>
-                            <dd dir="ltr" className="font-mono font-bold text-slate-900 dark:text-white flex items-center gap-1.5 text-sm">
-                              <Phone size={13} className="text-blue-500 shrink-0" />
-                              <span>{livePatient.phone || '—'}</span>
+                          <div className="space-y-2">
+                            <dt className="text-slate-500 dark:text-slate-400">
+                              {tr('Patient Phone, Extra & WhatsApp', 'Telefoonka, Extra & WhatsApp-ka Bukaanka', 'هاتف المريض والواتساب', 'የታካሚ ስልክ እና ዋትስአፕ')}
+                            </dt>
+
+                            {/* Primary Phone -> Direct Call */}
+                            <dd className="flex flex-wrap items-center gap-2">
+                              {(() => {
+                                const telHref = toTelHref(livePatient.phone);
+                                return telHref ? (
+                                  <a
+                                    href={telHref}
+                                    title={tr('Call primary phone', 'Toos u wac lambarkan', 'اتصل بالرقم', 'ስልክ ይደውሉ')}
+                                    className="inline-flex items-center gap-1.5 font-mono font-bold text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors"
+                                  >
+                                    <Phone size={13} className="shrink-0" />
+                                    <span dir="ltr">{livePatient.phone}</span>
+                                    <span className="text-[10px] font-sans font-semibold text-blue-500/80 dark:text-blue-400/80">
+                                      ({tr('Call', 'Wac', 'اتصال', 'ደውል')})
+                                    </span>
+                                  </a>
+                                ) : (
+                                  <span dir="ltr" className="font-mono font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                                    <Phone size={13} className="text-slate-400 shrink-0" />
+                                    <span>{livePatient.phone || '—'}</span>
+                                  </span>
+                                );
+                              })()}
                             </dd>
-                            <dd className="text-slate-500 dark:text-slate-400 truncate">
+
+                            {/* Extra Phone -> Direct Call */}
+                            {livePatient.extraPhone && livePatient.extraPhone.trim() !== '' && (
+                              <dd className="flex flex-wrap items-center gap-2">
+                                {(() => {
+                                  const extraTel = toTelHref(livePatient.extraPhone);
+                                  return extraTel ? (
+                                    <a
+                                      href={extraTel}
+                                      title={tr('Call extra phone', 'Toos u wac lambarka labaad', 'اتصل بالرقم الإضافي', 'ተጨማሪ ስልክ ይደውሉ')}
+                                      className="inline-flex items-center gap-1.5 font-mono font-semibold text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:underline transition-colors"
+                                    >
+                                      <Phone size={12} className="shrink-0" />
+                                      <span dir="ltr">{livePatient.extraPhone}</span>
+                                      <span className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400">
+                                        ({tr('Extra', 'Lambar 2-aad', 'إضافي', 'ተጨማሪ')})
+                                      </span>
+                                    </a>
+                                  ) : (
+                                    <span dir="ltr" className="font-mono text-xs text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                      <Phone size={12} className="text-slate-400 shrink-0" />
+                                      <span>{livePatient.extraPhone}</span>
+                                    </span>
+                                  );
+                                })()}
+                              </dd>
+                            )}
+
+                            {/* Patient WhatsApp -> Direct WhatsApp */}
+                            <dd className="flex flex-wrap items-center gap-2">
+                              {(() => {
+                                const waHref = toWhatsappHref(livePatient.whatsappNumber);
+                                return waHref ? (
+                                  <a
+                                    href={waHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={tr('Open in WhatsApp', 'Toos uga fur WhatsApp', 'افتح في واتساب', 'በዋትስአፕ ክፈት')}
+                                    className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline transition-colors"
+                                  >
+                                    <MessageCircle size={13} className="shrink-0" />
+                                    <span dir="ltr">{livePatient.whatsappNumber}</span>
+                                    <span className="text-[10px] font-sans font-semibold">WhatsApp</span>
+                                    <ArrowUpRight size={12} className="shrink-0" />
+                                  </a>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+                                    <MessageCircle size={12} className="shrink-0" />
+                                    <span>WhatsApp: {livePatient.whatsappNumber || tr('Not added', 'Lama gelin', 'غير مضاف', 'አልተጨመረም')}</span>
+                                  </span>
+                                );
+                              })()}
+                            </dd>
+
+                            <dd className="text-slate-500 dark:text-slate-400 truncate pt-0.5">
                               {livePatient.email || tr('No email on file', 'Email lama gelin', 'لا يوجد بريد إلكتروني', 'ኢሜይል የለም')}
                             </dd>
                           </div>
 
-                          <div className="space-y-1">
-                            <dt className="text-slate-500 dark:text-slate-400">{tr('Emergency Representative', 'Wakiilka Qoyska / Degdegga', 'جهة اتصال الطوارئ', 'የአደጋ ጊዜ ተወካይ')}</dt>
+                          <div className="space-y-2">
+                            <dt className="text-slate-500 dark:text-slate-400">{tr('Emergency Representative', 'Qofka Emergency-ga / Wakiilka', 'جهة اتصال الطوارئ', 'የአደጋ ጊዜ ተወካይ')}</dt>
                             <dd className="font-bold text-slate-900 dark:text-white text-sm truncate">
                               {livePatient.emergencyContactName || tr('Not specified', 'Lama diiwaan-gelin', 'غير محدد', 'አልተገለጸም')}
                             </dd>
-                            <dd dir="ltr" className="font-mono text-slate-600 dark:text-slate-300 truncate">
-                              {livePatient.emergencyContactPhone || '—'}
+
+                            {/* Emergency Phone -> Direct Call */}
+                            <dd className="flex flex-wrap items-center gap-2">
+                              {(() => {
+                                const emTelHref = toTelHref(livePatient.emergencyContactPhone);
+                                return emTelHref ? (
+                                  <a
+                                    href={emTelHref}
+                                    title={tr('Call emergency contact', 'Toos u wac qofka emergency-ga', 'اتصل بجهة الطوارئ', 'ለአደጋ ጊዜ ተወካይ ይደውሉ')}
+                                    className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline transition-colors"
+                                  >
+                                    <Phone size={12} className="shrink-0" />
+                                    <span dir="ltr">{livePatient.emergencyContactPhone}</span>
+                                    <span className="text-[10px] font-sans font-semibold text-blue-500/80 dark:text-blue-400/80">
+                                      ({tr('Call', 'Wac', 'اتصال', 'ደውል')})
+                                    </span>
+                                  </a>
+                                ) : (
+                                  <span dir="ltr" className="font-mono text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                                    <Phone size={12} className="text-slate-400 shrink-0" />
+                                    <span>{livePatient.emergencyContactPhone || '—'}</span>
+                                  </span>
+                                );
+                              })()}
+                            </dd>
+
+                            {/* Emergency WhatsApp -> Direct WhatsApp */}
+                            <dd className="flex flex-wrap items-center gap-2">
+                              {(() => {
+                                const emWaHref = toWhatsappHref(livePatient.emergencyContactWhatsapp);
+                                return emWaHref ? (
+                                  <a
+                                    href={emWaHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={tr('Message emergency contact on WhatsApp', 'Toos uga fur WhatsApp', 'تواصل عبر واتساب الطوارئ', 'በዋትስአፕ ክፈት')}
+                                    className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline transition-colors"
+                                  >
+                                    <MessageCircle size={12} className="shrink-0" />
+                                    <span dir="ltr">{livePatient.emergencyContactWhatsapp}</span>
+                                    <span className="text-[10px] font-sans font-semibold">WhatsApp</span>
+                                    <ArrowUpRight size={11} className="shrink-0" />
+                                  </a>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+                                    <MessageCircle size={12} className="shrink-0" />
+                                    <span>WhatsApp: {livePatient.emergencyContactWhatsapp || tr('Not added', 'Lama gelin', 'غير مضاف', 'አልተጨመረም')}</span>
+                                  </span>
+                                );
+                              })()}
                             </dd>
                           </div>
 
@@ -4957,21 +5201,67 @@ export const Patients: React.FC = () => {
                       </div>
 
                       <div className="pt-2 border-t border-slate-200 dark:border-slate-700/70 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                        <div>
+                        <div className="space-y-0.5">
                           <div className="text-[10px] font-bold uppercase text-slate-400">
                             {tr('Patient Contact & City', 'Telefoonka & Magaalada', 'الهاتف والمدينة', 'ስልክ እና ከተማ')}
                           </div>
-                          <div className="font-bold text-slate-900 dark:text-white mt-0.5">{triagePatient.phone}</div>
+                          <div>
+                            {toTelHref(triagePatient.phone) ? (
+                              <a href={toTelHref(triagePatient.phone)!} dir="ltr" className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 hover:underline mt-0.5">
+                                <Phone size={11} />
+                                <span>{triagePatient.phone}</span>
+                              </a>
+                            ) : (
+                              <div dir="ltr" className="font-bold text-slate-900 dark:text-white mt-0.5">{triagePatient.phone}</div>
+                            )}
+                          </div>
+                          {triagePatient.extraPhone && (
+                            <div>
+                              {toTelHref(triagePatient.extraPhone) ? (
+                                <a href={toTelHref(triagePatient.extraPhone)!} dir="ltr" className="inline-flex items-center gap-1 font-mono text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline">
+                                  <Phone size={10} />
+                                  <span>{triagePatient.extraPhone}</span>
+                                </a>
+                              ) : (
+                                <span dir="ltr" className="font-mono text-[11px] text-slate-500">{triagePatient.extraPhone}</span>
+                              )}
+                            </div>
+                          )}
+                          {toWhatsappHref(triagePatient.whatsappNumber) && (
+                            <div>
+                              <a href={toWhatsappHref(triagePatient.whatsappNumber)!} target="_blank" rel="noopener noreferrer" dir="ltr" className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline">
+                                <MessageCircle size={10} />
+                                <span>{triagePatient.whatsappNumber}</span>
+                              </a>
+                            </div>
+                          )}
                           <div className="text-slate-500 text-[11px]">{getPatCity(triagePatient)}</div>
                         </div>
-                        <div>
+                        <div className="space-y-0.5">
                           <div className="text-[10px] font-bold uppercase text-amber-600 dark:text-amber-400">
                             {tr('Family Representative', 'Wakiilka Qoyska', 'ممثل الأسرة', 'የቤተሰብ ተወካይ')}
                           </div>
                           <div className="font-bold text-slate-900 dark:text-white mt-0.5 truncate">
                             {triagePatient.emergencyContactName || '—'}
                           </div>
-                          <div className="text-slate-500 font-mono text-[11px]">{triagePatient.emergencyContactPhone || '—'}</div>
+                          <div>
+                            {toTelHref(triagePatient.emergencyContactPhone) ? (
+                              <a href={toTelHref(triagePatient.emergencyContactPhone)!} dir="ltr" className="inline-flex items-center gap-1 font-mono text-[11px] text-blue-600 dark:text-blue-400 hover:underline">
+                                <Phone size={10} />
+                                <span>{triagePatient.emergencyContactPhone}</span>
+                              </a>
+                            ) : (
+                              <div dir="ltr" className="text-slate-500 font-mono text-[11px]">{triagePatient.emergencyContactPhone || '—'}</div>
+                            )}
+                          </div>
+                          {toWhatsappHref(triagePatient.emergencyContactWhatsapp) && (
+                            <div>
+                              <a href={toWhatsappHref(triagePatient.emergencyContactWhatsapp)!} target="_blank" rel="noopener noreferrer" dir="ltr" className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline">
+                                <MessageCircle size={10} />
+                                <span>{triagePatient.emergencyContactWhatsapp}</span>
+                              </a>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>

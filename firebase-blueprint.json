@@ -12,7 +12,12 @@
         "gender": { "type": "string", "enum": ["Male", "Female"] },
         "bloodGroup": { "type": "string", "maxLength": 10 },
         "phone": { "type": "string", "maxLength": 50 },
+        "extraPhone": { "type": "string", "maxLength": 50 },
+        "whatsappNumber": { "type": "string", "maxLength": 50 },
         "email": { "type": "string", "maxLength": 150 },
+        "emergencyContactName": { "type": "string", "maxLength": 150 },
+        "emergencyContactPhone": { "type": "string", "maxLength": 50 },
+        "emergencyContactWhatsapp": { "type": "string", "maxLength": 50 },
         "primaryCondition": { "type": "string", "maxLength": 500 },
         "caseStatus": { "type": "string", "enum": ["Pending Triage", "Assigned", "In Translation", "Under Medical Review", "Consultation Scheduled", "Completed", "Archived"] },
         "interpreterConsultState": { "type": "string", "enum": ["Waiting for Doctor", "In Consultation", "Completed"] },
@@ -44,6 +49,7 @@
         "translatorCode": { "type": "string", "maxLength": 50 },
         "firstName": { "type": "string", "maxLength": 100 },
         "lastName": { "type": "string", "maxLength": 100 },
+        "hrEmployeeId": { "type": "string", "maxLength": 100 },
         "status": { "type": "string", "enum": ["Available", "In Live Consult", "Translating Dossier", "On Leave"] }
       },
       "required": ["translatorCode", "firstName", "lastName", "status"]

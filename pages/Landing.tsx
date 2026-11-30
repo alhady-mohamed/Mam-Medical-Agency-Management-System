@@ -44,6 +44,7 @@ import {
   Mail,
   MapPin,
   Menu,
+  MessageCircle,
   Monitor,
   Moon,
   Paperclip,
@@ -2887,8 +2888,47 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                                 <dd className="font-semibold text-slate-900 dark:text-white mt-0.5">{langPair}</dd>
                               </div>
                               <div>
-                                <dt className="text-slate-500 dark:text-slate-400">{tr('Patient Phone', 'Telefoonka Bukaanka', 'هاتف المريض', 'ስልክ')}</dt>
-                                <dd dir="ltr" className="font-mono font-semibold text-slate-900 dark:text-white mt-0.5">{dossierPatient.phone || '—'}</dd>
+                                <dt className="text-slate-500 dark:text-slate-400">{tr('Patient Phone & WhatsApp', 'Telefoonka & WhatsApp-ka', 'هاتف المريض والواتساب', 'የታካሚ ስልክ እና ዋትስአፕ')}</dt>
+                                <dd className="mt-1 space-y-1">
+                                  {dossierPatient.phone ? (
+                                    <a
+                                      href={`tel:${dossierPatient.phone.replace(/[^\d+]/g, '')}`}
+                                      dir="ltr"
+                                      className="inline-flex items-center gap-1.5 font-mono font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                                    >
+                                      <Phone size={12} />
+                                      <span>{dossierPatient.phone}</span>
+                                    </a>
+                                  ) : (
+                                    <span dir="ltr" className="font-mono font-semibold text-slate-900 dark:text-white">—</span>
+                                  )}
+                                  {dossierPatient.extraPhone && (
+                                    <div>
+                                      <a
+                                        href={`tel:${dossierPatient.extraPhone.replace(/[^\d+]/g, '')}`}
+                                        dir="ltr"
+                                        className="inline-flex items-center gap-1.5 font-mono font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                                      >
+                                        <Phone size={12} />
+                                        <span>{dossierPatient.extraPhone}</span>
+                                      </a>
+                                    </div>
+                                  )}
+                                  {dossierPatient.whatsappNumber && dossierPatient.whatsappNumber.replace(/[^\d]/g, '').length >= 6 && (
+                                    <div>
+                                      <a
+                                        href={`https://wa.me/${dossierPatient.whatsappNumber.replace(/[^\d]/g, '').replace(/^00/, '')}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        dir="ltr"
+                                        className="inline-flex items-center gap-1.5 font-mono font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                                      >
+                                        <MessageCircle size={12} />
+                                        <span>{dossierPatient.whatsappNumber}</span>
+                                      </a>
+                                    </div>
+                                  )}
+                                </dd>
                               </div>
                               <div>
                                 <dt className="text-slate-500 dark:text-slate-400">{tr('Email Address', 'Iimaylka', 'البريد الإلكتروني', 'ኢሜይል')}</dt>
@@ -2906,9 +2946,30 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                               </div>
                               <div className="sm:col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                                 <dt className="text-slate-500 dark:text-slate-400">{tr('Emergency / Family Representative', 'Wakiilka Qoyska / Degdegga', 'جهة اتصال الطوارئ', 'የአደጋ ጊዜ ተወካይ')}</dt>
-                                <dd className="font-semibold text-slate-900 dark:text-white mt-0.5">
-                                  {dossierPatient.emergencyContactName || '—'}
-                                  {dossierPatient.emergencyContactPhone ? ` · ${dossierPatient.emergencyContactPhone}` : ''}
+                                <dd className="font-semibold text-slate-900 dark:text-white mt-0.5 flex flex-wrap items-center gap-3">
+                                  <span>{dossierPatient.emergencyContactName || '—'}</span>
+                                  {dossierPatient.emergencyContactPhone && dossierPatient.emergencyContactPhone.replace(/[^\d]/g, '').length >= 6 && (
+                                    <a
+                                      href={`tel:${dossierPatient.emergencyContactPhone.replace(/[^\d+]/g, '')}`}
+                                      dir="ltr"
+                                      className="inline-flex items-center gap-1 font-mono text-blue-600 dark:text-blue-400 hover:underline"
+                                    >
+                                      <Phone size={12} />
+                                      <span>{dossierPatient.emergencyContactPhone}</span>
+                                    </a>
+                                  )}
+                                  {dossierPatient.emergencyContactWhatsapp && dossierPatient.emergencyContactWhatsapp.replace(/[^\d]/g, '').length >= 6 && (
+                                    <a
+                                      href={`https://wa.me/${dossierPatient.emergencyContactWhatsapp.replace(/[^\d]/g, '').replace(/^00/, '')}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      dir="ltr"
+                                      className="inline-flex items-center gap-1 font-mono text-emerald-600 dark:text-emerald-400 hover:underline"
+                                    >
+                                      <MessageCircle size={12} />
+                                      <span>{dossierPatient.emergencyContactWhatsapp}</span>
+                                    </a>
+                                  )}
                                 </dd>
                               </div>
                             </dl>

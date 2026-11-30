@@ -189,9 +189,12 @@ export interface Patient {
   gender: 'Male' | 'Female';
   bloodGroup: string;
   phone: string;
+  extraPhone?: string;
+  whatsappNumber?: string;
   email?: string;
   emergencyContactName: string;
   emergencyContactPhone: string;
+  emergencyContactWhatsapp?: string;
   countryCity?: string;
   nationality?: string;
   city?: string;
@@ -401,6 +404,7 @@ export interface MedicalTranslator {
   completedTranslations?: number;
   status: 'Available' | 'In Live Consult' | 'Translating Dossier' | 'On Leave' | 'In Consultation';
   avatarUrl?: string;
+  hrEmployeeId?: string;
 }
 
 export interface PrescriptionItem {

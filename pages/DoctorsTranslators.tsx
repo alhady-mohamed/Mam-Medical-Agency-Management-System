@@ -22,11 +22,29 @@ import {
   LayoutGrid,
   List,
   ShieldAlert,
-  Check
+  Check,
+  UserCheck,
+  MessageCircle,
+  ArrowUpRight,
+  Calendar,
+  Briefcase
 } from 'lucide-react';
 import { useData } from '../services/dataService';
-import { MedicalTranslator, DiagnosticReport, Patient } from '../types';
+import { MedicalTranslator, DiagnosticReport, Patient, Instructor } from '../types';
 import { getInitialsAvatar } from '../constants';
+
+const toTelHref = (raw?: string): string | null => {
+  const cleaned = (raw || '').trim().replace(/[^\d+]/g, '');
+  const digitsOnly = cleaned.replace(/[^\d]/g, '');
+  if (digitsOnly.length < 6) return null;
+  return `tel:${cleaned}`;
+};
+
+const toWhatsappHref = (raw?: string): string | null => {
+  const digits = (raw || '').replace(/[^\d]/g, '').replace(/^00/, '');
+  if (digits.length < 6) return null;
+  return `https://wa.me/${digits}`;
+};
 
 const getTransName = (t: MedicalTranslator) =>
   t.fullName || `${t.firstName || ''} ${t.lastName || ''}`.trim() || 'Interpreter';
@@ -75,6 +93,7 @@ export const DoctorsTranslators: React.FC = () => {
   const {
     patients,
     translators,
+    instructors,
     appointments,
     diagnosticReports,
     addTranslator,
@@ -83,10 +102,8 @@ export const DoctorsTranslators: React.FC = () => {
     canAccessTab,
     getTabPermissions,
     theme,
-    addNotification,
-    financeSettings
+    addNotification
   } = useData();
-  const currSym = financeSettings?.currencySymbol || '$';
 
   const lang = theme.language || 'en';
   const isSo = lang === 'so';
@@ -115,6 +132,7 @@ export const DoctorsTranslators: React.FC = () => {
   const [viewingTranslator, setViewingTranslator] = useState<MedicalTranslator | null>(null);
 
   // Add / Edit Interpreter Form State
+  const [selectedHrEmployeeId, setSelectedHrEmployeeId] = useState<string>('');
   const [avatarUploadError, setAvatarUploadError] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [transForm, setTransForm] = useState({
@@ -123,14 +141,88 @@ export const DoctorsTranslators: React.FC = () => {
     certificationNumber: 'CMI-SO-2025-88',
     certificationLevel: 'Certified Medical Interpreter (CMI)',
     languagePairs: 'Somali <-> Turkish, Somali <-> English',
-    medicalDomains: 'Cardiology, Oncology, Radiology',
     email: '',
     phone: '+252 61 ',
-    ratePerWord: 0.08,
-    consultationRate: 45,
     completedTranslations: 18,
     status: 'Available' as MedicalTranslator['status']
   });
+
+  const sortedHrEmployees = useMemo(() => {
+    const isLangStaff = (emp: Instructor) => {
+      const hay = `${emp.subject || ''} ${emp.faculty || ''} ${emp.program || ''}`.toLowerCase();
+      return hay.includes('interpret') || hay.includes('translat') || hay.includes('language');
+    };
+    return [...(instructors || [])].sort((a, b) => {
+      const aActive = a.status === 'Active' ? 0 : 1;
+      const bActive = b.status === 'Active' ? 0 : 1;
+      if (aActive !== bActive) return aActive - bActive;
+      const aLang = isLangStaff(a) ? 0 : 1;
+      const bLang = isLangStaff(b) ? 0 : 1;
+      if (aLang !== bLang) return aLang - bLang;
+      return `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`);
+    });
+  }, [instructors]);
+
+  const selectedHrEmployee = useMemo(
+    () => sortedHrEmployees.find(emp => emp.id === selectedHrEmployeeId) || null,
+    [sortedHrEmployees, selectedHrEmployeeId]
+  );
+
+  const isEmployeeAlreadyRegistered = (emp: Instructor) => {
+    const empName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim().toLowerCase();
+    const empEmail = (emp.email || '').trim().toLowerCase();
+    return translators.some(t =>
+      (editingTranslator ? t.id !== editingTranslator.id : true) &&
+      (
+        t.hrEmployeeId === emp.id ||
+        (empEmail && (t.email || '').trim().toLowerCase() === empEmail) ||
+        (empName && getTransName(t).trim().toLowerCase() === empName)
+      )
+    );
+  };
+
+  const handleSelectHrEmployee = (empId: string) => {
+    setSelectedHrEmployeeId(empId);
+    if (!empId) return;
+    const emp = sortedHrEmployees.find(item => item.id === empId);
+    if (!emp) return;
+
+    const empFullName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
+    const subj = emp.subject || '';
+
+    // Infer language pairs if mentioned like "(Somali/Turkish)" or "Somali/English"
+    let inferredLanguagePairs = transForm.languagePairs;
+    const parenMatch = subj.match(/\(([^)]+\/[^)]+)\)/);
+    if (parenMatch && parenMatch[1]) {
+      const parts = parenMatch[1].split('/').map(s => s.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        inferredLanguagePairs = `${parts[0]} <-> ${parts[1]}`;
+      }
+    }
+
+    // Infer certification level if subject specifies a known title
+    let inferredCertLevel = transForm.certificationLevel;
+    if (/senior clinical translator/i.test(subj)) {
+      inferredCertLevel = 'Senior Clinical Translator';
+    } else if (/sworn/i.test(subj)) {
+      inferredCertLevel = 'Sworn Medical Translator';
+    } else if (/interpreter|translator/i.test(subj)) {
+      inferredCertLevel = 'Certified Medical Interpreter (CMI)';
+    }
+
+    setAvatarUploadError(null);
+    setTransForm(prev => ({
+      ...prev,
+      fullName: empFullName || prev.fullName,
+      avatarUrl: emp.avatarUrl || prev.avatarUrl,
+      email: emp.email || prev.email,
+      phone: emp.phone || prev.phone,
+      certificationNumber: emp.licenseNumber?.trim() || prev.certificationNumber,
+      certificationLevel: inferredCertLevel,
+      languagePairs: inferredLanguagePairs,
+      status: emp.status === 'On Leave' ? 'On Leave' : 'Available'
+    }));
+  };
 
   useEffect(() => {
     if (!showTranslatorFormModal && !viewingTranslator) return;
@@ -216,11 +308,13 @@ export const DoctorsTranslators: React.FC = () => {
   const closeTranslatorFormModal = () => {
     setShowTranslatorFormModal(false);
     setEditingTranslator(null);
+    setSelectedHrEmployeeId('');
     setAvatarUploadError(null);
   };
 
   const openNewTranslatorModal = () => {
     setEditingTranslator(null);
+    setSelectedHrEmployeeId('');
     setAvatarUploadError(null);
     setTransForm({
       fullName: '',
@@ -228,11 +322,8 @@ export const DoctorsTranslators: React.FC = () => {
       certificationNumber: `CMI-SO-${new Date().getFullYear()}-${translators.length + 88}`,
       certificationLevel: 'Certified Medical Interpreter (CMI)',
       languagePairs: 'Somali <-> Turkish, Somali <-> English',
-      medicalDomains: 'Cardiology, Oncology, Radiology',
       email: '',
       phone: '+252 61 ',
-      ratePerWord: 0.08,
-      consultationRate: 45,
       completedTranslations: 0,
       status: 'Available'
     });
@@ -241,6 +332,12 @@ export const DoctorsTranslators: React.FC = () => {
 
   const openEditTranslatorModal = (trItem: MedicalTranslator) => {
     setEditingTranslator(trItem);
+    const matchedHr = sortedHrEmployees.find(emp =>
+      (trItem.hrEmployeeId && emp.id === trItem.hrEmployeeId) ||
+      (trItem.email && emp.email && emp.email.trim().toLowerCase() === trItem.email.trim().toLowerCase()) ||
+      (`${emp.firstName} ${emp.lastName}`.trim().toLowerCase() === getTransName(trItem).trim().toLowerCase())
+    );
+    setSelectedHrEmployeeId(matchedHr?.id || '');
     setAvatarUploadError(null);
     setTransForm({
       fullName: getTransName(trItem),
@@ -248,11 +345,8 @@ export const DoctorsTranslators: React.FC = () => {
       certificationNumber: getTransCert(trItem),
       certificationLevel: trItem.certificationLevel || 'Certified Medical Interpreter (CMI)',
       languagePairs: (trItem.languagePairs || []).join(', '),
-      medicalDomains: (trItem.medicalDomains || ['Cardiology', 'Oncology', 'Radiology']).join(', '),
       email: trItem.email || '',
       phone: trItem.phone || '',
-      ratePerWord: trItem.ratePerWord ?? 0.08,
-      consultationRate: trItem.consultationRate ?? trItem.ratePerConsult ?? 45,
       completedTranslations: trItem.completedTranslations ?? trItem.completedCases ?? 18,
       status: trItem.status || 'Available'
     });
@@ -274,13 +368,13 @@ export const DoctorsTranslators: React.FC = () => {
         certificationNumber: transForm.certificationNumber.trim(),
         certificationLevel: transForm.certificationLevel.trim(),
         languagePairs: transForm.languagePairs.split(',').map(s => s.trim()).filter(Boolean),
-        medicalDomains: transForm.medicalDomains.split(',').map(s => s.trim()).filter(Boolean),
         email: transForm.email.trim(),
         phone: transForm.phone.trim(),
-        ratePerWord: Number(transForm.ratePerWord) || 0,
-        consultationRate: Number(transForm.consultationRate) || 0,
+        ratePerWord: editingTranslator.ratePerWord ?? 0,
+        consultationRate: editingTranslator.consultationRate ?? editingTranslator.ratePerConsult ?? 0,
         completedTranslations: Number(transForm.completedTranslations) || 0,
-        status: transForm.status
+        status: transForm.status,
+        ...(selectedHrEmployeeId ? { hrEmployeeId: selectedHrEmployeeId } : {})
       };
       updateTranslator(updatedTr);
       if (viewingTranslator?.id === updatedTr.id) {
@@ -306,14 +400,14 @@ export const DoctorsTranslators: React.FC = () => {
         certificationNumber: transForm.certificationNumber.trim(),
         certificationLevel: transForm.certificationLevel.trim(),
         languagePairs: transForm.languagePairs.split(',').map(s => s.trim()).filter(Boolean),
-        medicalDomains: transForm.medicalDomains.split(',').map(s => s.trim()).filter(Boolean),
         email: transForm.email.trim(),
         phone: transForm.phone.trim(),
-        ratePerWord: Number(transForm.ratePerWord) || 0,
-        consultationRate: Number(transForm.consultationRate) || 0,
+        ratePerWord: 0,
+        consultationRate: 0,
         completedTranslations: Number(transForm.completedTranslations) || 0,
         status: transForm.status,
-        avatarUrl: resolvedAvatar
+        avatarUrl: resolvedAvatar,
+        ...(selectedHrEmployeeId ? { hrEmployeeId: selectedHrEmployeeId } : {})
       };
       addTranslator(newTr);
       closeTranslatorFormModal();
@@ -810,26 +904,18 @@ export const DoctorsTranslators: React.FC = () => {
                     ))}
                   </div>
 
-                  {/* Clinical Domains & Direct Contact */}
-                  <div className="mt-3 space-y-1 text-xs text-slate-500 dark:text-slate-400">
-                    <div className="truncate">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        {tr('Domains:', 'Qaybaha:', 'التخصصات:', 'ዘርፎች:')}
-                      </span>{' '}
-                      {(trItem.medicalDomains || ['Cardiology', 'Oncology', 'Radiology']).join(', ')}
-                    </div>
-                    <div className="flex items-center gap-3 truncate text-[11px]">
+                  {/* Direct Contact */}
+                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1 truncate">
+                      <Phone size={12} className="text-blue-500 shrink-0" />
+                      <span dir="ltr" className="tabular-nums font-medium text-slate-700 dark:text-slate-300">{trItem.phone || '—'}</span>
+                    </span>
+                    {trItem.email && (
                       <span className="inline-flex items-center gap-1 truncate">
-                        <Phone size={11} className="text-slate-400 shrink-0" />
-                        <span className="tabular-nums">{trItem.phone || '—'}</span>
+                        <Mail size={12} className="text-slate-400 shrink-0" />
+                        <span className="truncate">{trItem.email}</span>
                       </span>
-                      {trItem.email && (
-                        <span className="inline-flex items-center gap-1 truncate">
-                          <Mail size={11} className="text-slate-400 shrink-0" />
-                          <span className="truncate">{trItem.email}</span>
-                        </span>
-                      )}
-                    </div>
+                    )}
                   </div>
 
                   {/* Hairline-Divided 3-Metric Row */}
@@ -858,8 +944,9 @@ export const DoctorsTranslators: React.FC = () => {
                   className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
                   onClick={e => e.stopPropagation()}
                 >
-                  <span className="font-mono font-semibold text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
-                    {currSym}{trItem.consultationRate ?? trItem.ratePerConsult ?? 45}/consult · {currSym}{trItem.ratePerWord}/w
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                    <ShieldCheck size={13} className="text-purple-500 shrink-0" />
+                    <span className="truncate">{trCert}</span>
                   </span>
 
                   <div className="flex items-center gap-1.5">
@@ -932,7 +1019,6 @@ export const DoctorsTranslators: React.FC = () => {
                   <th className="py-3.5 px-4">{tr('Language Pairs', 'Lammaanaha Luuqadaha', 'أزواج اللغات', 'የቋንቋ ጥንዶች')}</th>
                   <th className="py-3.5 px-4">{tr('Status', 'Xaaladda', 'الحالة', 'ሁኔታ')}</th>
                   <th className="py-3.5 px-4 text-right">{tr('Cases', 'Kiisaska', 'الحالات', 'ጉዳዮች')}</th>
-                  <th className="py-3.5 px-4 text-right">{tr('Rates', 'Khidmadda', 'التعرفة', 'ተመን')}</th>
                   <th className="py-3.5 px-4 text-right">{tr('Actions', 'Ficilada', 'الإجراءات', 'እርምጃዎች')}</th>
                 </tr>
               </thead>
@@ -999,9 +1085,6 @@ export const DoctorsTranslators: React.FC = () => {
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">
                           {trPatients.length} {tr('active', 'hadda', 'نشط', 'ንቁ')}
                         </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
-                        {currSym}{trItem.consultationRate ?? trItem.ratePerConsult ?? 45} / {currSym}{trItem.ratePerWord}w
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
                         <div className="inline-flex items-center justify-end gap-1.5">
@@ -1071,6 +1154,14 @@ export const DoctorsTranslators: React.FC = () => {
         const trCert = getTransCert(viewingTranslator);
         const { trPatients, trAppointments, trReports, resolvedCases } = getTranslatorRecords(viewingTranslator);
         const statusStyle = getStatusStyle(viewingTranslator.status);
+        const completedCount = resolvedCases || (viewingTranslator.completedTranslations ?? viewingTranslator.completedCases ?? 18);
+        const telHref = toTelHref(viewingTranslator.phone);
+        const waHref = toWhatsappHref(viewingTranslator.phone);
+        const linkedHrStaff = sortedHrEmployees.find(emp =>
+          (viewingTranslator.hrEmployeeId && emp.id === viewingTranslator.hrEmployeeId) ||
+          (viewingTranslator.email && emp.email && emp.email.trim().toLowerCase() === viewingTranslator.email.trim().toLowerCase()) ||
+          (`${emp.firstName} ${emp.lastName}`.trim().toLowerCase() === trName.trim().toLowerCase())
+        );
 
         return (
           <div
@@ -1078,59 +1169,74 @@ export const DoctorsTranslators: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-label={trName}
-            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-hidden animate-in fade-in duration-150"
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6 overflow-hidden animate-in fade-in duration-150"
             onClick={() => setViewingTranslator(null)}
           >
             <div
-              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col relative"
+              className="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[94dvh] sm:max-h-[90vh] shadow-2xl flex flex-col overflow-hidden relative"
               onClick={e => e.stopPropagation()}
             >
-              {/* Top Executive Interpreter Banner */}
-              <div className="bg-slate-900 dark:bg-slate-950 text-white p-4 sm:p-6 rounded-t-2xl border-b border-slate-800">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 pr-10 sm:pr-0">
-                  <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
-                    <img
-                      src={viewingTranslator.avatarUrl || getInitialsAvatar(trName)}
-                      alt={trName}
-                      referrerPolicy="no-referrer"
-                      className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-purple-400/40 shadow-lg shrink-0"
-                    />
+              {/* Sticky Executive Interpreter Header */}
+              <div className="shrink-0 bg-slate-900 dark:bg-slate-950 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+                    <div className="relative shrink-0">
+                      <img
+                        src={viewingTranslator.avatarUrl || getInitialsAvatar(trName)}
+                        alt={trName}
+                        referrerPolicy="no-referrer"
+                        className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-purple-400/40 bg-slate-800 shadow-lg"
+                      />
+                      <span
+                        className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-slate-900 ${statusStyle.dot}`}
+                        title={formatStatusLabel(viewingTranslator.status)}
+                      />
+                    </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                         <span className="font-mono font-bold text-purple-300 tabular-nums">
                           {viewingTranslator.translatorCode}
                         </span>
                         <span aria-hidden="true" className="text-slate-600">·</span>
-                        <span className="font-mono font-semibold text-blue-300">{trCert}</span>
+                        <span className="font-mono text-blue-300">{trCert}</span>
                         <span aria-hidden="true" className="text-slate-600">·</span>
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
+                        <span className="inline-flex items-center gap-1.5 text-emerald-300">
                           <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
                           <span>{formatStatusLabel(viewingTranslator.status)}</span>
                         </span>
                       </div>
-                      <h3 className="text-xl sm:text-2xl font-black text-white mt-1 break-words">{trName}</h3>
-                      <p className="text-[11px] sm:text-xs text-slate-300 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <h3 className="text-lg sm:text-2xl font-black text-white mt-0.5 truncate tracking-tight">
+                        {trName}
+                      </h3>
+                      <p className="text-xs text-slate-300 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 truncate">
                         <span>{viewingTranslator.certificationLevel || 'Certified Medical Interpreter (CMI)'}</span>
-                        <span className="hidden sm:inline">·</span>
-                        <span className="font-mono text-purple-300 font-bold tabular-nums">
-                          {currSym}{viewingTranslator.consultationRate ?? viewingTranslator.ratePerConsult ?? 45}/consult · {currSym}{viewingTranslator.ratePerWord}/word
-                        </span>
+                        {linkedHrStaff && (
+                          <>
+                            <span aria-hidden="true" className="text-slate-600">·</span>
+                            <span className="inline-flex items-center gap-1 text-purple-300">
+                              <UserCheck size={12} />
+                              <span>{tr('HR Staff Linked', 'Shaqaale HR', 'مرتبط بـ HR', 'HR ሰራተኛ')}</span>
+                            </span>
+                          </>
+                        )}
                       </p>
                     </div>
                   </div>
+
                   <button
                     type="button"
                     onClick={() => setViewingTranslator(null)}
-                    className="absolute top-4 right-4 sm:relative sm:top-0 sm:right-0 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
-                    title={tr('Close', 'Xir', 'إغلاق', 'ዝጋ')}
+                    aria-label={tr('Close', 'Xir', 'إغلاق', 'ዝጋ')}
+                    title={tr('Close (Esc)', 'Xir (Esc)', 'إغلاق (Esc)', 'ዝጋ (Esc)')}
+                    className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
                   >
-                    <X size={18} className="sm:w-5 sm:h-5" />
+                    <X size={18} />
                   </button>
                 </div>
 
-                {/* Quick Status Switcher inside Dossier Modal */}
+                {/* Availability Quick Switcher */}
                 {perms.update && (
-                  <div className="mt-4 pt-3.5 border-t border-white/10 flex flex-wrap items-center gap-2">
+                  <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center gap-2">
                     <span className="text-[11px] font-semibold text-slate-400 mr-1">
                       {tr('Availability:', 'Xaaladda:', 'الحالة:', 'ሁኔታ:')}
                     </span>
@@ -1143,7 +1249,7 @@ export const DoctorsTranslators: React.FC = () => {
                           onClick={() => handleQuickStatusChange(viewingTranslator, st)}
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                             isCurrent
-                              ? 'bg-purple-600 text-white'
+                              ? 'bg-purple-600 text-white shadow-xs'
                               : 'bg-white/10 text-slate-300 hover:bg-white/20'
                           }`}
                         >
@@ -1155,117 +1261,203 @@ export const DoctorsTranslators: React.FC = () => {
                 )}
               </div>
 
-              {/* Body Content */}
-              <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
-                {/* SECTION 1: CERTIFICATION, LANGUAGE PAIRS, DOMAINS & CONTACT */}
-                <div>
-                  <h4 className="text-xs font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-3 flex items-center gap-2">
-                    <Languages size={15} />
-                    <span>
-                      {tr(
-                        '1. CMI Certification, Language Pairs, Clinical Domains & Contact',
-                        '1. Shahaadada CMI, Lammaanaha Luuqadaha & Xiriirka Turjubaanka',
-                        '1. الشهادة المهنية وأزواج اللغات والتواصل المباشر',
-                        '1. የCMI ማረጋገጫ፣ የቋንቋ ጥንዶች እና የመገኛ አድራሻ'
-                      )}
-                    </span>
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 text-xs">
-                    <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">
-                        {tr('CMI Certification', 'Shahaadada & Heerka', 'الشهادة المهنية', 'የCMI ማረጋገጫ')}
+              {/* Scrollable Executive Dossier Body */}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/70 dark:bg-slate-950/40">
+                {/* Single-Elevation 4-Metric KPI Strip */}
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+                    <div className="p-3.5 sm:p-4">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                        {tr('Assigned Patients', 'Bukaannada', 'المرضى المعيّنون', 'የተመደቡ ታካሚዎች')}
                       </div>
-                      <div className="font-mono font-bold text-slate-900 dark:text-white mt-1 text-xs sm:text-sm">{trCert}</div>
-                      <div className="text-purple-600 dark:text-purple-400 font-semibold mt-0.5 text-[11px] sm:text-xs truncate">
-                        {viewingTranslator.certificationLevel || 'Certified Medical Interpreter'}
+                      <div className="text-2xl font-black text-slate-900 dark:text-white mt-1 tabular-nums">
+                        {trPatients.length}
                       </div>
                     </div>
-
-                    <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">
-                        {tr('Language Pairs', 'Lammaanaha Luuqadaha', 'أزواج اللغات', 'የቋንቋ ጥንዶች')}
+                    <div className="p-3.5 sm:p-4">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                        {tr('Completed Cases', 'Kiis Turjumay', 'الحالات المكتملة', 'የተጠናቀቁ ጉዳዮች')}
                       </div>
-                      <div className="font-bold text-slate-900 dark:text-white mt-1 text-xs sm:text-sm">
-                        {(viewingTranslator.languagePairs || []).join(' · ')}
-                      </div>
-                    </div>
-
-                    <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">
-                        {tr('Medical Domains', 'Qaybaha Takhasuska', 'التخصصات الطبية', 'የህክምና ዘርፎች')}
-                      </div>
-                      <div className="font-bold text-slate-900 dark:text-white mt-1 text-xs sm:text-sm">
-                        {(viewingTranslator.medicalDomains || ['Cardiology', 'Oncology', 'Radiology']).join(', ')}
+                      <div className="text-2xl font-black text-purple-600 dark:text-purple-400 mt-1 tabular-nums">
+                        {completedCount}
                       </div>
                     </div>
-
-                    <div className="p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
-                      <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase">
-                        {tr('Direct Contact', 'Telefoonka & Email-ka', 'التواصل المباشر', 'ቀጥታ አድራሻ')}
+                    <div className="p-3.5 sm:p-4">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                        {tr('Live Consults', 'Ballamaha', 'الاستشارات المباشرة', 'ቀጥታ ምክክሮች')}
                       </div>
-                      <div className="font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-1.5 text-xs sm:text-sm tabular-nums">
-                        <Phone size={12} className="text-purple-500 shrink-0" />
-                        <span>{viewingTranslator.phone || '+252 61 000 0000'}</span>
+                      <div className="text-2xl font-black text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
+                        {trAppointments.length}
                       </div>
-                      <div className="text-slate-500 dark:text-slate-400 mt-0.5 truncate flex items-center gap-1 text-[11px] sm:text-xs">
-                        <Mail size={11} className="shrink-0" />
-                        <span className="truncate">{viewingTranslator.email || 'interpreter@medibridge.org'}</span>
+                    </div>
+                    <div className="p-3.5 sm:p-4">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                        {tr('Diagnostic Reports', 'Warbixinada', 'التقارير الطبية', 'የምርመራ ሪፖርቶች')}
+                      </div>
+                      <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+                        {trReports.length}
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* SECTION 2: INTERPRETING METRICS */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-xs">
-                  <div className="p-3 sm:p-4 rounded-xl bg-blue-500/10 border border-blue-500/20">
-                    <div className="text-[10px] sm:text-[11px] font-bold uppercase text-blue-600 dark:text-blue-400 truncate">
-                      {tr('Assigned Patients', 'Bukaannada', 'المرضى المعيّنون', 'የተመደቡ ታካሚዎች')}
+                {/* Section 1: Credentials, Languages & Direct Communication */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Credentials & Language Pairs Card */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                        <Award size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr('Credentials & Language Pairs', 'Shahaadada & Luuqadaha', 'الشهادة وأزواج اللغات', 'ማረጋገጫ እና የቋንቋ ጥንዶች')}
+                      </h4>
                     </div>
-                    <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1 tabular-nums">
+
+                    <dl className="space-y-3 text-xs">
+                      <div className="flex items-start justify-between gap-3">
+                        <dt className="text-slate-500 dark:text-slate-400 shrink-0">
+                          {tr('CMI License', 'Lambarka CMI', 'رقم الرخصة', 'የCMI ፈቃድ')}
+                        </dt>
+                        <dd className="font-mono font-bold text-slate-900 dark:text-white text-right">
+                          {trCert}
+                        </dd>
+                      </div>
+                      <div className="flex items-start justify-between gap-3">
+                        <dt className="text-slate-500 dark:text-slate-400 shrink-0">
+                          {tr('Certification', 'Heerka', 'التصنيف', 'ደረጃ')}
+                        </dt>
+                        <dd className="font-semibold text-purple-600 dark:text-purple-400 text-right">
+                          {viewingTranslator.certificationLevel || 'Certified Medical Interpreter (CMI)'}
+                        </dd>
+                      </div>
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <dt className="text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
+                          <Languages size={13} className="text-purple-500 shrink-0" />
+                          <span>{tr('Certified Language Pairs', 'Lammaanaha Luuqadaha', 'أزواج اللغات المعتمدة', 'የተረጋገጡ የቋንቋ ጥንዶች')}</span>
+                        </dt>
+                        <dd className="flex flex-wrap gap-1.5">
+                          {(viewingTranslator.languagePairs || []).length > 0 ? (
+                            (viewingTranslator.languagePairs || []).map((lp, idx) => (
+                              <span
+                                key={idx}
+                                className="px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20 text-xs font-semibold"
+                              >
+                                {lp}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
+                  </section>
+
+                  {/* Direct Communication Card */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <Phone size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr('Direct Contact & Dispatch', 'Xiriirka Tooska ah', 'التواصل المباشر', 'ቀጥታ መገኛ አድራሻ')}
+                      </h4>
+                    </div>
+
+                    <div className="space-y-3 text-xs">
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            {tr('Phone / Call', 'Telefoonka (Wac)', 'الهاتف', 'ስልክ')}
+                          </div>
+                          {telHref ? (
+                            <a
+                              href={telHref}
+                              dir="ltr"
+                              className="mt-0.5 inline-flex items-center gap-1.5 font-mono font-bold text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                            >
+                              <Phone size={13} className="shrink-0" />
+                              <span>{viewingTranslator.phone}</span>
+                            </a>
+                          ) : (
+                            <div dir="ltr" className="mt-0.5 font-mono font-bold text-sm text-slate-900 dark:text-white">
+                              {viewingTranslator.phone || '—'}
+                            </div>
+                          )}
+                        </div>
+                        {waHref && (
+                          <a
+                            href={waHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 hover:bg-emerald-500/20 text-xs font-semibold transition-colors shrink-0"
+                          >
+                            <MessageCircle size={13} />
+                            <span>WhatsApp</span>
+                            <ArrowUpRight size={12} />
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          {tr('Official Email', 'Email-ka Rasmiga ah', 'البريد الرسمي', 'ኦፊሴላዊ ኢሜይል')}
+                        </div>
+                        {viewingTranslator.email ? (
+                          <a
+                            href={`mailto:${viewingTranslator.email}`}
+                            className="mt-0.5 inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100 hover:text-purple-600 dark:hover:text-purple-400 hover:underline truncate max-w-full"
+                          >
+                            <Mail size={13} className="text-slate-400 shrink-0" />
+                            <span className="truncate">{viewingTranslator.email}</span>
+                          </a>
+                        ) : (
+                          <div className="mt-0.5 text-slate-400">—</div>
+                        )}
+                      </div>
+
+                      {linkedHrStaff && (
+                        <div className="p-3 rounded-xl bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-800/50 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 flex items-center gap-1">
+                              <Briefcase size={11} />
+                              <span>{tr('HR Employment Profile', 'Xogta Shaqaalaha HR', 'ملف الموارد البشرية', 'የHR ሰራተኛ መረጃ')}</span>
+                            </div>
+                            <div className="font-semibold text-slate-900 dark:text-white mt-0.5 truncate">
+                              {linkedHrStaff.subject || linkedHrStaff.program}
+                            </div>
+                          </div>
+                          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
+                            {linkedHrStaff.status}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                </div>
+
+                {/* Section 2: Assigned Patients */}
+                <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3.5">
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <Users size={15} className="text-purple-600 dark:text-purple-400 shrink-0" />
+                      <span>
+                        {tr(
+                          'Assigned Patients & Active Referrals',
+                          'Bukaannada & Kiisaska Ku Xiran',
+                          'المرضى والحالات المسندة',
+                          'የተመደቡ ታካሚዎች እና ጉዳዮች'
+                        )}
+                      </span>
+                    </h4>
+                    <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400 tabular-nums">
                       {trPatients.length}
-                    </div>
-                  </div>
-                  <div className="p-3 sm:p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
-                    <div className="text-[10px] sm:text-[11px] font-bold uppercase text-purple-600 dark:text-purple-400 truncate">
-                      {tr('Completed Cases', 'Kiis Turjumay', 'الحالات المكتملة', 'የተጠናቀቁ ጉዳዮች')}
-                    </div>
-                    <div className="text-xl sm:text-2xl font-black text-purple-600 dark:text-purple-400 mt-1 tabular-nums">
-                      {resolvedCases || (viewingTranslator.completedTranslations ?? viewingTranslator.completedCases ?? 18)}
-                    </div>
-                  </div>
-                  <div className="p-3 sm:p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
-                    <div className="text-[10px] sm:text-[11px] font-bold uppercase text-indigo-600 dark:text-indigo-400 truncate">
-                      {tr('Live Consults', 'Ballamaha', 'الاستشارات المباشرة', 'ቀጥታ ምክክሮች')}
-                    </div>
-                    <div className="text-xl sm:text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
-                      {trAppointments.length}
-                    </div>
-                  </div>
-                  <div className="p-3 sm:p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                    <div className="text-[10px] sm:text-[11px] font-bold uppercase text-emerald-600 dark:text-emerald-400 truncate">
-                      {tr('Diagnostic Reports', 'Warbixinada', 'التقارير الطبية', 'የምርመራ ሪፖርቶች')}
-                    </div>
-                    <div className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
-                      {trReports.length}
-                    </div>
-                  </div>
-                </div>
-
-                {/* SECTION 3: ASSIGNED PATIENTS */}
-                <div>
-                  <h4 className="text-xs font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-3 flex items-center gap-2">
-                    <Users size={15} />
-                    <span>
-                      {tr(
-                        '2. Assigned Patients & Medical Cases Interpreted',
-                        '2. Bukaannada & Kiisaska Uu Turjumayo ama Xalliyay',
-                        '2. المرضى والحالات الطبية المسندة',
-                        '2. የተመደቡ ታካሚዎች እና የህክምና ጉዳዮች'
-                      )}
                     </span>
-                  </h4>
+                  </div>
+
                   {trPatients.length === 0 ? (
-                    <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-center text-xs text-slate-400">
+                    <div className="p-6 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
                       {tr(
                         'No patients currently assigned to this medical interpreter.',
                         'Weli bukaan toos ah looma qoondeyn turjubaankan.',
@@ -1274,31 +1466,33 @@ export const DoctorsTranslators: React.FC = () => {
                       )}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3 text-xs">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                       {trPatients.map(pat => (
                         <div
                           key={pat.id}
-                          className="p-3 sm:p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 flex items-start justify-between gap-2.5 sm:gap-3"
+                          className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 flex items-start justify-between gap-3"
                         >
-                          <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
+                          <div className="flex items-start gap-3 min-w-0">
                             <img
                               src={pat.avatarUrl || getInitialsAvatar(getPatName(pat))}
                               alt={getPatName(pat)}
                               referrerPolicy="no-referrer"
-                              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                              className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                             />
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm truncate">{getPatName(pat)}</div>
-                              <div className="font-mono text-[10px] sm:text-[11px] text-purple-600 dark:text-purple-400 truncate">
+                              <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm truncate">
+                                {getPatName(pat)}
+                              </div>
+                              <div className="font-mono text-[11px] text-purple-600 dark:text-purple-400 truncate">
                                 {pat.patientCode} · {pat.requiredLanguagePair || pat.languagePairRequired || 'Somali <-> Turkish'}
                               </div>
-                              <div className="text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-1 text-[11px] sm:text-xs">
-                                <strong>{tr('Case:', 'Kiiska:', 'الحالة:', 'ጉዳይ:')}</strong> {pat.chiefComplaint || pat.primaryCondition}
+                              <div className="text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-1 text-[11px]">
+                                {pat.chiefComplaint || pat.primaryCondition}
                               </div>
                             </div>
                           </div>
                           <span
-                            className={`px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-bold shrink-0 ${
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${
                               pat.caseStatus === 'Completed'
                                 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                                 : 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
@@ -1310,23 +1504,29 @@ export const DoctorsTranslators: React.FC = () => {
                       ))}
                     </div>
                   )}
-                </div>
+                </section>
 
-                {/* SECTION 4: INTERPRETED CONSULTATIONS & DIAGNOSTIC DOSSIERS */}
-                <div>
-                  <h4 className="text-xs font-black uppercase tracking-wider text-purple-600 dark:text-purple-400 mb-3 flex items-center gap-2">
-                    <FileText size={15} />
-                    <span>
-                      {tr(
-                        '3. Live Consultations Interpreted & Clinical Reports',
-                        '3. Ballamaha La Turjumay & Warbixinada Shaybaarka',
-                        '3. الاستشارات المباشرة والتقارير الطبية المترجمة',
-                        '3. የተተረጎሙ ቀጥታ ምክክሮች እና የምርመራ ሪፖርቶች'
-                      )}
+                {/* Section 3: Consultations & Translated Diagnostic Reports */}
+                <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3.5">
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <FileText size={15} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                      <span>
+                        {tr(
+                          'Live Consultations & Translated Reports',
+                          'Ballamaha Tooska ah & Warbixinada Shaybaarka',
+                          'الاستشارات المباشرة والتقارير الطبية المترجمة',
+                          'ቀጥታ ምክክሮች እና የተተረጎሙ ሪፖርቶች'
+                        )}
+                      </span>
+                    </h4>
+                    <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+                      {trAppointments.length + trReports.length}
                     </span>
-                  </h4>
+                  </div>
+
                   {trAppointments.length === 0 && trReports.length === 0 ? (
-                    <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-center text-xs text-slate-400">
+                    <div className="p-6 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
                       {tr(
                         'No live consultations or translated diagnostic dossiers logged yet.',
                         'Majiraan ballamo ama warbixino shaybaar oo ku diiwaangashan turjubaankan.',
@@ -1335,20 +1535,21 @@ export const DoctorsTranslators: React.FC = () => {
                       )}
                     </div>
                   ) : (
-                    <div className="space-y-2 sm:space-y-2.5 text-xs">
+                    <div className="space-y-2.5 text-xs">
                       {trAppointments.map(apt => (
                         <div
                           key={apt.id}
-                          className="p-3 sm:p-3.5 rounded-xl bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                          className="p-3.5 rounded-xl bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                         >
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                              <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 text-[11px] sm:text-xs">{apt.appointmentCode}</span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 text-[11px]">{apt.appointmentCode}</span>
                               <span className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">{apt.patientName}</span>
-                              <span className="text-slate-500 text-[11px] sm:text-xs">with {apt.doctorName}</span>
+                              <span className="text-slate-500 text-[11px]">with {apt.doctorName}</span>
                             </div>
-                            <div className="text-slate-600 dark:text-slate-300 mt-0.5 text-[11px] sm:text-xs">
-                              {apt.date} ({apt.time}) · {apt.type} · {apt.roomOrLink}
+                            <div className="text-slate-600 dark:text-slate-300 mt-1 flex items-center gap-1.5 text-[11px]">
+                              <Calendar size={11} className="text-slate-400 shrink-0" />
+                              <span>{apt.date} ({apt.time}) · {apt.type} · {apt.roomOrLink}</span>
                             </div>
                           </div>
                           <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 shrink-0 self-start sm:self-center">
@@ -1360,15 +1561,15 @@ export const DoctorsTranslators: React.FC = () => {
                       {trReports.map(rep => (
                         <div
                           key={rep.id}
-                          className="p-3 sm:p-3.5 rounded-xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                          className="p-3.5 rounded-xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                         >
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                              <span className="font-mono font-bold text-purple-600 dark:text-purple-400 text-[11px] sm:text-xs">{rep.reportCode}</span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono font-bold text-purple-600 dark:text-purple-400 text-[11px]">{rep.reportCode}</span>
                               <span className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">{rep.patientName}</span>
-                              <span className="text-slate-500 text-[11px] sm:text-xs">— {rep.testTitle}</span>
+                              <span className="text-slate-500 text-[11px]">— {rep.testTitle}</span>
                             </div>
-                            <div className="text-slate-600 dark:text-slate-300 mt-0.5 text-[11px] sm:text-xs line-clamp-2">
+                            <div className="text-slate-600 dark:text-slate-300 mt-1 text-[11px] line-clamp-2">
                               <strong>{tr('Summary:', 'Nuxurka:', 'الملخص:', 'ማጠቃለያ:')}</strong>{' '}
                               {getReportTranslated(rep) || rep.conclusionDiagnosis}
                             </div>
@@ -1380,12 +1581,12 @@ export const DoctorsTranslators: React.FC = () => {
                       ))}
                     </div>
                   )}
-                </div>
+                </section>
               </div>
 
-              {/* Modal Footer */}
-              <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-50 dark:bg-slate-800/50 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                <div className="text-[11px] sm:text-xs text-slate-500 font-mono truncate">
+              {/* Sticky Modal Footer */}
+              <div className="shrink-0 px-5 py-3.5 sm:px-7 sm:py-4 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div className="text-xs text-slate-500 dark:text-slate-400 font-mono truncate">
                   {viewingTranslator.translatorCode} · {trCert}
                 </div>
                 <div className="flex items-center justify-end gap-2">
@@ -1397,7 +1598,7 @@ export const DoctorsTranslators: React.FC = () => {
                         setViewingTranslator(null);
                         openEditTranslatorModal(t);
                       }}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 border border-amber-500/20 transition-colors cursor-pointer flex-1 sm:flex-none"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 border border-amber-500/20 transition-colors cursor-pointer flex-1 sm:flex-none"
                     >
                       <Edit3 size={14} />
                       <span>{tr('Edit Profile', 'Wax ka beddel', 'تعديل الملف', 'መገለጫ አርትዕ')}</span>
@@ -1406,7 +1607,7 @@ export const DoctorsTranslators: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setViewingTranslator(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors cursor-pointer flex-1 sm:flex-none"
+                    className="min-h-[40px] px-5 py-2 rounded-xl text-xs font-bold bg-slate-900 dark:bg-slate-800 text-white hover:bg-slate-800 dark:hover:bg-slate-700 transition-colors cursor-pointer flex-1 sm:flex-none"
                   >
                     {tr('Close', 'Xir', 'إغلاق', 'ዝጋ')}
                   </button>
@@ -1480,6 +1681,108 @@ export const DoctorsTranslators: React.FC = () => {
               {/* Scrollable Form Body */}
               <form onSubmit={handleSaveTranslator} className="flex-1 min-h-0 flex flex-col overflow-hidden">
                 <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/70 dark:bg-slate-950/40">
+                  {/* HR Employee Quick-Select Dropdown */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-purple-200/80 dark:border-purple-800/60 p-4 sm:p-5 space-y-3 shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                          <UserCheck size={15} />
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                            {tr(
+                              'Select Employee from HR Registry',
+                              'Ka Soo Dooro Shaqaalaha HR-ka',
+                              'اختر موظفاً من سجل الموارد البشرية',
+                              'ከHR ሰራተኞች መዝገብ ይምረጡ'
+                            )}
+                          </h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {tr(
+                              'Choose a registered HR staff member to auto-fill name, phone, email, and credentials.',
+                              'Si fudud uga soo dooro shaqaalaha ku diiwaangashan HR-ka si xogtooda loogu buuxiyo foomka.',
+                              'اختر موظفاً مسجلاً لتعبئة الاسم والهاتف والبريد تلقائياً.',
+                              'ስም፣ ስልክ እና ኢሜይል በራስ-ሰር ለመሙላት የHR ሰራተኛ ይምረጡ።'
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      {selectedHrEmployeeId && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedHrEmployeeId('')}
+                          className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white underline cursor-pointer"
+                        >
+                          {tr('Clear selection', 'Ka saar doorashada', 'مسح الاختيار', 'ምርጫን አጽዳ')}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="relative">
+                      <select
+                        value={selectedHrEmployeeId}
+                        onChange={e => handleSelectHrEmployee(e.target.value)}
+                        aria-label={tr('Select Employee from HR Registry', 'Ka Soo Dooro Shaqaalaha HR-ka', 'اختر موظفاً من سجل الموارد البشرية', 'ከHR ሰራተኞች ይምረጡ')}
+                        className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-purple-200 dark:border-purple-800/70 bg-purple-50/40 dark:bg-slate-800 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer"
+                      >
+                        <option value="">
+                          {sortedHrEmployees.length > 0
+                            ? tr(
+                                '-- Select an HR employee (or enter manually below) --',
+                                '-- Ka dooro shaqaalaha HR-ka (ama gacanta ku qor hoos) --',
+                                '-- اختر موظفاً من HR (أو أدخل البيانات يدوياً أدناه) --',
+                                '-- ከHR ሰራተኛ ይምረጡ (ወይም ከታች በእጅ ያስገቡ) --'
+                              )
+                            : tr(
+                                'No employees registered on HR page yet',
+                                'Weli shaqaale lagama diiwaangelin bogga HR-ka',
+                                'لا يوجد موظفون مسجلون في الموارد البشرية بعد',
+                                'በHR ገጽ ላይ የተመዘገበ ሰራተኛ የለም'
+                              )}
+                        </option>
+                        {sortedHrEmployees.map(emp => {
+                          const empFullName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.email;
+                          const roleLabel = emp.subject || emp.program || emp.faculty || 'Staff';
+                          const alreadyReg = isEmployeeAlreadyRegistered(emp);
+                          const statusTag = emp.status === 'On Leave'
+                            ? tr('On Leave', 'Fasax', 'إجازة', 'በፈቃድ')
+                            : emp.status === 'Terminated'
+                              ? tr('Terminated', 'Ka Tagay', 'منتهي', 'የተቋረጠ')
+                              : tr('Active', 'Shaqeeya', 'نشط', 'ንቁ');
+                          return (
+                            <option key={emp.id} value={emp.id}>
+                              {empFullName} — {roleLabel} ({statusTag}){alreadyReg ? ` • [${tr('Registered', 'Diiwaangashan', 'مسجل', 'ተመዝግቧል')}]` : ''}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+
+                    {selectedHrEmployee && (
+                      <div className="rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/70 dark:border-purple-800/50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <img
+                            src={selectedHrEmployee.avatarUrl || getInitialsAvatar(`${selectedHrEmployee.firstName} ${selectedHrEmployee.lastName}`)}
+                            alt={`${selectedHrEmployee.firstName} ${selectedHrEmployee.lastName}`}
+                            className="w-8 h-8 rounded-lg object-cover border border-purple-200 dark:border-purple-800 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 dark:text-white truncate">
+                              {selectedHrEmployee.firstName} {selectedHrEmployee.lastName}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {selectedHrEmployee.subject || selectedHrEmployee.program} · <span dir="ltr">{selectedHrEmployee.phone}</span> · {selectedHrEmployee.email}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                          <Check size={13} />
+                          <span>{tr('Auto-filled from HR', 'Xogta HR waa la soo buuxiyay', 'تمت التعبئة من HR', 'ከHR ተሞልቷል')}</span>
+                        </span>
+                      </div>
+                    )}
+                  </section>
+
                   {/* Section 1: Profile Photo Upload & Identity */}
                   <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
                     <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -1648,7 +1951,7 @@ export const DoctorsTranslators: React.FC = () => {
                     </div>
                   </section>
 
-                  {/* Section 2: Languages, Medical Domains & Contact */}
+                  {/* Section 2: Languages & Contact */}
                   <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
                     <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                       <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
@@ -1656,12 +1959,12 @@ export const DoctorsTranslators: React.FC = () => {
                       </div>
                       <div>
                         <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                          {tr('2. Languages, Clinical Domains & Contact', '2. Luuqadaha, Qaybaha Caafimaadka & Xiriirka', '2. اللغات والتخصصات الطبية والتواصل', '2. ቋንቋዎች፣ የህክምና ዘርፎች እና አድራሻ')}
+                          {tr('2. Languages & Contact Information', '2. Luuqadaha & Xiriirka', '2. اللغات ومعلومات التواصل', '2. ቋንቋዎች እና የመገኛ አድራሻ')}
                         </h4>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
                           {tr('Language Pairs (comma-separated)', 'Lammaanaha Luuqadaha (ku kala saar hakad)', 'أزواج اللغات (مفصولة بفاصلة)', 'የቋንቋ ጥንዶች (በኮማ የተለዩ)')}
@@ -1677,27 +1980,15 @@ export const DoctorsTranslators: React.FC = () => {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('Specialized Medical Domains', 'Qaybaha Caafimaadka (Medical Domains)', 'التخصصات الطبية', 'የህክምና ዘርፎች')}
-                        </label>
-                        <input
-                          type="text"
-                          value={transForm.medicalDomains}
-                          onChange={e => setTransForm({ ...transForm, medicalDomains: e.target.value })}
-                          placeholder="Cardiology, Oncology, Radiology"
-                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
                           {tr('Phone Number', 'Telefoonka', 'رقم الهاتف', 'ስልክ ቁጥር')}
                         </label>
                         <input
-                          type="text"
+                          type="tel"
+                          dir="ltr"
                           value={transForm.phone}
                           onChange={e => setTransForm({ ...transForm, phone: e.target.value })}
                           placeholder="+252 61 ..."
-                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
                         />
                       </div>
 
@@ -1716,7 +2007,7 @@ export const DoctorsTranslators: React.FC = () => {
                     </div>
                   </section>
 
-                  {/* Section 3: Compensation Rates & Availability */}
+                  {/* Section 3: Case Experience & Availability */}
                   <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
                     <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                       <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
@@ -1724,39 +2015,12 @@ export const DoctorsTranslators: React.FC = () => {
                       </div>
                       <div>
                         <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                          {tr('3. Rates, Case Experience & Availability', '3. Khidmadda, Kiisaska & Xaaladda', '3. التعرفة المالية والحالة', '3. የክፍያ ተመን እና ሁኔታ')}
+                          {tr('3. Case Experience & Availability', '3. Waayo-aragnimada Kiisaska & Xaaladda', '3. الخبرة والحالة الوظيفية', '3. የጉዳይ ልምድ እና ሁኔታ')}
                         </h4>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr(`Consult Rate (${currSym})`, `Khidmadda Ballanta (${currSym})`, `رسوم الاستشارة (${currSym})`, `የምክክር ክፍያ (${currSym})`)}
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={transForm.consultationRate}
-                          onChange={e => setTransForm({ ...transForm, consultationRate: Number(e.target.value) })}
-                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr(`Rate / Word (${currSym})`, `Qiimaha Ereyga (${currSym})`, `السعر / كلمة (${currSym})`, `ክፍያ / ቃል (${currSym})`)}
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          step="0.01"
-                          value={transForm.ratePerWord}
-                          onChange={e => setTransForm({ ...transForm, ratePerWord: Number(e.target.value) })}
-                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                        />
-                      </div>
-
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
                           {tr('Completed Cases', 'Kiisaska La Turjumay', 'الحالات المكتملة', 'የተጠናቀቁ ጉዳዮች')}
