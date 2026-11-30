@@ -17,7 +17,7 @@ import {
   Image as ImageIcon, Mail, Phone, Paperclip, ShieldAlert, FileCheck2, Award
 } from 'lucide-react';
 import { 
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell 
+  Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell 
 } from 'recharts';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -25,7 +25,6 @@ import autoTable from 'jspdf-autotable';
 type HRTab = 'Dashboard' | 'Employees' | 'Attendance' | 'Leave Management' | 'Recruitment' | 'Payroll';
 
 const PIE_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
-const DEPT_COLORS = ['#6366f1', '#3b82f6', '#10b981', '#8b5cf6', '#f59e0b', '#06b6d4', '#ec4899'];
 
 export const HR = () => {
   const { 
@@ -349,6 +348,7 @@ export const HR = () => {
   const [viewingVacancyDetail, setViewingVacancyDetail] = useState<JobVacancy | null>(null);
 
   // Attendance State
+  const [overviewAttendanceFilter, setOverviewAttendanceFilter] = useState<'All' | 'On Shift' | 'Today' | 'Alerts'>('All');
   const [attendanceSearchQuery, setAttendanceSearchQuery] = useState('');
   const [attendanceStatusFilter, setAttendanceStatusFilter] = useState<'All' | StaffAttendanceRecord['status']>('All');
   const [attendanceDeptFilter, setAttendanceDeptFilter] = useState('All');
@@ -474,26 +474,6 @@ export const HR = () => {
       }))
       .sort((a, b) => b.value - a.value);
   }, [leaveRequests, currentLang]);
-
-  const deptDistribution = useMemo(() => {
-    const map: Record<string, { name: string; count: number; activeCount: number; payroll: number }> = {};
-    const total = instructors.length || 1;
-    instructors.forEach(i => { 
-      const translated = getLocalizedDepartment(i.faculty);
-      if (!map[translated]) map[translated] = { name: translated, count: 0, activeCount: 0, payroll: 0 };
-      map[translated].count += 1;
-      if (i.status === 'Active') {
-        map[translated].activeCount += 1;
-        map[translated].payroll += Number(i.salary || 0);
-      }
-    });
-    return Object.values(map)
-      .map(item => ({
-        ...item,
-        sharePct: instructors.length > 0 ? Math.round((item.count / total) * 1000) / 10 : 0
-      }))
-      .sort((a, b) => b.count - a.count);
-  }, [instructors, currentLang]);
 
   const filteredLeaveRequests = useMemo(() => {
     return leaveRequests.filter(leave => {
@@ -1421,11 +1401,7 @@ export const HR = () => {
                         {canWriteCurrent && (
                            <button
                               type="button"
-                              onClick={() => {
-                                 setEditingStaffId(null);
-                                 setStaffFormData({ firstName: '', lastName: '', email: '', faculty: faculties[0]?.name || 'Cardiology', subject: 'Specialist Doctor', salary: 3500, status: 'Active', phone: '', program: 'Clinical Care', avatarUrl: '' });
-                                 setIsStaffModalOpen(true);
-                              }}
+                              onClick={handleOpenAddStaff}
                               className="h-10 px-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold text-xs tracking-wide transition-all active:scale-95 flex items-center justify-center gap-2 shadow-sm shadow-indigo-950/40 cursor-pointer whitespace-nowrap"
                            >
                               <UserPlus size={15} className="shrink-0" />
@@ -1739,130 +1715,289 @@ export const HR = () => {
 
                </div>
 
-               {/* 4. Analytics & Department Breakdown Section */}
+               {/* 4. Attendance Overview & Leave Analytics Section */}
                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-                  {/* Dept Distribution */}
-                  <div className="bg-white dark:bg-slate-800/95 p-5 sm:p-7 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4">
-                     <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                           <div className="flex items-center gap-2 mb-1">
-                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                                 <TrendingUp size={11} />
-                                 {tr('Workforce Allocation', 'Qaybinta Shaqaalaha', 'توزيع الكوادر', 'የሰራተኞች ስርጭት')}
-                              </span>
-                           </div>
-                           <h3 className="text-base sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
-                              {t('staffByDepartment')}
-                           </h3>
-                           <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                              {tr('Active specialists & staff distribution across clinical units', 'Kala qaybsanaanta dhakhaatiirta iyo shaqaalaha waaxyaha caafimaadka', 'توزيع الأطباء والكوادر حسب الأقسام الطبية', 'በየክፍሉ ያሉ ስፔሻሊስቶችና ሰራተኞች ስርጭት')}
-                           </p>
-                        </div>
-                        <div className="p-2.5 sm:p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/50 shrink-0">
-                           <Building2 size={20} />
-                        </div>
-                     </div>
+                  {/* Staff Attendance & Live Shift Roster Overview */}
+                  {(() => {
+                     const todayStr = new Date().toISOString().split('T')[0];
+                     const overviewAttendanceRecords = [...staffAttendance]
+                        .filter(rec => {
+                           if (overviewAttendanceFilter === 'On Shift') return rec.status === 'On Shift';
+                           if (overviewAttendanceFilter === 'Today') return rec.date === todayStr;
+                           if (overviewAttendanceFilter === 'Alerts') return rec.status === 'Late' || rec.status === 'Absent';
+                           return true;
+                        })
+                        .sort((a, b) => new Date(b.checkInTime || b.date).getTime() - new Date(a.checkInTime || a.date).getTime());
 
-                     {/* Inline Executive Summary Strip */}
-                     <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-700/60">
-                        <div className="flex items-center gap-4 min-w-0">
-                           <div>
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                                 {tr('Total Headcount', 'Wadarta Shaqaalaha', 'إجمالي الكادر', 'ጠቅላላ ሰራተኞች')}
-                              </span>
-                              <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white tabular-nums">
-                                 {stats.totalStaff} <span className="text-xs font-bold text-slate-400">({stats.activeCount} {tr('Active', 'Firfircoon', 'نشط', 'ንቁ')})</span>
-                              </span>
-                           </div>
-                           {deptDistribution[0] && (
-                              <>
-                                 <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
+                     const getAttendanceBadgeTokens = (status: StaffAttendanceRecord['status']) => {
+                        switch (status) {
+                           case 'On Shift':
+                              return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60';
+                           case 'Completed':
+                           case 'Present':
+                              return 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border-blue-200/80 dark:border-blue-800/60';
+                           case 'Late':
+                              return 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60';
+                           case 'Absent':
+                              return 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/60';
+                           default:
+                              return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+                        }
+                     };
+
+                     return (
+                        <div className="bg-white dark:bg-slate-800/95 p-5 sm:p-7 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4">
+                           <div className="space-y-4">
+                              {/* Header */}
+                              <div className="flex items-start justify-between gap-3">
                                  <div className="min-w-0">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                                       {tr('Largest Unit', 'Waaxda Ugu Badan', 'أكبر قسم', 'ትልቁ ክፍል')}
-                                    </span>
-                                    <div className="flex items-center gap-1.5">
-                                       <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate max-w-[130px]">
-                                          {deptDistribution[0].name}
+                                    <p className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 tracking-wide mb-0.5">
+                                       {tr('Workforce Attendance', 'Diiwaanka Joogitaanka Shaqaalaha', 'متابعة الحضور والانصراف', 'የሰራተኞች ክትትል')}
+                                    </p>
+                                    <h3 className="text-base sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                                       {tr('Attendance & Live Shift Roster', 'Joogitaanka & Shift-yada Shaqaalaha', 'الحضور والورديات المباشرة', 'የክትትል እና የፈረቃ ሁኔታ')}
+                                    </h3>
+                                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                                       {tr(
+                                          'Active staff on duty, today check-ins, and shift logs',
+                                          'Shaqaalaha shaqada ku jira, soo-gelitaanka maanta, iyo diiwaanka shift-yada',
+                                          'الموظفون في الخدمة حالياً وسجلات الحضور اليومي',
+                                          'አሁን በስራ ላይ ያሉ ሰራተኞች እና የዛሬ መዝገቦች'
+                                       )}
+                                    </p>
+                                 </div>
+                                 <div className="flex items-center gap-2 shrink-0">
+                                    {allowedHRTabs.includes('Attendance') && (
+                                       <button
+                                          type="button"
+                                          onClick={() => setActiveTab('Attendance')}
+                                          className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                                       >
+                                          <span>{tr('View All', 'Eeg Dhammaan', 'عرض الكل', 'ሁሉንም ይመልከቱ')}</span>
+                                          <ChevronDown size={12} className={isRTL ? 'rotate-90' : '-rotate-90'} />
+                                       </button>
+                                    )}
+                                    <div className="p-2.5 sm:p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50 shrink-0">
+                                       <Timer size={20} />
+                                    </div>
+                                 </div>
+                              </div>
+
+                              {/* Executive Summary Strip */}
+                              <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-700/60">
+                                 <div className="flex flex-wrap items-center gap-4 min-w-0">
+                                    <div>
+                                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                                          {tr('On Shift', 'Hadda Shaqaynaya', 'على رأس العمل', 'በፈረቃ ላይ')}
                                        </span>
-                                       <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 tabular-nums">
-                                          {deptDistribution[0].sharePct}%
+                                       <span className="text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                          {attendanceStats.onShift}
+                                       </span>
+                                    </div>
+                                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
+                                    <div>
+                                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                                          {tr('Today Verified', 'Maanta Sax ah', 'مكتمل اليوم', 'ዛሬ የተረጋገጠ')}
+                                       </span>
+                                       <span className="text-sm sm:text-base font-black text-blue-600 dark:text-blue-400 tabular-nums">
+                                          {attendanceStats.completedOrPresentToday}
+                                       </span>
+                                    </div>
+                                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
+                                    <div>
+                                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                                          {tr('Late / Absent', 'Daahay / Maqan', 'تأخر / غياب', 'መዘግየት / መቅረት')}
+                                       </span>
+                                       <span className="text-sm sm:text-base font-black text-amber-600 dark:text-amber-400 tabular-nums">
+                                          {attendanceStats.lateOrAbsent}
                                        </span>
                                     </div>
                                  </div>
-                              </>
-                           )}
-                        </div>
-                        <span className="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300 shrink-0">
-                           {deptDistribution.length} {tr('Depts', 'Waaxood', 'أقسام', 'ክፍሎች')}
-                        </span>
-                     </div>
 
-                     {deptDistribution.length > 0 ? (
-                        <div className="h-[270px] sm:h-[310px] w-full" dir="ltr">
-                           <ResponsiveContainer width="100%" height="100%">
-                              <BarChart data={deptDistribution} layout="vertical" margin={{ top: 4, right: 20, left: 4, bottom: 0 }}>
-                                 <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={true} stroke="#94a3b8" strokeOpacity={0.18} />
-                                 <XAxis 
-                                    type="number" 
-                                    allowDecimals={false}
-                                    stroke="#94a3b8"
-                                    axisLine={false}
-                                    tickLine={false}
-                                    tick={{ fontSize: 11, fontWeight: 700, fill: '#94a3b8' }}
-                                 />
-                                 <YAxis 
-                                    dataKey="name" 
-                                    type="category" 
-                                    width={130} 
-                                    tick={{ fontSize: 11, fontWeight: 700, fill: '#64748b' }} 
-                                    axisLine={false} 
-                                    tickLine={false}
-                                    tickFormatter={(val: string) => val.length > 18 ? `${val.slice(0, 17)}…` : val}
-                                 />
-                                 <RechartsTooltip 
-                                    cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }} 
-                                    content={({ active, payload }) => {
-                                       if (!active || !payload || !payload.length) return null;
-                                       const item = payload[0]?.payload;
+                                 <div className="flex items-center gap-2 shrink-0">
+                                    {activeUserShift ? (
+                                       <button
+                                          type="button"
+                                          onClick={() => {
+                                             endUserShift();
+                                             addNotification({
+                                                title: tr('Shift Ended', 'Shift-ka waa la dhammeeyay', 'تم إنهاء الوردية', 'ፈረቃ ተጠናቋል'),
+                                                message: `${userProfile.name} clocked out.`,
+                                                type: 'info'
+                                             });
+                                          }}
+                                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                                       >
+                                          <Square size={10} className="fill-current" />
+                                          <span>{tr('End Shift', 'Dhammee Shift', 'إنهاء الوردية', 'ፈረቃ ጨርስ')}</span>
+                                       </button>
+                                    ) : (
+                                       <button
+                                          type="button"
+                                          onClick={() => {
+                                             startUserShift();
+                                             addNotification({
+                                                title: tr('Shift Started', 'Shift-ka waa la bilaabay', 'تم بدء الوردية', 'ፈረቃ ተጀምሯል'),
+                                                message: `${userProfile.name} clocked in.`,
+                                                type: 'success'
+                                             });
+                                          }}
+                                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                                       >
+                                          <Play size={10} className="fill-current" />
+                                          <span>{tr('Start Shift', 'Bilow Shift', 'بدء الوردية', 'ፈረቃ ጀምር')}</span>
+                                       </button>
+                                    )}
+                                 </div>
+                              </div>
+
+                              {/* Interactive Segmented Filter + Quick Log Shift */}
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                 <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 overflow-x-auto">
+                                    {([
+                                       { id: 'All', label: tr('All', 'Dhammaan', 'الكل', 'ሁሉም') },
+                                       { id: 'On Shift', label: tr('On Shift', 'Shaqada Ku Jira', 'على رأس العمل', 'በስራ ላይ') },
+                                       { id: 'Today', label: tr('Today', 'Maanta', 'اليوم', 'ዛሬ') },
+                                       { id: 'Alerts', label: tr('Late / Absent', 'Daahay / Maqan', 'تأخر / غياب', 'መዘግየት') }
+                                    ] as const).map(tabOpt => (
+                                       <button
+                                          key={tabOpt.id}
+                                          type="button"
+                                          onClick={() => setOverviewAttendanceFilter(tabOpt.id)}
+                                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                                             overviewAttendanceFilter === tabOpt.id
+                                                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                                          }`}
+                                       >
+                                          {tabOpt.label}
+                                       </button>
+                                    ))}
+                                 </div>
+
+                                 {canWriteCurrent && (
+                                    <button
+                                       type="button"
+                                       onClick={handleOpenAddAttendance}
+                                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                                    >
+                                       <Plus size={12} />
+                                       <span>{tr('Log Attendance', 'Diiwaangeli Joogitaan', 'تسجيل حضور', 'ክትትል መዝግብ')}</span>
+                                    </button>
+                                 )}
+                              </div>
+
+                              {/* Attendance Feed */}
+                              {overviewAttendanceRecords.length > 0 ? (
+                                 <div className="space-y-2.5">
+                                    {overviewAttendanceRecords.slice(0, 4).map(rec => {
+                                       const initials = (rec.staffName || 'S')
+                                          .split(' ')
+                                          .filter(Boolean)
+                                          .slice(0, 2)
+                                          .map(part => part[0])
+                                          .join('')
+                                          .toUpperCase();
                                        return (
-                                          <div className="bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-2xl px-4 py-3 shadow-2xl text-white min-w-[205px]">
-                                             <p className="text-[11px] font-black text-slate-200 mb-2 border-b border-slate-700/70 pb-1.5">
-                                                {item?.name}
-                                             </p>
-                                             <div className="space-y-1.5 text-xs">
-                                                <div className="flex items-center justify-between gap-4">
-                                                   <span className="text-slate-400 font-bold">{tr('Total Staff', 'Shaqaalaha', 'إجمالي الكادر', 'ጠቅላላ ሰራተኞች')}</span>
-                                                   <span className="font-black text-white tabular-nums">{item?.count} ({item?.sharePct}%)</span>
+                                          <div
+                                             key={rec.id}
+                                             onClick={() => {
+                                                if (canUpdateCurrent) {
+                                                   handleOpenEditAttendance(rec);
+                                                } else if (allowedHRTabs.includes('Attendance')) {
+                                                   setActiveTab('Attendance');
+                                                }
+                                             }}
+                                             className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors cursor-pointer"
+                                          >
+                                             <div className="flex items-center gap-2.5 min-w-0">
+                                                <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0 border border-indigo-100 dark:border-indigo-800/60">
+                                                   {initials}
                                                 </div>
-                                                <div className="flex items-center justify-between gap-4">
-                                                   <span className="text-slate-400 font-bold">{tr('Active Duty', 'Firfircoon', 'على رأس العمل', 'በስራ ላይ')}</span>
-                                                   <span className="font-black text-emerald-400 tabular-nums">{item?.activeCount}</span>
+                                                <div className="min-w-0">
+                                                   <div className="flex items-center gap-2 min-w-0">
+                                                      <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                                         {rec.staffName}
+                                                      </p>
+                                                      <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold shrink-0 ${getAttendanceBadgeTokens(rec.status)}`}>
+                                                         {getAttendanceStatusLabel(rec.status)}
+                                                      </span>
+                                                   </div>
+                                                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                                      {getLocalizedDepartment(rec.department || 'Agency Operations')}
+                                                      <span aria-hidden="true"> · </span>
+                                                      <span>{rec.shiftName || 'Clinical Shift'}</span>
+                                                   </p>
                                                 </div>
-                                                <div className="flex items-center justify-between gap-4">
-                                                   <span className="text-slate-400 font-bold">{tr('Payroll Share', 'Mushaharka', 'حصة الرواتب', 'የደመወዝ ድርሻ')}</span>
-                                                   <span className="font-black text-indigo-300 tabular-nums">${Number(item?.payroll || 0).toLocaleString()}</span>
+                                             </div>
+
+                                             <div className="flex items-center gap-2 shrink-0" onClick={e => e.stopPropagation()}>
+                                                <div className={isRTL ? 'text-left' : 'text-right'}>
+                                                   <div className="text-[11px] font-mono font-bold text-slate-800 dark:text-slate-200 tabular-nums" dir="ltr">
+                                                      {formatAttendanceTime(rec.checkInTime)}
+                                                      {rec.checkOutTime ? ` – ${formatAttendanceTime(rec.checkOutTime)}` : ''}
+                                                   </div>
+                                                   <div className="text-[10px] font-mono text-slate-400 tabular-nums" dir="ltr">
+                                                      {rec.date} · {formatAttendanceDuration(rec)}
+                                                   </div>
                                                 </div>
+
+                                                {rec.status === 'On Shift' && canUpdateCurrent && (
+                                                   <button
+                                                      type="button"
+                                                      onClick={() => handleQuickEndStaffShift(rec)}
+                                                      className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-[10px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                                                   >
+                                                      {tr('Check Out', 'Bax', 'انصراف', 'ውጣ')}
+                                                   </button>
+                                                )}
                                              </div>
                                           </div>
                                        );
-                                    }}
-                                 />
-                                 <Bar dataKey="count" radius={[0, 8, 8, 0]} barSize={20}>
-                                    {deptDistribution.map((_, index) => (
-                                       <Cell key={`dept-cell-${index}`} fill={DEPT_COLORS[index % DEPT_COLORS.length]} />
-                                    ))}
-                                 </Bar>
-                              </BarChart>
-                           </ResponsiveContainer>
+                                    })}
+                                 </div>
+                              ) : (
+                                 <div className="py-8 px-4 text-center bg-slate-50/60 dark:bg-slate-900/30 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+                                    <UserCheck size={28} className="mx-auto mb-2 text-slate-400 opacity-60" />
+                                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                                       {tr('No matching attendance logs found', 'Ma jiraan diiwaan joogitaan oo ku habboon', 'لا توجد سجلات حضور مطابقة حالياً', 'ተዛማጅ የክትትል መዝገብ አልተገኘም')}
+                                    </p>
+                                    <p className="text-[11px] text-slate-400 mt-0.5 mb-3">
+                                       {tr('Start a shift or record staff attendance to monitor duty coverage.', 'Bilow shift ama diiwaangeli joogitaanka shaqaalaha.', 'ابدأ وردية أو سجل الحضور لمتابعة المناوبات.', 'ፈረቃ ይጀምሩ ወይም የሰራተኞችን ክትትል ይመዝግቡ።')}
+                                    </p>
+                                    {canWriteCurrent && (
+                                       <button
+                                          type="button"
+                                          onClick={handleOpenAddAttendance}
+                                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                                       >
+                                          <Plus size={13} />
+                                          <span>{tr('Log Attendance Entry', 'Ku Dar Joogitaan', 'إضافة سجل حضور', 'ክትትል መዝግብ')}</span>
+                                       </button>
+                                    )}
+                                 </div>
+                              )}
+                           </div>
+
+                           {/* Footer */}
+                           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+                              <span>
+                                 {tr('Total Recorded Shifts:', 'Wadarta Shift-yada:', 'إجمالي الورديات:', 'ጠቅላላ ፈረቃዎች:')}{' '}
+                                 <strong className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{attendanceStats.totalLogs}</strong>
+                              </span>
+                              {allowedHRTabs.includes('Attendance') && (
+                                 <button
+                                    type="button"
+                                    onClick={() => setActiveTab('Attendance')}
+                                    className="text-indigo-600 dark:text-indigo-400 font-bold hover:underline cursor-pointer"
+                                 >
+                                    {tr('Manage Full Attendance Roster →', 'Maamul Diiwaanka Buuxa →', 'إدارة سجل الحضور الكامل →', 'ሙሉ መዝገብ አስተዳድር →')}
+                                 </button>
+                              )}
+                           </div>
                         </div>
-                     ) : (
-                        <div className="h-[270px] flex flex-col items-center justify-center text-slate-400 gap-2">
-                           <Building2 size={30} className="opacity-40" />
-                           <p className="text-xs font-bold">{tr('No departments indexed', 'Ma jiraan waaxo diiwaangashan', 'لا توجد أقسام مسجلة', 'ምንም ክፍሎች አልተመዘገቡም')}</p>
-                        </div>
-                     )}
-                  </div>
+                     );
+                  })()}
 
                   {/* Leave Distribution */}
                   <div className="bg-white dark:bg-slate-800/95 p-5 sm:p-7 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4">

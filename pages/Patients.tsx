@@ -466,6 +466,38 @@ export const Patients: React.FC = () => {
     }
   };
 
+  const closeUploadModal = () => {
+    if (isUploadingFile) return;
+    setIsAddUploadOpen(false);
+    setIsDragOverUpload(false);
+    setUploadFeedback(prev => (prev?.type === 'error' ? null : prev));
+  };
+
+  useEffect(() => {
+    if (!isAddUploadOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isUploadingFile) {
+        closeUploadModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isAddUploadOpen, isUploadingFile]);
+
+  const stagedFilePreviewUrls = useMemo(() => {
+    return stagedUploadFiles.map(file =>
+      isUploadFileImage(file) ? URL.createObjectURL(file) : null
+    );
+  }, [stagedUploadFiles]);
+
+  useEffect(() => {
+    return () => {
+      stagedFilePreviewUrls.forEach(url => {
+        if (url) URL.revokeObjectURL(url);
+      });
+    };
+  }, [stagedFilePreviewUrls]);
+
   const handleAddDepartmentTrack = (e: React.FormEvent) => {
     e.preventDefault();
     if (!liveSelectedPatient) return;
@@ -3540,360 +3572,452 @@ export const Patients: React.FC = () => {
             )}
 
             {/* POP-UP MODAL: ADD DIAGNOSTIC PHOTO OR DOCUMENT */}
-            {isAddUploadOpen && typeof document !== 'undefined' && createPortal(
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="interpreter-upload-modal-title"
-                dir={isAr ? 'rtl' : 'ltr'}
-                onClick={e => {
-                  if (e.target === e.currentTarget && !isUploadingFile) {
-                    setIsAddUploadOpen(false);
-                  }
-                }}
-                className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
-              >
-                <form
-                  onSubmit={handleConfirmUploadSection}
-                  className="w-full max-w-2xl max-h-[88vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+            {isAddUploadOpen && typeof document !== 'undefined' && createPortal((() => {
+              const activeTargetDept = (
+                uploadDepartment ||
+                departmentTracks[0]?.department ||
+                primaryDepartment
+              ).trim();
+              const imgCount = stagedUploadFiles.filter(isUploadFileImage).length;
+              const pdfCount = stagedUploadFiles.filter(isUploadFilePdf).length;
+
+              return (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="interpreter-upload-modal-title"
+                  dir={isAr ? 'rtl' : 'ltr'}
+                  onClick={e => {
+                    if (e.target === e.currentTarget) {
+                      closeUploadModal();
+                    }
+                  }}
+                  className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
                 >
-                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
-                        <FilePlus2 size={19} />
-                      </div>
-                      <div className="min-w-0">
-                        <h3 id="interpreter-upload-modal-title" className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
-                          {tr('Add Diagnostic Photo or Document', 'Ku Dar Sawir ama Waraaq Baadhitaan', 'إضافة صورة أو وثيقة تشخيصية', 'የምርመራ ፎቶ ወይም ሰነድ ጨምር')}
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {livePatient.patientCode} · {patName}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={isUploadingFile}
-                      onClick={() => setIsAddUploadOpen(false)}
-                      className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer disabled:opacity-50"
-                      aria-label="Close upload modal"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-
-                  <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
-                    {uploadFeedback?.type === 'error' && (
-                      <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <AlertTriangle size={15} className="shrink-0" />
-                          <span>{uploadFeedback.message}</span>
+                  <form
+                    onSubmit={handleConfirmUploadSection}
+                    className={`w-full max-w-3xl max-h-[94dvh] sm:max-h-[90vh] my-auto flex flex-col bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 ${isAr ? 'text-right' : 'text-left'}`}
+                  >
+                    {/* Sticky Executive Modal Header */}
+                    <div className="shrink-0 bg-slate-900 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-purple-600/20 border border-purple-400/30 text-purple-300 flex items-center justify-center shrink-0">
+                          <FilePlus2 size={20} />
                         </div>
-                        <button type="button" onClick={() => setUploadFeedback(null)} className="p-1 rounded-lg hover:bg-black/5 cursor-pointer">
-                          <X size={13} />
-                        </button>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label
-                          htmlFor="upload-record-title"
-                          className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5"
-                        >
-                          {tr('Document / Record Title (Ciwaanka)', 'Ciwaanka Faylka (Title)', 'عنوان الملف / السجل', 'የፋይሉ ርዕስ (Title)')}
-                        </label>
-                        <div className="relative">
-                          <Edit3 size={15} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-purple-600 dark:text-purple-400 pointer-events-none" />
-                          <input
-                            id="upload-record-title"
-                            type="text"
-                            maxLength={120}
-                            value={uploadTitle}
-                            onChange={e => setUploadTitle(e.target.value)}
-                            placeholder={tr(
-                              'e.g. Cardiac Echo Results, Dental X-Rays...',
-                              'Tusaale: Natiijada Echo-ga, Warqadda Daawooyinka...',
-                              'مثال: نتائج تخطيط القلب، أشعة الأسنان...',
-                              'ምሳሌ፡ የልብ ኢኮ ውጤት፣ የጥርስ ራጅ...'
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300">
+                            <span className="font-mono font-semibold text-purple-300">{livePatient.patientCode}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate max-w-[180px]">{patName}</span>
+                            {stagedUploadFiles.length > 0 && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-mono font-semibold text-emerald-300 tabular-nums">
+                                  {stagedUploadFiles.length} {tr('file(s) ready', 'fayl diyaar ah', 'ملف جاهز', 'ፋይል ዝግጁ')}
+                                </span>
+                              </>
                             )}
-                            className="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                          />
+                          </div>
+                          <h3 id="interpreter-upload-modal-title" className="text-base sm:text-lg font-bold text-white tracking-tight truncate mt-0.5">
+                            {tr('Upload Patient Medical Files', 'Soo Gelinta Faylasha Caafimaad ee Bukaanka', 'رفع الملفات الطبية للمريض', 'የታካሚ የህክምና ፋይሎችን ይጫኑ')}
+                          </h3>
+                          <p className="text-xs text-slate-400 truncate mt-0.5">
+                            {getDepartmentDisplayLabel(activeTargetDept)} · {uploadCategory}
+                          </p>
                         </div>
                       </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('Medical Department Track *', 'Qaybta Caafimaadka (Department) *', 'القسم الطبي *', 'የህክምና ክፍል *')}
-                        </label>
-                        <div className="relative">
-                          <Stethoscope size={15} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-blue-600 dark:text-blue-400 pointer-events-none" />
-                          <select
-                            value={uploadDepartment || departmentTracks[0]?.department || primaryDepartment}
-                            onChange={e => setUploadDepartment(e.target.value)}
-                            className="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                          >
-                            {departmentTracks.map(track => (
-                              <option key={track.id} value={track.department}>
-                                {getDepartmentDisplayLabel(track.department)}
-                              </option>
-                            ))}
-                            {MEDICAL_DEPARTMENT_PRESETS.filter(
-                              preset => !departmentTracks.some(t => t.department.trim().toLowerCase() === preset.id.toLowerCase())
-                            ).map(preset => (
-                              <option key={preset.id} value={preset.id}>
-                                + {isSo ? preset.so : isAr ? preset.ar : isAm ? preset.am : preset.en}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('1. Record Type (Photo / Prescription / Result) *', '1. Nooca Faylka (Sawir / Daawo / Jawaab / PDF) *', '1. نوع الملف (صورة / وصفة / نتيجة) *', '1. የፋይል ዓይነት *')}
-                        </label>
-                        <div className="relative">
-                          <FlaskConical size={15} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-purple-600 dark:text-purple-400 pointer-events-none" />
-                          <select
-                            value={uploadCategory}
-                            onChange={e => setUploadCategory(e.target.value as PatientAttachmentCategory)}
-                            className="w-full pl-10 pr-4 rtl:pl-4 rtl:pr-10 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                          >
-                            {DIAGNOSTIC_MODALITIES.map(mod => (
-                              <option key={mod} value={mod}>{mod}</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('2. Allowed File Format *', '2. Qaabka Faylasha La Soo Gelinayo *', '2. صيغة الملفات المسموح بها *', '2. የፋይል ዓይነት ምርጫ *')}
-                        </label>
-                        <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUploadFileFormat('mixed');
-                              setUploadFeedback(null);
-                            }}
-                            className={`py-2 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                              uploadFileFormat === 'mixed'
-                                ? 'bg-purple-600 text-white shadow-sm'
-                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                            }`}
-                          >
-                            <FolderOpen size={13} className="shrink-0" />
-                            <span>{tr('Images & PDF', 'Sawir & PDF', 'صور و PDF', 'ምስል እና PDF')}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUploadFileFormat('image');
-                              setUploadFeedback(null);
-                            }}
-                            className={`py-2 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                              uploadFileFormat === 'image'
-                                ? 'bg-purple-600 text-white shadow-sm'
-                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                            }`}
-                          >
-                            <FileImage size={13} className="shrink-0" />
-                            <span>{tr('Images', 'Sawirro', 'صور', 'ምስሎች')}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUploadFileFormat('document');
-                              setUploadFeedback(null);
-                            }}
-                            className={`py-2 px-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                              uploadFileFormat === 'document'
-                                ? 'bg-purple-600 text-white shadow-sm'
-                                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                            }`}
-                          >
-                            <FileText size={13} className="shrink-0" />
-                            <span>{tr('PDF Only', 'PDF Kaliya', 'PDF فقط', 'PDF ብቻ')}</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                          {uploadFileFormat === 'image'
-                            ? tr('3. Upload Multiple Image Files (JPG, PNG, WEBP) *', '3. Soo Geli Sawirro Badan Hal Mar (JPG, PNG, WEBP) *', '3. رفع صور متعددة *', '3. ብዙ የምስል ፋይሎችን ይጫኑ *')
-                            : uploadFileFormat === 'document'
-                              ? tr('3. Upload Multiple PDF Documents (.pdf) *', '3. Soo Geli Waraaqo PDF Badan Hal Mar (.pdf) *', '3. رفع مستندات PDF متعددة *', '3. ብዙ የPDF ሰነዶችን ይጫኑ *')
-                              : tr('3. Upload Multiple Images & PDFs Together *', '3. Soo Geli Tiro Badan oo Sawirro & PDF ah Hal Mar *', '3. رفع العديد من الصور ومستندات PDF معاً *', '3. ብዙ ምስሎችን እና PDF ሰነዶችን በአንድ ጊዜ ይጫኑ *')}
-                        </label>
-                        {stagedUploadFiles.length > 0 && (
-                          <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400 tabular-nums">
-                            {stagedUploadFiles.length}{' '}
-                            {tr('selected', 'fayl ayaa diyaar ah', 'ملف محدد', 'ፋይሎች ተመርጠዋል')}
-                          </span>
-                        )}
-                      </div>
-                      <div
-                        onDragOver={e => {
-                          e.preventDefault();
-                          setIsDragOverUpload(true);
-                        }}
-                        onDragLeave={() => setIsDragOverUpload(false)}
-                        onDrop={e => {
-                          e.preventDefault();
-                          setIsDragOverUpload(false);
-                          handleStageFilesForUpload(e.dataTransfer.files);
-                        }}
-                        onClick={() => interpreterFileInputRef.current?.click()}
-                        className={`rounded-2xl border-2 border-dashed p-5 text-center transition-all cursor-pointer ${
-                          isDragOverUpload
-                            ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/30'
-                            : 'border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 hover:border-purple-400 dark:hover:border-purple-500'
-                        }`}
+                      <button
+                        type="button"
+                        disabled={isUploadingFile}
+                        onClick={closeUploadModal}
+                        className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                        aria-label={tr('Close upload modal', 'Xir daaqadda', 'إغلاق نافذة الرفع', 'መስኮቱን ዝጋ')}
                       >
-                        <input
-                          ref={interpreterFileInputRef}
-                          type="file"
-                          multiple
-                          accept={
-                            uploadFileFormat === 'image'
-                              ? 'image/*'
-                              : uploadFileFormat === 'document'
-                                ? '.pdf,application/pdf'
-                                : 'image/*,.pdf,application/pdf'
-                          }
-                          onChange={e => handleStageFilesForUpload(e.target.files)}
-                          className="hidden"
-                        />
-                        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-purple-600/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                            <Upload size={19} />
+                        <X size={18} />
+                      </button>
+                    </div>
+
+                    {/* Scrollable Workspace Body */}
+                    <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5 bg-slate-50/70 dark:bg-slate-950/40">
+                      {uploadFeedback?.type === 'error' && (
+                        <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center justify-between gap-2.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <AlertTriangle size={15} className="shrink-0" />
+                            <span>{uploadFeedback.message}</span>
                           </div>
-                          <div className="text-center sm:text-left rtl:sm:text-right">
-                            <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                              {uploadFileFormat === 'image'
-                                ? tr('Select or drop multiple Doctor / Scan Images at once', 'Hal mar wada dooro ama soo jiid sawirro badan', 'اختر أو اسحب عدة صور دفعة واحدة', 'ብዙ ምስሎችን በአንድ ጊዜ ይምረጡ ወይም ይጎትቱ')
-                                : uploadFileFormat === 'document'
-                                  ? tr('Select or drop multiple PDF Documents at once', 'Hal mar wada dooro ama soo jiid waraaqo PDF badan', 'اختر أو اسحب عدة مستندات PDF دفعة واحدة', 'ብዙ PDF ሰነዶችን በአንድ ጊዜ ይምረጡ ወይም ይጎትቱ')
-                                  : tr('Select or drop multiple Images & PDFs at the same time', 'Tiro badan oo sawirro iyo PDF ah hal mar wada dooro ama soo jiid', 'اختر أو اسحب العديد من الصور وملفات PDF في وقت واحد', 'ብዙ ምስሎችን እና PDF ሰነዶችን በአንድ ጊዜ ይምረጡ ወይም ይጎትቱ')}
+                          <button
+                            type="button"
+                            onClick={() => setUploadFeedback(null)}
+                            className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/50 cursor-pointer shrink-0"
+                            aria-label="Dismiss error"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Section 1: Classification & Department */}
+                      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                        <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+                          <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                            <Stethoscope size={15} />
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                            {tr(
+                              '1. Record Classification & Department',
+                              '1. Qaybta Caafimaadka & Nooca Faylka',
+                              '1. تصنيف الملف والقسم الطبي',
+                              '1. የፋይል ምድብ እና የህክምና ክፍል'
+                            )}
+                          </h4>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                          <div>
+                            <label
+                              htmlFor="upload-record-title"
+                              className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5"
+                            >
+                              {tr('Document / Record Title', 'Ciwaanka Faylka (Ikhtiyaari)', 'عنوان الملف / السجل', 'የፋይሉ ርዕስ (አማራጭ)')}
+                            </label>
+                            <div className="relative">
+                              <Edit3 size={15} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                              <input
+                                id="upload-record-title"
+                                type="text"
+                                maxLength={120}
+                                value={uploadTitle}
+                                onChange={e => setUploadTitle(e.target.value)}
+                                placeholder={tr(
+                                  'e.g. Cardiac Echo Results, Dental X-Rays...',
+                                  'Tusaale: Natiijada Echo-ga, Warqadda Daawooyinka...',
+                                  'مثال: نتائج تخطيط القلب، أشعة الأسنان...',
+                                  'ምሳሌ፡ የልብ ኢኮ ውጤት፣ የጥርስ ራጅ...'
+                                )}
+                                className="w-full min-h-[42px] pl-10 pr-3.5 rtl:pl-3.5 rtl:pr-10 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                              />
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                              {uploadCategory} · {uploadFileFormat === 'image' ? 'JPG / PNG / WEBP (Batch)' : uploadFileFormat === 'document' ? 'PDF Documents (Batch)' : 'JPG / PNG / WEBP & PDF (Mixed Batch)'}
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                              {tr('Medical Department Track *', 'Qaybta Caafimaadka *', 'القسم الطبي *', 'የህክምና ክፍል *')}
+                            </label>
+                            <div className="relative">
+                              <Stethoscope size={15} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                              <select
+                                value={uploadDepartment || departmentTracks[0]?.department || primaryDepartment}
+                                onChange={e => setUploadDepartment(e.target.value)}
+                                className="w-full min-h-[42px] pl-10 pr-3.5 rtl:pl-3.5 rtl:pr-10 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                              >
+                                {departmentTracks.map(track => (
+                                  <option key={track.id} value={track.department}>
+                                    {getDepartmentDisplayLabel(track.department)}
+                                  </option>
+                                ))}
+                                {MEDICAL_DEPARTMENT_PRESETS.filter(
+                                  preset => !departmentTracks.some(t => t.department.trim().toLowerCase() === preset.id.toLowerCase())
+                                ).map(preset => (
+                                  <option key={preset.id} value={preset.id}>
+                                    + {isSo ? preset.so : isAr ? preset.ar : isAm ? preset.am : preset.en}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                              {tr('Record Type *', 'Nooca Faylka (Sawir / Daawo / PDF) *', 'نوع الملف التشخيصي *', 'የፋይል ዓይነት *')}
+                            </label>
+                            <div className="relative">
+                              <FlaskConical size={15} className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                              <select
+                                value={uploadCategory}
+                                onChange={e => setUploadCategory(e.target.value as PatientAttachmentCategory)}
+                                className="w-full min-h-[42px] pl-10 pr-3.5 rtl:pl-3.5 rtl:pr-10 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                              >
+                                {DIAGNOSTIC_MODALITIES.map(mod => (
+                                  <option key={mod} value={mod}>{mod}</option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                              {tr('File Format Filter', 'Nooca Faylasha La Oggol Yahay', 'صيغة الملفات المسموحة', 'የፋይል ቅርጸት')}
+                            </label>
+                            <div className="grid grid-cols-3 gap-1 p-1 min-h-[42px] bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setUploadFileFormat('mixed');
+                                  setUploadFeedback(null);
+                                }}
+                                className={`px-2 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                                  uploadFileFormat === 'mixed'
+                                    ? 'bg-purple-600 text-white shadow-xs'
+                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                                }`}
+                              >
+                                <FolderOpen size={13} className="shrink-0" />
+                                <span>{tr('All', 'Sawir & PDF', 'الكل', 'ሁሉም')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setUploadFileFormat('image');
+                                  setUploadFeedback(null);
+                                }}
+                                className={`px-2 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                                  uploadFileFormat === 'image'
+                                    ? 'bg-purple-600 text-white shadow-xs'
+                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                                }`}
+                              >
+                                <FileImage size={13} className="shrink-0" />
+                                <span>{tr('Images', 'Sawirro', 'صور', 'ምስሎች')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setUploadFileFormat('document');
+                                  setUploadFeedback(null);
+                                }}
+                                className={`px-2 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                                  uploadFileFormat === 'document'
+                                    ? 'bg-purple-600 text-white shadow-xs'
+                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                                }`}
+                              >
+                                <FileText size={13} className="shrink-0" />
+                                <span>{tr('PDF', 'PDF', 'PDF', 'PDF')}</span>
+                              </button>
                             </div>
                           </div>
                         </div>
-                      </div>
+                      </section>
 
-                      {stagedUploadFiles.length > 0 && (() => {
-                        const imgCount = stagedUploadFiles.filter(isUploadFileImage).length;
-                        const pdfCount = stagedUploadFiles.filter(isUploadFilePdf).length;
-                        return (
-                          <div className="mt-3 space-y-2">
-                            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
-                              <span>
-                                {stagedUploadFiles.length} {isSo ? 'Fayl' : 'Files'} ({imgCount} {isSo ? 'Sawir' : 'Images'} · {pdfCount} PDF)
-                              </span>
-                              {stagedUploadFiles.length > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => setStagedUploadFiles([])}
-                                  className="text-rose-600 hover:text-rose-700 dark:text-rose-400 font-bold cursor-pointer"
-                                >
-                                  {tr('Clear All', 'Tirtir Dhammaan', 'مسح الكل', 'ሁሉንም አጽዳ')}
-                                </button>
-                              )}
+                      {/* Section 2: Dropzone & Staged File Queue */}
+                      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                              <Upload size={15} />
                             </div>
-                            <div className="max-h-36 overflow-y-auto flex flex-wrap gap-2 pr-1">
+                            <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                              {tr('2. Select & Review Files *', '2. Dooro & Hubi Faylasha *', '2. اختيار ومراجعة الملفات *', '2. ፋይሎችን ይምረጡ እና ያረጋግጡ *')}
+                            </h4>
+                          </div>
+                          {stagedUploadFiles.length > 0 && (
+                            <span className="text-xs font-bold text-purple-600 dark:text-purple-400 tabular-nums">
+                              {stagedUploadFiles.length} {tr('selected', 'fayl diyaar ah', 'محدد', 'ተመርጠዋል')} ({imgCount} {tr('img', 'sawir', 'صور', 'ምስል')} · {pdfCount} PDF)
+                            </span>
+                          )}
+                        </div>
+
+                        <div
+                          onDragOver={e => {
+                            e.preventDefault();
+                            setIsDragOverUpload(true);
+                          }}
+                          onDragLeave={() => setIsDragOverUpload(false)}
+                          onDrop={e => {
+                            e.preventDefault();
+                            setIsDragOverUpload(false);
+                            handleStageFilesForUpload(e.dataTransfer.files);
+                          }}
+                          onClick={() => interpreterFileInputRef.current?.click()}
+                          className={`rounded-xl border border-dashed p-4 sm:p-5 transition-colors cursor-pointer ${
+                            isDragOverUpload
+                              ? 'border-purple-500 bg-purple-50 dark:bg-purple-950/40'
+                              : 'border-slate-300 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/40 hover:border-purple-400 dark:hover:border-purple-600'
+                          }`}
+                        >
+                          <input
+                            ref={interpreterFileInputRef}
+                            type="file"
+                            multiple
+                            accept={
+                              uploadFileFormat === 'image'
+                                ? 'image/*'
+                                : uploadFileFormat === 'document'
+                                  ? '.pdf,application/pdf'
+                                  : 'image/*,.pdf,application/pdf'
+                            }
+                            onChange={e => handleStageFilesForUpload(e.target.files)}
+                            className="hidden"
+                          />
+                          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <div className="flex flex-col sm:flex-row items-center gap-3.5 text-center sm:text-left rtl:sm:text-right min-w-0">
+                              <div className="w-11 h-11 rounded-xl bg-purple-600/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                                <Upload size={20} />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                                  {uploadFileFormat === 'image'
+                                    ? tr('Drag & drop scan images or tap to browse', 'Soo jiid sawirrada ama guji si aad u doorato', 'اسحب الصور هنا أو انقر للاختيار', 'ምስሎችን ይጎትቱ ወይም ለመምረጥ ጠቅ ያድርጉ')
+                                    : uploadFileFormat === 'document'
+                                      ? tr('Drag & drop PDF reports or tap to browse', 'Soo jiid waraaqaha PDF ama guji si aad u doorato', 'اسحب ملفات PDF هنا أو انقر للاختيار', 'የPDF ሰነዶችን ይጎትቱ ወይም ለመምረጥ ጠቅ ያድርጉ')
+                                      : tr('Drag & drop medical images & PDFs, or tap to browse', 'Soo jiid sawirro iyo waraaqo PDF ah hal mar, ama guji si aad u doorato', 'اسحب الصور ومستندات PDF هنا أو انقر للاختيار', 'ምስሎችን እና PDF ሰነዶችን ይጎትቱ ወይም ጠቅ ያድርጉ')}
+                                </p>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                                  {uploadFileFormat === 'image'
+                                    ? 'JPG, PNG, WEBP · Multi-file upload supported'
+                                    : uploadFileFormat === 'document'
+                                      ? 'PDF (.pdf) · Multi-file upload supported'
+                                      : 'JPG, PNG, WEBP & PDF · Multi-file batch upload supported'}
+                                </p>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={e => {
+                                e.stopPropagation();
+                                interpreterFileInputRef.current?.click();
+                              }}
+                              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 dark:bg-purple-600 hover:bg-slate-800 dark:hover:bg-purple-700 text-white text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                            >
+                              <Plus size={14} />
+                              <span>{tr('Browse Files', 'Dooro Faylal', 'تصفح الملفات', 'ፋይሎችን ምረጥ')}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {stagedUploadFiles.length > 0 && (
+                          <div className="space-y-2.5 pt-1">
+                            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                              <span>
+                                {tr('Ready to upload', 'Diyaar u ah kaydinta', 'جاهز للرفع', 'ለመጫን ዝግጁ')}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setStagedUploadFiles([])}
+                                className="text-rose-600 hover:text-rose-700 dark:text-rose-400 font-bold cursor-pointer"
+                              >
+                                {tr('Clear All', 'Tirtir Dhammaan', 'مسح الكل', 'ሁሉንም አጽዳ')}
+                              </button>
+                            </div>
+
+                            <div className="max-h-52 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5 pr-1">
                               {stagedUploadFiles.map((file, idx) => {
                                 const isPdfFile = isUploadFilePdf(file);
+                                const previewUrl = stagedFilePreviewUrls[idx];
                                 return (
                                   <div
                                     key={`${file.name}-${file.size}-${idx}`}
-                                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-purple-300 dark:border-purple-700 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                                    className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700"
                                   >
-                                    {isPdfFile ? (
-                                      <FileText size={13} className="text-rose-600 shrink-0" />
-                                    ) : (
-                                      <Camera size={13} className="text-purple-600 shrink-0" />
-                                    )}
-                                    <span className="truncate max-w-[180px]">{file.name}</span>
-                                    <span className="font-mono text-[11px] text-slate-400 tabular-nums">({formatFileSize(file.size)})</span>
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <div className="w-10 h-10 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+                                        {previewUrl ? (
+                                          <img
+                                            src={previewUrl}
+                                            alt={file.name}
+                                            className="w-full h-full object-cover"
+                                          />
+                                        ) : isPdfFile ? (
+                                          <FileText size={18} className="text-rose-600 dark:text-rose-400" />
+                                        ) : (
+                                          <ImageIcon size={18} className="text-purple-600 dark:text-purple-400" />
+                                        )}
+                                      </div>
+                                      <div className="min-w-0">
+                                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                          {file.name}
+                                        </p>
+                                        <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                                          {isPdfFile ? 'PDF' : 'IMG'} · {formatFileSize(file.size)}
+                                        </p>
+                                      </div>
+                                    </div>
                                     <button
                                       type="button"
                                       onClick={() => setStagedUploadFiles(prev => prev.filter((_, i) => i !== idx))}
-                                      className="p-0.5 rounded-md text-slate-400 hover:text-rose-600 cursor-pointer"
+                                      className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer shrink-0"
                                       aria-label={`Remove ${file.name}`}
                                     >
-                                      <X size={13} />
+                                      <X size={15} />
                                     </button>
                                   </div>
                                 );
                               })}
                             </div>
                           </div>
-                        );
-                      })()}
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                        {tr('4. Clinical Description & Interpreter Notes', '4. Faahfaahinta & Sharaxaadda Faylka (Description)', '4. الوصف الطبي وملاحظات المترجم', '4. የፋይሉ ዝርዝር መግለጫ')}
-                      </label>
-                      <textarea
-                        rows={4}
-                        value={uploadDescription}
-                        onChange={e => setUploadDescription(e.target.value)}
-                        placeholder={tr(
-                          'Write a detailed description of the uploaded image or PDF document, doctor findings, translation remarks, or instructions...',
-                          'Halkan ku qor faahfaahin buuxda oo ku saabsan sawirka ama warqadda PDF-ka, natiijada dhakhtarka, iyo wax kasta oo turjumaad u baahan...',
-                          'اكتب وصفاً تفصيلياً للصورة أو المستند المرفق، ملاحظات الطبيب أو الترجمة...',
-                          'ስለ ተጫነው ምስል ወይም PDF ሰነድ ዝርዝር መግለጫ እና የአስተርጓሚ ማስታወሻ እዚህ ይጻፉ...'
                         )}
-                        className="w-full px-4 py-3 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white leading-relaxed focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      />
-                    </div>
-                  </div>
+                      </section>
 
-                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
-                    <button
-                      type="button"
-                      disabled={isUploadingFile}
-                      onClick={() => {
-                        setIsAddUploadOpen(false);
-                        setUploadTitle('');
-                        setUploadFileFormat('mixed');
-                        setStagedUploadFiles([]);
-                        setUploadDescription('');
-                      }}
-                      className="px-4 py-2.5 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-50"
-                    >
-                      {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isUploadingFile}
-                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-extrabold bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white shadow-sm transition-colors cursor-pointer"
-                    >
-                      {isUploadingFile ? <RefreshCw size={15} className="animate-spin" /> : <Upload size={15} />}
-                      <span>
-                        {isUploadingFile
-                          ? tr('Uploading...', 'Waa la soo gelinayaa...', 'جاري الرفع...', 'በመጫን ላይ...')
-                          : stagedUploadFiles.length > 1
-                            ? tr(`Upload ${stagedUploadFiles.length} Files`, `Soo Geli ${stagedUploadFiles.length} Fayl`, `رفع ${stagedUploadFiles.length} ملفات`, `${stagedUploadFiles.length} ፋይሎችን ጫን`)
-                            : tr('Upload & Save Attachment', 'Soo Geli & Kaydi Faylka', 'رفع وحفظ المرفق', 'ፋይሉን ጫን እና አስቀምጥ')}
+                      {/* Section 3: Clinical Notes */}
+                      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3">
+                        <div className="flex items-center gap-2.5 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                          <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                            <FileText size={15} />
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                            {tr('3. Clinical Description & Interpreter Notes', '3. Faahfaahinta & Qoraalka Faylka', '3. الوصف الطبي وملاحظات المترجم', '3. የፋይሉ ዝርዝር መግለጫ')}
+                          </h4>
+                        </div>
+                        <textarea
+                          rows={3}
+                          value={uploadDescription}
+                          onChange={e => setUploadDescription(e.target.value)}
+                          placeholder={tr(
+                            'Add doctor findings, dosage details, translation remarks, or instructions for this file batch...',
+                            'Halkan ku qor faahfaahin ku saabsan sawirka ama warqadda PDF-ka, natiijada dhakhtarka, iyo wax kasta oo turjumaad u baahan...',
+                            'اكتب وصفاً تفصيلياً للصورة أو المستند المرفق، ملاحظات الطبيب أو الترجمة...',
+                            'ስለ ተጫነው ምስል ወይም PDF ሰነድ ዝርዝር መግለጫ እና የአስተርጓሚ ማስታወሻ እዚህ ይጻፉ...'
+                          )}
+                          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white leading-relaxed focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                      </section>
+                    </div>
+
+                    {/* Sticky Responsive Footer */}
+                    <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
+                      <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                        {stagedUploadFiles.length > 0
+                          ? `${getDepartmentDisplayLabel(activeTargetDept)} · ${stagedUploadFiles.length} ${tr('file(s) queued', 'fayl oo diyaar ah', 'ملفات جاهزة', 'ፋይሎች ዝግጁ ናቸው')}`
+                          : tr('Select one or more images / PDFs to upload', 'Dooro hal ama dhowr sawir / PDF si aad u kaydiso', 'اختر صورة أو ملف PDF أو أكثر للرفع', 'ለመጫን አንድ ወይም ከዚያ በላይ ምስሎችን/PDF ይምረጡ')}
                       </span>
-                    </button>
-                  </div>
-                </form>
-              </div>,
-              document.body
-            )}
+                      <div className="flex items-center justify-end gap-2.5 w-full sm:w-auto">
+                        <button
+                          type="button"
+                          disabled={isUploadingFile}
+                          onClick={() => {
+                            setIsAddUploadOpen(false);
+                            setIsDragOverUpload(false);
+                            setUploadTitle('');
+                            setUploadFileFormat('mixed');
+                            setStagedUploadFiles([]);
+                            setUploadDescription('');
+                            setUploadFeedback(prev => (prev?.type === 'error' ? null : prev));
+                          }}
+                          className="flex-1 sm:flex-none min-h-[42px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isUploadingFile}
+                          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 min-h-[42px] px-6 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          {isUploadingFile ? <RefreshCw size={15} className="animate-spin" /> : <Upload size={15} />}
+                          <span>
+                            {isUploadingFile
+                              ? tr('Uploading...', 'Waa la soo gelinayaa...', 'جاري الرفع...', 'በመጫን ላይ...')
+                              : stagedUploadFiles.length > 1
+                                ? tr(`Upload ${stagedUploadFiles.length} Files`, `Soo Geli ${stagedUploadFiles.length} Fayl`, `رفع ${stagedUploadFiles.length} ملفات`, `${stagedUploadFiles.length} ፋይሎችን ጫን`)
+                                : tr('Upload & Save Attachment', 'Soo Geli & Kaydi Faylka', 'رفع وحفظ المرفق', 'ፋይሉን ጫን እና አስቀምጥ')}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+              );
+            })(), document.body)}
 
             {/* POP-UP MODAL: FULL CASE SUBMISSION WINDOW */}
             {activeCaseGroup && typeof document !== 'undefined' && (() => {
