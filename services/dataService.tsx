@@ -416,9 +416,9 @@ const TRANSLATIONS = {
   en: {
     dashboard: 'Clinical Dashboard',
     patients: 'Patients & Triage',
-    appointments: 'Clinical Care & Follow-Up',
+    appointments: 'Appointments',
     'doctors-translators': 'Medical Interpreters',
-    hospitals: 'Hospitals & Medical Centers',
+    hospitals: 'Hospitals',
     diagnostics: 'Diagnostic & Lab Results',
     students: 'Patients',
     instructors: 'Doctors & Staff',
@@ -1471,9 +1471,9 @@ const TRANSLATIONS = {
   so: {
     dashboard: 'Warbixinta Guud',
     patients: 'Bukaannada & Triage',
-    appointments: 'Daryeelka, Daweynta & Dabagalka',
+    appointments: 'Ballamaha (Appointments)',
     'doctors-translators': 'Turjubaannada Caafimaadka',
-    hospitals: 'Cisbitaallada & Xarumaha',
+    hospitals: 'Cisbitaallada (Hospitals)',
     diagnostics: 'Jawaabaha Baadhitaanada',
     students: 'Bukaannada',
     instructors: 'Dhakhaatiirta & Shaqaalaha',
