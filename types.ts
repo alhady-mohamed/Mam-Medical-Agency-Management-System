@@ -418,6 +418,8 @@ export interface Appointment {
   appointmentCode: string;
   patientId: string;
   patientName: string;
+  hospitalId?: string;
+  hospitalName?: string;
   doctorId: string;
   doctorName: string;
   specialty: string;

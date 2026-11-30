@@ -12,7 +12,7 @@ import {
   Pencil, Filter, Download, ChevronDown, UserCheck, ShieldCheck, 
   Receipt, CreditCard, Printer, ArrowUpRight, ArrowRight, LayoutGrid, List, Wallet, X, TableProperties, FileSpreadsheet, Database, FileDown, 
   Zap, FileBadge, Upload, Camera, Calendar, CalendarDays, Eye, 
-  Activity, Check, AlertCircle, Hourglass, MapPin, Building2,
+  Activity, Check, AlertCircle, Hourglass, MapPin,
   TrendingUp, Layers, PieChart as PieChartIcon, Play, Square, Timer,
   Image as ImageIcon, Mail, Phone, Paperclip, ShieldAlert, FileCheck2, Award
 } from 'lucide-react';
@@ -34,7 +34,7 @@ export const HR = () => {
     addJobVacancy, updateJobVacancy, deleteJobVacancy,
     addStaffAttendance, updateStaffAttendance, deleteStaffAttendance,
     startUserShift, endUserShift,
-    addTransaction, deleteTransaction, faculties, addInstructor, updateInstructor, deleteInstructor, transactions,
+    addTransaction, deleteTransaction, addInstructor, updateInstructor, deleteInstructor, transactions,
     logAction, theme, t, userProfile, currentUser, addNotification
   } = useData();
 
@@ -68,33 +68,6 @@ export const HR = () => {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('All');
   const [isEmployeeDropdownOpen, setIsEmployeeDropdownOpen] = useState(false);
   const [employeeDropdownSearch, setEmployeeDropdownSearch] = useState('');
-
-  // Medical Department Localization Mapping
-  const departmentTranslations: Record<string, { ar: string; so: string; am: string }> = {
-    'Cardiology': { ar: 'قسم أمراض وجراحة القلب', so: 'Waaxda Wadnaha (Cardiology)', am: 'የልብ ህክምና ክፍል' },
-    'Oncology': { ar: 'قسم الأورام والعلاج الكيميائي', so: 'Waaxda Kansarka (Oncology)', am: 'የካንሰር ህክምና ክፍል' },
-    'Neurosurgery': { ar: 'قسم جراحة المخ والأعصاب', so: 'Waaxda Qalliinka Maskaxda & Neerfaha', am: 'የነርቭ ቀዶ ህክምና ክፍል' },
-    'Orthopedics': { ar: 'قسم جراحة العظام والمفاصل', so: 'Waaxda Lafaha & Kala-goysyada', am: 'የአጥንት ህክምና ክፍል' },
-    'Nephrology': { ar: 'قسم أمراض الكلى والغسيل الكلوي', so: 'Waaxda Kelyaha (Nephrology)', am: 'የኩላሊት ህክምና ክፍል' },
-    'Diagnostic Laboratory': { ar: 'قسم المختبر والأشعة التشخيصية', so: 'Waaxda Shaybaarka & Raajada', am: 'የላብራቶሪ ምርመራ ክፍል' },
-    'Medical Interpretation': { ar: 'قسم الترجمة الطبية المعتمدة', so: 'Waaxda Turjumaadda Caafimaadka', am: 'የህክምና ትርጉም ክፍል' },
-    'Medicine': { ar: 'الطب الباطني والعلوم السريرية', so: 'Waaxda Daweynta Guud', am: 'ጠቅላላ ህክምና' },
-    'Health Sciences': { ar: 'العلوم الصحية والتمريض', so: 'Waaxda Kalkaalinta & Daryeelka', am: 'የጤና ሳይንስ' },
-    'Engineering': { ar: 'الهندسة الطبية الحيوية', so: 'Injineerinka Qalabka Caafimaadka', am: 'የህክምና መሳሪያዎች ኢንጂነሪንግ' },
-    'Science': { ar: 'المختبرات والتحاليل الطبية', so: 'Waaxda Shaybaarka Caafimaadka', am: 'የህክምና ላብራቶሪ' },
-    'Economics': { ar: 'الشؤون المالية وحسابات المرضى', so: 'Waaxda Maaliyadda & Xisaabaadka', am: 'የፋይናንስ ክፍል' },
-    'Business': { ar: 'إدارة المستشفى والتنسيق الطبي', so: 'Maamulka Isbitaalka & Xiriirka', am: 'የሆስፒታል አስተዳደር' }
-  };
-
-  const getLocalizedDepartment = (dept?: string) => {
-    if (!dept) return dept || '';
-    const cleanDept = dept.trim();
-    const found = departmentTranslations[cleanDept];
-    if (found && currentLang in found) {
-      return found[currentLang as 'ar' | 'so' | 'am'];
-    }
-    return dept;
-  };
 
   // Status Indicator Mapping
   const getStatusLabel = (status: string) => {
@@ -276,9 +249,7 @@ export const HR = () => {
   };
   
   // Employee Filter State
-  const [filterDept, setFilterDept] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [employeeViewMode, setEmployeeViewMode] = useState<'table' | 'grid'>('table');
 
   // Import/Export State
@@ -342,7 +313,6 @@ export const HR = () => {
   });
   const [editingVacancyId, setEditingVacancyId] = useState<string | null>(null);
   const [vacancySearchQuery, setVacancySearchQuery] = useState('');
-  const [vacancyDeptFilter, setVacancyDeptFilter] = useState('All');
   const [vacancyStatusFilter, setVacancyStatusFilter] = useState<'All' | 'Open' | 'Closed' | 'Draft'>('All');
   const [vacancyTypeFilter, setVacancyTypeFilter] = useState('All');
   const [viewingVacancyDetail, setViewingVacancyDetail] = useState<JobVacancy | null>(null);
@@ -351,7 +321,6 @@ export const HR = () => {
   const [overviewAttendanceFilter, setOverviewAttendanceFilter] = useState<'All' | 'On Shift' | 'Today' | 'Alerts'>('All');
   const [attendanceSearchQuery, setAttendanceSearchQuery] = useState('');
   const [attendanceStatusFilter, setAttendanceStatusFilter] = useState<'All' | StaffAttendanceRecord['status']>('All');
-  const [attendanceDeptFilter, setAttendanceDeptFilter] = useState('All');
   const [attendanceDateFilter, setAttendanceDateFilter] = useState<string>('');
   const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
   const [editingAttendanceId, setEditingAttendanceId] = useState<string | null>(null);
@@ -376,7 +345,6 @@ export const HR = () => {
   // Payroll Management State
   const [isPayrollModalOpen, setIsPayrollModalOpen] = useState(false);
   const [payrollSearchQuery, setPayrollSearchQuery] = useState('');
-  const [payrollDeptFilter, setPayrollDeptFilter] = useState('All');
   const [payrollSort, setPayrollSort] = useState<'newest' | 'oldest' | 'highest' | 'lowest'>('newest');
   const [viewingPayrollDetail, setViewingPayrollDetail] = useState<Transaction | null>(null);
   const payrollMonth = new Date().toLocaleString(isRTL ? 'ar-EG' : currentLang === 'so' ? 'so-SO' : 'en-US', { month: 'long', year: 'numeric' });
@@ -396,15 +364,8 @@ export const HR = () => {
         const date = (p.date || '').toLowerCase();
         const amt = String(p.amount || '');
         const emp = instructors.find(i => i.id === p.personId);
-        const dept = emp ? (getLocalizedDepartment(emp.faculty) || '').toLowerCase() : '';
-        return name.includes(q) || desc.includes(q) || date.includes(q) || amt.includes(q) || dept.includes(q);
-      });
-    }
-
-    if (payrollDeptFilter !== 'All') {
-      list = list.filter(p => {
-        const emp = instructors.find(i => i.id === p.personId);
-        return emp && emp.faculty === payrollDeptFilter;
+        const role = emp ? (emp.subject || '').toLowerCase() : '';
+        return name.includes(q) || desc.includes(q) || date.includes(q) || amt.includes(q) || role.includes(q);
       });
     }
 
@@ -417,7 +378,7 @@ export const HR = () => {
     });
 
     return list;
-  }, [transactions, payrollSearchQuery, payrollDeptFilter, payrollSort, instructors, currentLang]);
+  }, [transactions, payrollSearchQuery, payrollSort, instructors]);
 
   const filteredInstructors = useMemo(() => {
     return instructors.filter(i => {
@@ -425,17 +386,15 @@ export const HR = () => {
       const term = searchTerm.toLowerCase().trim();
       const name = `${i.firstName} ${i.lastName}`.toLowerCase();
       const email = (i.email || '').toLowerCase();
-      const dept = (getLocalizedDepartment(i.faculty) || '').toLowerCase();
       const subject = (i.subject || '').toLowerCase();
       const phone = (i.phone || '').toLowerCase();
 
-      const matchesSearch = !term || name.includes(term) || email.includes(term) || dept.includes(term) || subject.includes(term) || phone.includes(term);
-      const matchesDept = filterDept === 'All' || i.faculty === filterDept;
+      const matchesSearch = !term || name.includes(term) || email.includes(term) || subject.includes(term) || phone.includes(term);
       const matchesStatus = filterStatus === 'All' || i.status === filterStatus;
 
-      return matchesSelected && matchesSearch && matchesDept && matchesStatus;
+      return matchesSelected && matchesSearch && matchesStatus;
     });
-  }, [instructors, selectedEmployeeId, searchTerm, filterDept, filterStatus, currentLang]);
+  }, [instructors, selectedEmployeeId, searchTerm, filterStatus]);
 
   const stats = useMemo(() => {
     const totalStaff = instructors.length;
@@ -479,34 +438,32 @@ export const HR = () => {
     return leaveRequests.filter(leave => {
       const emp = instructors.find(i => i.id === leave.employeeId);
       const empName = emp ? `${emp.firstName} ${emp.lastName}`.toLowerCase() : '';
-      const empDept = emp ? (getLocalizedDepartment(emp.faculty) || '').toLowerCase() : '';
+      const empRole = emp ? (emp.subject || '').toLowerCase() : '';
       const reason = (leave.reason || '').toLowerCase();
       const q = leaveSearchQuery.toLowerCase().trim();
 
-      const matchesSearch = !q || empName.includes(q) || empDept.includes(q) || reason.includes(q) || leave.type.toLowerCase().includes(q);
+      const matchesSearch = !q || empName.includes(q) || empRole.includes(q) || reason.includes(q) || leave.type.toLowerCase().includes(q);
       const matchesStatus = leaveStatusFilter === 'All' || leave.status === leaveStatusFilter;
       const matchesType = leaveTypeFilter === 'All' || leave.type === leaveTypeFilter;
 
       return matchesSearch && matchesStatus && matchesType;
     });
-  }, [leaveRequests, instructors, leaveSearchQuery, leaveStatusFilter, leaveTypeFilter, currentLang]);
+  }, [leaveRequests, instructors, leaveSearchQuery, leaveStatusFilter, leaveTypeFilter]);
 
   const filteredJobVacancies = useMemo(() => {
     return jobVacancies.filter(job => {
       const q = vacancySearchQuery.toLowerCase().trim();
       const title = (job.title || '').toLowerCase();
-      const dept = (getLocalizedDepartment(job.department) || '').toLowerCase();
       const loc = (job.location || '').toLowerCase();
       const desc = (job.description || '').toLowerCase();
 
-      const matchesSearch = !q || title.includes(q) || dept.includes(q) || loc.includes(q) || desc.includes(q);
-      const matchesDept = vacancyDeptFilter === 'All' || job.department === vacancyDeptFilter;
+      const matchesSearch = !q || title.includes(q) || loc.includes(q) || desc.includes(q);
       const matchesStatus = vacancyStatusFilter === 'All' || job.status === vacancyStatusFilter;
       const matchesType = vacancyTypeFilter === 'All' || job.type === vacancyTypeFilter;
 
-      return matchesSearch && matchesDept && matchesStatus && matchesType;
+      return matchesSearch && matchesStatus && matchesType;
     });
-  }, [jobVacancies, vacancySearchQuery, vacancyDeptFilter, vacancyStatusFilter, vacancyTypeFilter, currentLang]);
+  }, [jobVacancies, vacancySearchQuery, vacancyStatusFilter, vacancyTypeFilter]);
 
   const vacancyStats = useMemo(() => {
     const total = jobVacancies.length;
@@ -533,17 +490,15 @@ export const HR = () => {
         const matchesSearch =
           !q ||
           (rec.staffName || '').toLowerCase().includes(q) ||
-          (rec.department || '').toLowerCase().includes(q) ||
           (rec.staffRole || '').toLowerCase().includes(q) ||
           (rec.shiftName || '').toLowerCase().includes(q) ||
           (rec.notes || '').toLowerCase().includes(q);
         const matchesStatus = attendanceStatusFilter === 'All' || rec.status === attendanceStatusFilter;
-        const matchesDept = attendanceDeptFilter === 'All' || rec.department === attendanceDeptFilter;
         const matchesDate = !attendanceDateFilter || rec.date === attendanceDateFilter;
-        return matchesSearch && matchesStatus && matchesDept && matchesDate;
+        return matchesSearch && matchesStatus && matchesDate;
       })
       .sort((a, b) => new Date(b.checkInTime || b.date).getTime() - new Date(a.checkInTime || a.date).getTime());
-  }, [staffAttendance, attendanceSearchQuery, attendanceStatusFilter, attendanceDeptFilter, attendanceDateFilter]);
+  }, [staffAttendance, attendanceSearchQuery, attendanceStatusFilter, attendanceDateFilter]);
 
   const attendanceStats = useMemo(() => {
     const today = new Date().toISOString().split('T')[0];
@@ -869,7 +824,7 @@ export const HR = () => {
       firstName: '',
       lastName: '',
       email: '',
-      faculty: faculties[0]?.name || '',
+      faculty: '',
       subject: '',
       salary: 0,
       status: 'Active',
@@ -1052,7 +1007,7 @@ export const HR = () => {
       : isSelf
       ? userProfile.name
       : existing?.staffName || 'Staff Member';
-    const department = matchedStaff?.faculty || existing?.department || 'Agency Operations';
+    const department = matchedStaff?.faculty || existing?.department || '';
     const staffRole = matchedStaff?.subject || (isSelf ? (currentUser?.role || userProfile.role) : existing?.staffRole || 'Staff');
 
     const dateStr = attendanceFormData.date || new Date().toISOString().split('T')[0];
@@ -1137,13 +1092,13 @@ export const HR = () => {
     let filename = '';
     
     if (activeTab === 'Employees') {
-        headers = 'FirstName,LastName,Email,Faculty,Subject,Salary,Status';
+        headers = 'FirstName,LastName,Email,Role,Salary,Status';
         filename = 'staff_template.csv';
     } else if (activeTab === 'Leave Management') {
         headers = 'EmployeeEmail,Type,StartDate,EndDate,Reason,Status';
         filename = 'leave_template.csv';
     } else if (activeTab === 'Recruitment') {
-        headers = 'Title,Department,Type,Location,Status,ClosingDate';
+        headers = 'Title,Type,Location,Status,ClosingDate';
         filename = 'vacancy_template.csv';
     } else if (activeTab === 'Payroll') {
         headers = 'Date,EmployeeEmail,Amount,Description,Status';
@@ -1175,8 +1130,8 @@ export const HR = () => {
        
        if (activeTab === 'Employees') {
           if (parts.length < 3) return { valid: false, data: null, message: isRTL ? 'تنسيق غير صالح' : 'Invalid format' };
-          const [f, l, e, fac, sub, sal, stat] = parts;
-          return { valid: true, data: { firstName: f, lastName: l, email: e, faculty: fac, subject: sub, salary: parseFloat(sal)||0, status: stat||'Active' } };
+          const [f, l, e, sub, sal, stat] = parts;
+          return { valid: true, data: { firstName: f, lastName: l, email: e, faculty: '', subject: sub, salary: parseFloat(sal)||0, status: stat||'Active' } };
        } else if (activeTab === 'Leave Management') {
           const [email, type, start, end, reason, status] = parts;
           const emp = instructors.find(i => i.email.toLowerCase() === email.toLowerCase());
@@ -1184,8 +1139,8 @@ export const HR = () => {
           const days = Math.ceil((new Date(end).getTime() - new Date(start).getTime()) / (1000 * 3600 * 24)) + 1;
           return { valid: true, data: { employeeId: emp.id, type, startDate: start, endDate: end, days, reason, status: status||'Pending', appliedOn: new Date().toISOString().split('T')[0] } };
        } else if (activeTab === 'Recruitment') {
-          const [title, dept, type, loc, stat, close] = parts;
-          return { valid: true, data: { title, department: dept, type, location: loc, status: stat||'Open', closingDate: close, postedDate: new Date().toISOString().split('T')[0], applicantsCount: 0 } };
+          const [title, type, loc, stat, close] = parts;
+          return { valid: true, data: { title, department: '', type, location: loc, status: stat||'Open', closingDate: close, postedDate: new Date().toISOString().split('T')[0], applicantsCount: 0 } };
        } else if (activeTab === 'Payroll') {
           const [date, email, amount, desc, status] = parts;
           const emp = instructors.find(i => i.email.toLowerCase() === email.toLowerCase());
@@ -1218,13 +1173,13 @@ export const HR = () => {
     let rows: any[][] = [];
     
     if (activeTab === 'Employees') {
-        headers = ['First Name', 'Last Name', 'Email', 'Faculty', 'Subject', 'Salary', 'Status'];
-        rows = instructors.map(i => [i.firstName, i.lastName, i.email, i.faculty, i.subject, i.salary, i.status]);
+        headers = ['First Name', 'Last Name', 'Email', 'Role / Position', 'Salary', 'Status'];
+        rows = instructors.map(i => [i.firstName, i.lastName, i.email, i.subject, i.salary, i.status]);
     } else if (activeTab === 'Attendance') {
-        headers = ['Staff Name', 'Department', 'Date', 'Shift', 'Check-In', 'Check-Out', 'Duration', 'Status', 'Notes'];
+        headers = ['Staff Name', 'Role', 'Date', 'Shift', 'Check-In', 'Check-Out', 'Duration', 'Status', 'Notes'];
         rows = filteredStaffAttendance.map(a => [
           a.staffName,
-          a.department || '',
+          a.staffRole || '',
           a.date,
           a.shiftName || '',
           formatAttendanceTime(a.checkInTime),
@@ -1240,8 +1195,8 @@ export const HR = () => {
             return [emp ? `${emp.firstName} ${emp.lastName}` : 'Unknown', l.type, l.startDate, l.endDate, l.days, l.status];
         });
     } else if (activeTab === 'Recruitment') {
-        headers = ['Title', 'Department', 'Type', 'Location', 'Status', 'Applicants'];
-        rows = jobVacancies.map(j => [j.title, j.department, j.type, j.location, j.status, j.applicantsCount]);
+        headers = ['Title', 'Type', 'Location', 'Status', 'Applicants'];
+        rows = jobVacancies.map(j => [j.title, j.type, j.location, j.status, j.applicantsCount]);
     } else if (activeTab === 'Payroll') {
         headers = ['Date', 'Person', 'Description', 'Amount', 'Status'];
         rows = payrollHistory.map(p => [p.date, p.relatedName, p.description, p.amount, p.status]);
@@ -1271,13 +1226,13 @@ export const HR = () => {
     let body: any[] = [];
 
     if (activeTab === 'Employees') {
-        head = [[t('firstNameLabel') + ' & ' + t('lastNameLabel'), t('institutionalEmailLabel'), t('departmentLabel'), t('rolePositionLabel'), t('monthlySalaryLabel'), t('statusLabel')]];
-        body = instructors.map(i => [`${i.firstName} ${i.lastName}`, i.email, getLocalizedDepartment(i.faculty), i.subject, `$${i.salary}`, getStatusLabel(i.status)]);
+        head = [[t('firstNameLabel') + ' & ' + t('lastNameLabel'), t('institutionalEmailLabel'), t('rolePositionLabel'), t('monthlySalaryLabel'), t('statusLabel')]];
+        body = instructors.map(i => [`${i.firstName} ${i.lastName}`, i.email, i.subject, `$${i.salary}`, getStatusLabel(i.status)]);
     } else if (activeTab === 'Attendance') {
-        head = [[tr('Staff Member', 'Shaqaalaha', 'الموظف', 'ሰራተኛ'), t('departmentLabel'), t('colDate'), tr('Shift', 'Shift-ka', 'الوردية', 'ፈረቃ'), tr('Check-In', 'Soo-gelitaan', 'الحضور', 'መግቢያ'), tr('Check-Out', 'Bixitaan', 'الانصراف', 'መውጫ'), tr('Duration', 'Muddada', 'المدة', 'ቆይታ'), t('statusLabel')]];
+        head = [[tr('Staff Member', 'Shaqaalaha', 'الموظف', 'ሰራተኛ'), tr('Role', 'Xilka', 'الدور الوظيفي', 'የስራ ድርሻ'), t('colDate'), tr('Shift', 'Shift-ka', 'الوردية', 'ፈረቃ'), tr('Check-In', 'Soo-gelitaan', 'الحضور', 'መግቢያ'), tr('Check-Out', 'Bixitaan', 'الانصراف', 'መውጫ'), tr('Duration', 'Muddada', 'المدة', 'ቆይታ'), t('statusLabel')]];
         body = filteredStaffAttendance.map(a => [
           a.staffName,
-          getLocalizedDepartment(a.department),
+          a.staffRole || '—',
           a.date,
           a.shiftName || '—',
           formatAttendanceTime(a.checkInTime),
@@ -1292,8 +1247,8 @@ export const HR = () => {
             return [emp ? `${emp.firstName} ${emp.lastName}` : 'Unknown', getLeaveTypeLabel(l.type), `${l.startDate} to ${l.endDate}`, l.reason, getStatusLabel(l.status)];
         });
     } else if (activeTab === 'Recruitment') {
-        head = [[t('jobTitleLabel'), t('departmentLabel'), t('employmentTypeLabel'), t('statusLabel'), t('applicantsCountLabel').replace(': {n}', '')]];
-        body = jobVacancies.map(j => [j.title, getLocalizedDepartment(j.department), getJobTypeLabel(j.type), getStatusLabel(j.status), j.applicantsCount]);
+        head = [[t('jobTitleLabel'), t('employmentTypeLabel'), tr('Location', 'Goobta', 'الموقع', 'ቦታ'), t('statusLabel'), t('applicantsCountLabel').replace(': {n}', '')]];
+        body = jobVacancies.map(j => [j.title, getJobTypeLabel(j.type), j.location || 'Main Hospital', getStatusLabel(j.status), j.applicantsCount]);
     } else if (activeTab === 'Payroll') {
         head = [[t('colDate'), t('colBeneficiary'), t('colDescription'), t('colAmount'), t('statusLabel')]];
         body = payrollHistory.map(p => [p.date, p.relatedName, p.description, `$${p.amount}`, getStatusLabel(p.status)]);
@@ -1424,7 +1379,7 @@ export const HR = () => {
                            type="button"
                            onClick={() => {
                               setEditingVacancyId(null);
-                              setVacancyFormData({ title: '', department: faculties[0]?.name || 'Cardiology', type: 'Full-time', location: 'Main Hospital / Tele-Consult', status: 'Open', postedDate: new Date().toISOString().split('T')[0], closingDate: '', description: '' });
+                              setVacancyFormData({ title: '', department: '', type: 'Full-time', location: 'Main Hospital / Tele-Consult', status: 'Open', postedDate: new Date().toISOString().split('T')[0], closingDate: '', description: '' });
                               setIsVacancyModalOpen(true);
                            }}
                            className="h-10 px-4 bg-white/10 hover:bg-white/15 text-slate-100 border border-white/15 rounded-xl font-bold text-xs tracking-wide transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap backdrop-blur-xs"
@@ -1682,7 +1637,7 @@ export const HR = () => {
                                           </span>
                                        </div>
                                        <p className="text-[10px] text-slate-400 truncate">
-                                          {getLocalizedDepartment(job.department)} • {theme?.language === 'so' ? 'Xiritaanka:' : 'Closing:'} {job.closingDate || 'Until filled'}
+                                          {job.location || tr('Main Hospital / Tele-Consult', 'Cisbitaalka Guud', 'المستشفى الرئيسي', 'ዋና ሆስፒታል')} • {theme?.language === 'so' ? 'Xiritaanka:' : 'Closing:'} {job.closingDate || 'Until filled'}
                                        </p>
                                     </div>
                                     <div className="text-right shrink-0">
@@ -1924,7 +1879,7 @@ export const HR = () => {
                                                       </span>
                                                    </div>
                                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                                                      {getLocalizedDepartment(rec.department || 'Agency Operations')}
+                                                      {rec.staffRole || tr('Clinical Staff', 'Shaqaale Caafimaad', 'كادر طبي', 'የህክምና ሰራተኛ')}
                                                       <span aria-hidden="true"> · </span>
                                                       <span>{rec.shiftName || 'Clinical Shift'}</span>
                                                    </p>
@@ -2305,7 +2260,7 @@ export const HR = () => {
                               </span>
                            </div>
                            <h4 className="text-sm sm:text-base font-black text-gray-900 dark:text-white">
-                              {getEmployeeDisplayName(selectedEmp)} <span className="text-gray-500 dark:text-gray-400 font-normal text-xs">• {getLocalizedDepartment(selectedEmp.faculty)} ({selectedEmp.subject})</span>
+                              {getEmployeeDisplayName(selectedEmp)} <span className="text-gray-500 dark:text-gray-400 font-normal text-xs">• {selectedEmp.subject || tr('Clinical Staff', 'Shaqaale Caafimaad', 'كادر طبي', 'ሰራተኛ')}</span>
                            </h4>
                         </div>
                      </div>
@@ -2342,10 +2297,10 @@ export const HR = () => {
                         onChange={e => setSearchTerm(e.target.value)}
                         placeholder={
                            theme?.language === 'so' 
-                              ? 'Raadi magaca shaqaalaha, xirfadda, waaxda ama iimaylka...' 
+                              ? 'Raadi magaca shaqaalaha, xilka ama iimaylka...' 
                               : isRTL 
-                              ? 'البحث باسم الموظف، التخصص، القسم أو البريد...' 
-                              : 'Search staff by name, role, dept or email...'
+                              ? 'البحث باسم الموظف، التخصص أو البريد...' 
+                              : 'Search staff by name, role, or email...'
                         } 
                         className={`w-full h-10 sm:h-11 ${isRTL ? 'pr-10 sm:pr-11 pl-9' : 'pl-10 sm:pl-11 pr-9'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 focus:bg-white dark:focus:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:truncate focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 dark:focus:border-indigo-400 outline-none transition-all shadow-xs`}
                      />
@@ -2372,18 +2327,6 @@ export const HR = () => {
 
                {/* Filter Dropdowns, View Switch & Action Buttons */}
                <div className="grid grid-cols-2 sm:flex sm:flex-row items-center gap-2 sm:gap-2.5 lg:gap-3 shrink-0 w-full lg:w-auto">
-                  {/* Department Filter */}
-                  <select
-                     value={filterDept}
-                     onChange={e => setFilterDept(e.target.value)}
-                     className={`h-10 sm:h-11 ${isRTL ? 'pr-3 pl-8' : 'pl-3 pr-8'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs`}
-                  >
-                     <option value="All">{theme?.language === 'so' ? 'Dhammaan Waaxyaha' : isRTL ? 'كافة الأقسام' : 'All Departments'}</option>
-                     {faculties.map(f => (
-                        <option key={f.id} value={f.name}>{getLocalizedDepartment(f.name)}</option>
-                     ))}
-                  </select>
-
                   {/* Status Filter */}
                   <select
                      value={filterStatus}
@@ -2490,7 +2433,6 @@ export const HR = () => {
                         <thead className="bg-slate-50/80 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-700/80">
                            <tr>
                               <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('colEmployee')}</th>
-                              <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('departmentLabel')}</th>
                               <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('rolePositionLabel')}</th>
                               <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('joinedLabel')}</th>
                               <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('statusLabel')}</th>
@@ -2539,14 +2481,6 @@ export const HR = () => {
                                              </p>
                                           </div>
                                        </div>
-                                    </td>
-
-                                    {/* Department */}
-                                    <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
-                                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-600">
-                                          <Building2 size={11} className="text-slate-400 shrink-0" />
-                                          <span className="truncate max-w-[130px]">{getLocalizedDepartment(inst.faculty)}</span>
-                                       </span>
                                     </td>
 
                                     {/* Role / Position */}
@@ -2627,7 +2561,7 @@ export const HR = () => {
 
                            {filteredInstructors.length === 0 && (
                               <tr>
-                                 <td colSpan={7} className="py-16 text-center text-slate-400">
+                                 <td colSpan={6} className="py-16 text-center text-slate-400">
                                     <div className="max-w-xs mx-auto space-y-2">
                                        <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-2">
                                           <Users size={24} />
@@ -2668,8 +2602,8 @@ export const HR = () => {
                               {/* Header Badges */}
                               <div className="flex items-center justify-between gap-2 mb-3.5">
                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-600">
-                                    <Building2 size={11} className="text-slate-400 shrink-0" />
-                                    <span className="truncate max-w-[130px]">{getLocalizedDepartment(inst.faculty)}</span>
+                                    <Briefcase size={11} className="text-slate-400 shrink-0" />
+                                    <span className="truncate max-w-[145px]">{inst.subject || tr('Clinical Staff', 'Shaqaale Caafimaad', 'كادر طبي', 'ሰራተኛ')}</span>
                                  </span>
                                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0 ${statusBadgeClass}`}>
                                     <span className={`w-1.5 h-1.5 rounded-full ${inst.status === 'Active' ? 'bg-emerald-500 animate-pulse' : inst.status === 'On Leave' ? 'bg-amber-500' : 'bg-rose-500'}`} />
@@ -2774,18 +2708,17 @@ export const HR = () => {
                      </h4>
                      <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                         {theme?.language === 'so' 
-                           ? 'Wax ka beddel baaritaanka ama shaandhada waaxda iyo xaaladda shaqada.' 
+                           ? 'Wax ka beddel baaritaanka ama shaandhada xaaladda shaqada.' 
                            : isRTL 
-                           ? 'يرجى تجربة تعديل معايير البحث أو اختيار قسم مختلف.' 
-                           : 'Try adjusting your search query, department, or status filters.'}
+                           ? 'يرجى تجربة تعديل معايير البحث أو حالة الموظف.' 
+                           : 'Try adjusting your search query or status filters.'}
                      </p>
-                     {(searchTerm || filterDept !== 'All' || filterStatus !== 'All' || selectedEmployeeId !== 'All') && (
+                     {(searchTerm || filterStatus !== 'All' || selectedEmployeeId !== 'All') && (
                         <div className="pt-2">
                            <Button 
                               variant="secondary"
                               onClick={() => {
                                  setSearchTerm('');
-                                 setFilterDept('All');
                                  setFilterStatus('All');
                                  setSelectedEmployeeId('All');
                               }}
@@ -2963,7 +2896,7 @@ export const HR = () => {
                </div>
             </div>
 
-            {/* Toolbar: Search, Date Filter, Dept Filter, Export & Add Log */}
+            {/* Toolbar: Search, Date Filter, Status Filter, Export & Add Log */}
             <div className="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                <div className="flex flex-wrap items-center gap-2.5 flex-1">
                   <div className="relative flex-1 min-w-[200px]">
@@ -2972,7 +2905,7 @@ export const HR = () => {
                         type="text"
                         value={attendanceSearchQuery}
                         onChange={e => setAttendanceSearchQuery(e.target.value)}
-                        placeholder={tr('Search staff name, department, shift, or notes...', 'Raadi magaca shaqaalaha, waaxda, ama shift-ka...', 'ابحث عن الموظف أو القسم أو الوردية...', 'ሰራተኛ፣ ክፍል ወይም ፈረቃ ይፈልጉ...')}
+                        placeholder={tr('Search staff name, role, shift, or notes...', 'Raadi magaca shaqaalaha, xilka, ama shift-ka...', 'ابحث عن الموظف أو الدور أو الوردية...', 'ሰራተኛ፣ የስራ ድርሻ ወይም ፈረቃ ይፈልጉ...')}
                         className={`w-full h-10 ${isRTL ? 'pr-10 pl-3' : 'pl-10 pr-3'} rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500/30`}
                      />
                   </div>
@@ -2993,16 +2926,6 @@ export const HR = () => {
                         </button>
                      )}
                   </div>
-                  <select
-                     value={attendanceDeptFilter}
-                     onChange={e => setAttendanceDeptFilter(e.target.value)}
-                     className="h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200"
-                  >
-                     <option value="All">{tr('All Departments', 'Dhammaan Waaxyaha', 'جميع الأقسام', 'ሁሉም ክፍሎች')}</option>
-                     {Array.from(new Set([...faculties.map(f => f.name), 'Agency Operations'])).map(dept => (
-                        <option key={dept} value={dept}>{getLocalizedDepartment(dept)}</option>
-                     ))}
-                  </select>
                   <select
                      value={attendanceStatusFilter}
                      onChange={e => setAttendanceStatusFilter(e.target.value as any)}
@@ -3091,7 +3014,7 @@ export const HR = () => {
                                           <div className="min-w-0">
                                              <p className="font-bold text-slate-900 dark:text-white truncate">{rec.staffName}</p>
                                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                                {getLocalizedDepartment(rec.department)}{rec.staffRole ? ` · ${rec.staffRole}` : ''}
+                                                {rec.staffRole || tr('Clinical Staff', 'Shaqaale Caafimaad', 'كادر طبي', 'ሰራተኛ')}
                                              </p>
                                           </div>
                                        </div>
@@ -3172,13 +3095,12 @@ export const HR = () => {
                         {tr('Start a shift from your profile menu or log an attendance entry for any team member.', 'Bilow shift adigoo adeegsanaya profile-kaaga ama diiwaangeli shaqaale cusub.', 'ابدأ وردية من ملفك الشخصي أو سجل حضوراً جديداً.', 'ከመገለጫዎ ፈረቃ ይጀምሩ ወይም አዲስ መዝገብ ያስገቡ።')}
                      </p>
                      <div className="flex items-center justify-center gap-2 pt-1">
-                        {(attendanceSearchQuery || attendanceStatusFilter !== 'All' || attendanceDeptFilter !== 'All' || attendanceDateFilter) && (
+                        {(attendanceSearchQuery || attendanceStatusFilter !== 'All' || attendanceDateFilter) && (
                            <Button
                               variant="secondary"
                               onClick={() => {
                                  setAttendanceSearchQuery('');
                                  setAttendanceStatusFilter('All');
-                                 setAttendanceDeptFilter('All');
                                  setAttendanceDateFilter('');
                               }}
                               className="text-xs font-bold"
@@ -3315,7 +3237,7 @@ export const HR = () => {
                            ? "Raadi codsi, shaqaale ama sabab..." 
                            : theme?.language === "ar" 
                            ? "البحث باسم الموظف أو السبب..." 
-                           : "Search staff name, reason, or dept..."
+                           : "Search staff name, role, or reason..."
                        } 
                        className={`w-full h-10 sm:h-11 ${isRTL ? "pr-10 sm:pr-11 pl-9" : "pl-10 sm:pl-11 pr-9"} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 focus:bg-white dark:focus:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:truncate focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 dark:focus:border-indigo-400 outline-none transition-all shadow-xs`}
                      />
@@ -3475,7 +3397,7 @@ export const HR = () => {
                                             {emp ? `${emp.firstName} ${emp.lastName}` : (isRTL ? "غير معروف" : "Unknown")}
                                          </p>
                                          <p className="text-[10px] text-slate-400 truncate">
-                                            {emp?.faculty ? getLocalizedDepartment(emp.faculty) : t("appliedOnLabel").replace("{date}", leave.appliedOn)}
+                                            {emp?.subject || t("appliedOnLabel").replace("{date}", leave.appliedOn)}
                                          </p>
                                       </div>
                                    </div>
@@ -3733,10 +3655,10 @@ export const HR = () => {
                         onChange={e => setVacancySearchQuery(e.target.value)}
                         placeholder={
                            theme?.language === 'so' 
-                              ? 'Raadi booska, waaxda, goobta ama shuruudaha...' 
+                              ? 'Raadi booska, nooca, goobta ama shuruudaha...' 
                               : isRTL 
-                              ? 'البحث في المسمى الوظيفي، القسم، أو الموقع...' 
-                              : 'Search job title, department, type or location...'
+                              ? 'البحث في المسمى الوظيفي، النوع، أو الموقع...' 
+                              : 'Search job title, type or location...'
                         } 
                         className={`w-full h-10 sm:h-11 ${isRTL ? 'pr-10 sm:pr-11 pl-9' : 'pl-10 sm:pl-11 pr-9'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 focus:bg-white dark:focus:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:truncate focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 dark:focus:border-indigo-400 outline-none transition-all shadow-xs`}
                      />
@@ -3773,18 +3695,6 @@ export const HR = () => {
                      <option value="Open">{getStatusLabel('Open')}</option>
                      <option value="Closed">{getStatusLabel('Closed')}</option>
                      <option value="Draft">{getStatusLabel('Draft')}</option>
-                  </select>
-
-                  {/* Department Filter */}
-                  <select
-                     value={vacancyDeptFilter}
-                     onChange={e => setVacancyDeptFilter(e.target.value)}
-                     className={`h-10 sm:h-11 ${isRTL ? 'pr-3 pl-8' : 'pl-3 pr-8'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs`}
-                  >
-                     <option value="All">{theme?.language === 'so' ? 'Dhammaan Waaxyaha' : isRTL ? 'كافة الأقسام' : 'All Departments'}</option>
-                     {faculties.map(f => (
-                        <option key={f.id} value={f.name}>{getLocalizedDepartment(f.name)}</option>
-                     ))}
                   </select>
 
                   {/* Employment Type Filter */}
@@ -3849,7 +3759,7 @@ export const HR = () => {
                            setEditingVacancyId(null); 
                            setVacancyFormData({
                               title: '', 
-                              department: faculties[0]?.name || 'Cardiology', 
+                              department: '', 
                               type: 'Full-time', 
                               location: 'Main Hospital / Tele-Consult', 
                               status: 'Open', 
@@ -3899,11 +3809,7 @@ export const HR = () => {
                            {/* Card Header Badges */}
                            <div className="flex items-center justify-between gap-2 mb-3">
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-600">
-                                    <Building2 size={11} className="text-slate-400 shrink-0" />
-                                    <span className="truncate max-w-[120px]">{getLocalizedDepartment(job.department)}</span>
-                                 </span>
-                                 <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-wider border ${typeBadgeClass}`}>
+                                 <span className={`inline-flex items-center px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border ${typeBadgeClass}`}>
                                     {getJobTypeLabel(job.type)}
                                  </span>
                               </div>
@@ -4007,18 +3913,17 @@ export const HR = () => {
                      </h4>
                      <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                         {theme?.language === 'so' 
-                           ? 'Wax ka beddel raadinta ama shaandhooyinka xaaladda, waaxda ama nooca shaqada.' 
+                           ? 'Wax ka beddel raadinta ama shaandhooyinka xaaladda iyo nooca shaqada.' 
                            : isRTL 
-                           ? 'يرجى تجربة تعديل معايير البحث أو تصفية الحالات والأقسام.' 
-                           : 'Try adjusting your search criteria, status, department or employment type filters.'}
+                           ? 'يرجى تجربة تعديل معايير البحث أو تصفية الحالات ونوع الدوام.' 
+                           : 'Try adjusting your search criteria, status, or employment type filters.'}
                      </p>
-                     {(vacancySearchQuery || vacancyDeptFilter !== 'All' || vacancyStatusFilter !== 'All' || vacancyTypeFilter !== 'All') && (
+                     {(vacancySearchQuery || vacancyStatusFilter !== 'All' || vacancyTypeFilter !== 'All') && (
                         <div className="pt-2">
                            <Button 
                               variant="secondary"
                               onClick={() => {
                                  setVacancySearchQuery('');
-                                 setVacancyDeptFilter('All');
                                  setVacancyStatusFilter('All');
                                  setVacancyTypeFilter('All');
                               }}
@@ -4226,18 +4131,6 @@ export const HR = () => {
 
                {/* Filter Dropdowns & Action Buttons */}
                <div className="grid grid-cols-2 sm:flex sm:flex-row items-center gap-2 sm:gap-2.5 lg:gap-3 shrink-0 w-full lg:w-auto">
-                  {/* Department Filter */}
-                  <select
-                     value={payrollDeptFilter}
-                     onChange={e => setPayrollDeptFilter(e.target.value)}
-                     className={`h-10 sm:h-11 ${isRTL ? 'pr-3 pl-8' : 'pl-3 pr-8'} rounded-xl sm:rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/90 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-xs`}
-                  >
-                     <option value="All">{theme?.language === 'so' ? 'Dhammaan Waaxyaha' : isRTL ? 'كافة الأقسام' : 'All Departments'}</option>
-                     {faculties.map(f => (
-                        <option key={f.id} value={f.name}>{getLocalizedDepartment(f.name)}</option>
-                     ))}
-                  </select>
-
                   {/* Sort Order */}
                   <select
                      value={payrollSort}
@@ -4302,7 +4195,6 @@ export const HR = () => {
                      <thead className="bg-slate-50/80 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-700/80">
                         <tr>
                            <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('colBeneficiary')}</th>
-                           <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('departmentLabel')}</th>
                            <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('colDate')}</th>
                            <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('colDescription')}</th>
                            <th className="px-4 sm:px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">{t('statusLabel')}</th>
@@ -4338,14 +4230,6 @@ export const HR = () => {
                                           </p>
                                        </div>
                                     </div>
-                                 </td>
-
-                                 {/* Department */}
-                                 <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-600">
-                                       <Building2 size={11} className="text-slate-400 shrink-0" />
-                                       <span className="truncate max-w-[120px]">{emp?.faculty ? getLocalizedDepartment(emp.faculty) : 'Medical Operations'}</span>
-                                    </span>
                                  </td>
 
                                  {/* Date */}
@@ -4415,7 +4299,7 @@ export const HR = () => {
 
                         {filteredPayrollHistory.length === 0 && (
                            <tr>
-                              <td colSpan={7} className="py-16 text-center text-slate-400">
+                              <td colSpan={6} className="py-16 text-center text-slate-400">
                                  <div className="max-w-xs mx-auto space-y-2">
                                     <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-2">
                                        <Receipt size={24} />
@@ -4424,7 +4308,7 @@ export const HR = () => {
                                        {t('noPayrollRecordsFound')}
                                     </p>
                                     <p className="text-xs text-slate-400">
-                                       {theme?.language === 'so' ? 'Wax ka beddel raadinta ama xilliga aad dooratay.' : isRTL ? 'يرجى تجربة تعديل معايير البحث أو القسم.' : 'Try adjusting your search query or department filter.'}
+                                       {theme?.language === 'so' ? 'Wax ka beddel raadinta ama xilliga aad dooratay.' : isRTL ? 'يرجى تجربة تعديل معايير البحث.' : 'Try adjusting your search query or sort filter.'}
                                     </p>
                                  </div>
                               </td>
@@ -4541,7 +4425,7 @@ export const HR = () => {
       {isStaffModalOpen && typeof document !== 'undefined' && createPortal((() => {
         const previewFullName = `${staffFormData.firstName || ''} ${staffFormData.lastName || ''}`.trim() || tr('New Employee', 'Shaqaale Cusub', 'موظف جديد', 'አዲስ ሰራተኛ');
         const previewAvatar = (staffFormData.avatarUrl || '').trim() || getInitialsAvatar(previewFullName);
-        const deptLabel = staffFormData.faculty ? getLocalizedDepartment(staffFormData.faculty) : tr('Department Pending', 'Waaxda Lama Dooran', 'لم يحدد القسم', 'ክፍል አልተመረጠም');
+        const roleLabel = staffFormData.subject?.trim() || tr('Clinical Role Pending', 'Xilka Lama Qorin', 'الدور الوظيفي قيد التحديد', 'የስራ ድርሻ አልተገለጸም');
 
         return (
           <div
@@ -4569,7 +4453,7 @@ export const HR = () => {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300">
                       <span className="font-semibold text-indigo-300 truncate max-w-[180px]">
-                        {deptLabel}
+                        {roleLabel}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>{getStatusLabel(staffFormData.status || 'Active')}</span>
@@ -4756,42 +4640,23 @@ export const HR = () => {
                     </div>
                   </section>
 
-                  {/* Section 2: Department, Clinical Role & Contact Details */}
+                  {/* Section 2: Clinical Role & Contact Details */}
                   <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
                     <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                       <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                        <Building2 size={15} />
+                        <Briefcase size={15} />
                       </div>
                       <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                         {tr(
-                          '2. Department, Clinical Role & Contact',
-                          '2. Waaxda, Xilka & Xiriirka Shaqaalaha',
-                          '2. القسم والدور الوظيفي ومعلومات الاتصال',
-                          '2. ክፍል፣ የስራ ድርሻ እና የመገኛ አድራሻ'
+                          '2. Clinical Role & Contact Details',
+                          '2. Xilka & Xiriirka Shaqaalaha',
+                          '2. الدور الوظيفي ومعلومات الاتصال',
+                          '2. የስራ ድርሻ እና የመገኛ አድራሻ'
                         )}
                       </h4>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {t('departmentLabel')} *
-                        </label>
-                        <select
-                          required
-                          value={staffFormData.faculty || ''}
-                          onChange={e => setStaffFormData(prev => ({ ...prev, faculty: e.target.value }))}
-                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        >
-                          <option value="">{t('selectEmployeePrompt') || tr('Select Department', 'Dooro Waaxda', 'اختر القسم', 'ክፍል ይምረጡ')}</option>
-                          {faculties.map(f => (
-                            <option key={f.name} value={f.name}>
-                              {getLocalizedDepartment(f.name)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
                           {t('rolePositionLabel')} *
@@ -4802,6 +4667,19 @@ export const HR = () => {
                           value={staffFormData.subject || ''}
                           onChange={e => setStaffFormData(prev => ({ ...prev, subject: e.target.value }))}
                           placeholder={tr('e.g. Senior Specialist / Medical Interpreter', 'Tusaale: Dhakhtar Takhasus / Turjubaan Caafimaad', 'مثال: طبيب استشاري / مترجم طبي', 'ለምሳሌ፡ ስፔሻሊስት ሐኪም / የህክምና አስተርጓሚ')}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Clinical Unit / Team Program', 'Qeybta / Barnaamijka Shaqada', 'الوحدة / البرنامج التخصصي', 'የስራ ክፍል / ፕሮግራም')}
+                        </label>
+                        <input
+                          type="text"
+                          value={staffFormData.program || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, program: e.target.value }))}
+                          placeholder={tr('e.g., International Patient Facilitation, Tele-Consult Unit', 'Tusaale: Xiriirinta Bukaanada Caalamiga / Tele-Consult', 'مثال: تنسيق المرضى الدوليين', 'ለምሳሌ፡ ዓለም አቀፍ የታካሚ ማስተባበሪያ')}
                           className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         />
                       </div>
@@ -4838,19 +4716,6 @@ export const HR = () => {
                             className={`w-full min-h-[42px] ${isRTL ? 'pr-10 pl-3.5 text-right' : 'pl-10 pr-3.5'} py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
                           />
                         </div>
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('Clinical Unit / Team Program', 'Qeybta / Barnaamijka Shaqada', 'الوحدة / البرنامج التخصصي', 'የስራ ክፍል / ፕሮግራም')}
-                        </label>
-                        <input
-                          type="text"
-                          value={staffFormData.program || ''}
-                          onChange={e => setStaffFormData(prev => ({ ...prev, program: e.target.value }))}
-                          placeholder={tr('e.g., International Patient Facilitation, Tele-Consult Unit', 'Tusaale: Xiriirinta Bukaanada Caalamiga / Tele-Consult', 'مثال: تنسيق المرضى الدوليين', 'ለምሳሌ፡ ዓለም አቀፍ የታካሚ ማስተባበሪያ')}
-                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        />
                       </div>
                     </div>
                   </section>
@@ -5406,8 +5271,8 @@ export const HR = () => {
                 {/* 1. Core Employment Profile Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                   <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-                    <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('departmentLabel')}</span>
-                    <span className="text-sm font-bold text-slate-900 dark:text-white">{getLocalizedDepartment(viewingStaff.faculty)}</span>
+                    <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('rolePositionLabel')}</span>
+                    <span className="text-sm font-bold text-slate-900 dark:text-white">{viewingStaff.subject || tr('Clinical Staff', 'Shaqaale Caafimaad', 'كادر طبي', 'ሰራተኛ')}</span>
                   </div>
                   <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
                     <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('monthlySalaryLabel')}</span>
@@ -5757,7 +5622,7 @@ export const HR = () => {
          <form onSubmit={handleVacancySubmit} dir={isRTL ? 'rtl' : 'ltr'} className={`space-y-4 p-2 ${isRTL ? 'text-right' : 'text-left'}`}>
             <Input label={t('jobTitleLabel')} required value={vacancyFormData.title} onChange={e => setVacancyFormData({...vacancyFormData, title: e.target.value})} />
             <div className="grid grid-cols-2 gap-4">
-               <Select label={t('departmentLabel')} required value={vacancyFormData.department} onChange={e => setVacancyFormData({...vacancyFormData, department: e.target.value})} options={faculties.map(f => ({ value: f.name, label: getLocalizedDepartment(f.name) }))} />
+               <Input label={tr('Location', 'Goobta', 'الموقع', 'ቦታ')} value={vacancyFormData.location || ''} onChange={e => setVacancyFormData({...vacancyFormData, location: e.target.value})} placeholder="Main Hospital / Tele-Consult" />
                <Select label={t('employmentTypeLabel')} value={vacancyFormData.type} onChange={e => setVacancyFormData({...vacancyFormData, type: e.target.value as any})} options={['Full-time', 'Part-time', 'Contract'].map(t => ({value: t, label: getJobTypeLabel(t)}))} />
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -5840,7 +5705,7 @@ export const HR = () => {
                            {viewingPayrollDetail.relatedName}
                         </h5>
                         <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                           {emp?.faculty ? getLocalizedDepartment(emp.faculty) : 'Clinical Specialist'} • {emp?.email || 'staff@medibridge.internal'}
+                           {emp?.subject || tr('Clinical Staff', 'Shaqaale Caafimaad', 'كادر طبي', 'ሰራተኛ')} • {emp?.email || 'staff@medibridge.internal'}
                         </p>
                      </div>
                      <div className="text-right shrink-0">
@@ -5944,7 +5809,7 @@ export const HR = () => {
                               {viewingVacancyDetail.title}
                            </h4>
                            <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5">
-                              {getLocalizedDepartment(viewingVacancyDetail.department)} • {getJobTypeLabel(viewingVacancyDetail.type)}
+                              {getJobTypeLabel(viewingVacancyDetail.type)} • {viewingVacancyDetail.location || tr('Main Hospital / Tele-Consult', 'Cisbitaalka Guud', 'المستشفى الرئيسي', 'ዋና ሆስፒታል')}
                            </p>
                         </div>
                      </div>
@@ -6060,7 +5925,7 @@ export const HR = () => {
                            {emp ? `${emp.firstName} ${emp.lastName}` : (isRTL ? 'غير معروف' : 'Unknown')}
                         </h4>
                         <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold truncate">
-                           {emp?.faculty ? getLocalizedDepartment(emp.faculty) : 'Clinical Staff'} • {emp?.email || 'staff@medibridge.internal'}
+                           {emp?.subject || tr('Clinical Staff', 'Shaqaale Caafimaad', 'كادر طبي', 'ሰራተኛ')} • {emp?.email || 'staff@medibridge.internal'}
                         </p>
                      </div>
                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 ${
@@ -6183,7 +6048,7 @@ export const HR = () => {
                onChange={e => setAttendanceFormData({ ...attendanceFormData, staffId: e.target.value })}
                options={[
                   { value: 'current-user', label: `${userProfile.name} (${tr('Current User', 'Adiga', 'المستخدم الحالي', 'አሁን ያለው')})` },
-                  ...instructors.map(i => ({ value: i.id, label: `${getEmployeeDisplayName(i)} — ${getLocalizedDepartment(i.faculty)}` }))
+                  ...instructors.map(i => ({ value: i.id, label: `${getEmployeeDisplayName(i)}${i.subject ? ` — ${i.subject}` : ''}` }))
                ]}
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

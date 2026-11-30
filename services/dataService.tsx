@@ -1,31 +1,104 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef, useMemo } from 'react';
 
-import { collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch } from 'firebase/firestore';
-import { db } from './firebase';
+import { collection, doc, getDoc, setDoc, deleteDoc, onSnapshot, writeBatch } from 'firebase/firestore';
+import { auth, db } from './firebase';
 import { enqueuePatientAction } from './offlineSyncService';
 
-function getCachedData<T>(key: string, fallback: T[]): T[] {
-  if (typeof window === 'undefined') return fallback;
+const LOCAL_CACHE_PREFIX = 'edubahsane_cache_';
+const LOCAL_SEEDED_PREFIX = 'edubahsane_seeded_';
+
+let seededCollectionsPromise: Promise<Record<string, boolean>> | null = null;
+const seededCollectionsCache: Record<string, boolean> = {};
+
+async function getServerSeededCollections(): Promise<Record<string, boolean>> {
+  if (!seededCollectionsPromise) {
+    seededCollectionsPromise = (async () => {
+      try {
+        const snap = await getDoc(doc(db, 'settings', 'seeded_collections'));
+        if (snap.exists()) {
+          const data = snap.data() as Record<string, boolean>;
+          Object.assign(seededCollectionsCache, data);
+        }
+      } catch {
+        // Offline or unavailable: fall back cleanly to localStorage/memory flags
+      }
+      return seededCollectionsCache;
+    })();
+  }
+  return seededCollectionsPromise;
+}
+
+function isLocallyMarkedSeeded(key: string): boolean {
+  if (typeof window === 'undefined') return false;
   try {
-    const raw = localStorage.getItem(`edubahsane_cache_${key}`);
-    if (raw) {
+    return localStorage.getItem(`${LOCAL_SEEDED_PREFIX}${key}`) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markLocallySeeded(key: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(`${LOCAL_SEEDED_PREFIX}${key}`, '1');
+  } catch {}
+}
+
+function markServerCollectionSeeded(collectionName: string): void {
+  if (!collectionName) return;
+  markLocallySeeded(collectionName);
+  if (seededCollectionsCache[collectionName]) return;
+  seededCollectionsCache[collectionName] = true;
+  setDoc(doc(db, 'settings', 'seeded_collections'), { [collectionName]: true }, { merge: true }).catch(() => {});
+}
+
+function logStructuredFirestoreError(error: unknown, operationType: 'create' | 'update' | 'delete' | 'list' | 'get' | 'write', path: string | null) {
+  const errInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    operationType,
+    path,
+    authInfo: {
+      userId: auth.currentUser?.uid ?? null,
+      email: auth.currentUser?.email ?? null,
+      emailVerified: auth.currentUser?.emailVerified ?? null,
+      isAnonymous: auth.currentUser?.isAnonymous ?? null,
+      tenantId: auth.currentUser?.tenantId ?? null,
+      providerInfo: auth.currentUser?.providerData?.map(provider => ({
+        providerId: provider.providerId,
+        email: provider.email,
+      })) || []
+    }
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+}
+
+function readExistingLocalCacheArray<T>(key: string): T[] | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(`${LOCAL_CACHE_PREFIX}${key}`);
+    if (raw !== null) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         return parsed;
       }
-    } else if (fallback && fallback.length > 0) {
-      // Warm up in-memory storage immediately on fresh / incognito visit
-      localStorage.setItem(`edubahsane_cache_${key}`, JSON.stringify(fallback));
     }
   } catch {}
+  return null;
+}
+
+function getCachedData<T>(key: string, fallback: T[]): T[] {
+  const existing = readExistingLocalCacheArray<T>(key);
+  if (existing !== null) {
+    return existing;
+  }
   return fallback;
 }
 
 function setCachedData<T>(key: string, data: T[]): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(`edubahsane_cache_${key}`, JSON.stringify(data));
+    localStorage.setItem(`${LOCAL_CACHE_PREFIX}${key}`, JSON.stringify(data));
   } catch {}
 }
 
@@ -56,7 +129,10 @@ function useFirestoreSync<T extends { id?: string }>(
   // Read immediately from local storage cache: 0ms startup without database lag!
   const [data, setData] = useState<T[]>(() => getCachedData(collectionName, initialData));
   const [isLoaded, setIsLoaded] = useState(localOnly);
-  const seededRef = useRef(false);
+  const seededRef = useRef(isLocallyMarkedSeeded(collectionName));
+  const seedingInFlightRef = useRef(false);
+  const pendingDeletesRef = useRef<Set<string>>(new Set());
+  const snapshotSeqRef = useRef(0);
   
   useEffect(() => {
     if (localOnly) {
@@ -64,47 +140,108 @@ function useFirestoreSync<T extends { id?: string }>(
       return;
     }
 
+    let cancelled = false;
     let unsubscribe: (() => void) | undefined;
     let timerId: any;
 
     const startSync = () => {
       const colRef = collection(db, collectionName);
 
-      unsubscribe = onSnapshot(colRef, (snapshot) => {
+      unsubscribe = onSnapshot(colRef, async (snapshot) => {
+        if (cancelled) return;
+        const seq = ++snapshotSeqRef.current;
         setIsLoaded(true);
+
         if (!snapshot.empty) {
           const items: T[] = [];
-          snapshot.forEach(doc => items.push(doc.data() as T));
+          snapshot.forEach(d => {
+            const docData = d.data() as any;
+            const normalized = { ...docData, id: d.id } as T;
+            if (!pendingDeletesRef.current.has(d.id)) {
+              items.push(normalized);
+            }
+          });
+          if (!snapshot.metadata.fromCache) {
+            seededRef.current = true;
+            markServerCollectionSeeded(collectionName);
+          }
           setData(items);
           setCachedData(collectionName, items);
-        } else if (!seededRef.current && initialData && initialData.length > 0 && !snapshot.metadata.fromCache) {
-          seededRef.current = true;
-          // Batch seed instead of firing dozens of individual HTTP requests
-          try {
-            const batch = writeBatch(db);
-            let count = 0;
-            initialData.forEach((item: any) => {
-              if (item?.id) {
-                batch.set(doc(db, collectionName, item.id), sanitizeForFirestore(item));
-                count++;
-              }
-            });
-            if (count > 0) {
-              batch.commit().catch(() => {});
-            }
-          } catch {
-            initialData.forEach((item: any) => {
-              if (item?.id) {
-                setDoc(doc(db, collectionName, item.id), sanitizeForFirestore(item)).catch(() => {});
-              }
-            });
+          return;
+        }
+
+        // Snapshot is empty: never resurrect deleted data!
+        if (snapshot.metadata.fromCache) {
+          if (seededRef.current || isLocallyMarkedSeeded(collectionName) || pendingDeletesRef.current.size > 0) {
+            setData([]);
+            setCachedData(collectionName, []);
           }
+          return;
+        }
+
+        if (seededRef.current || isLocallyMarkedSeeded(collectionName) || pendingDeletesRef.current.size > 0) {
+          seededRef.current = true;
+          markServerCollectionSeeded(collectionName);
+          setData([]);
+          setCachedData(collectionName, []);
+          return;
+        }
+
+        if (seedingInFlightRef.current) return;
+        seedingInFlightRef.current = true;
+        try {
+          const serverSeededMap = await getServerSeededCollections();
+          if (cancelled || seq !== snapshotSeqRef.current) return;
+
+          if (serverSeededMap[collectionName] || seededRef.current || isLocallyMarkedSeeded(collectionName)) {
+            seededRef.current = true;
+            markLocallySeeded(collectionName);
+            setData([]);
+            setCachedData(collectionName, []);
+            return;
+          }
+
+          seededRef.current = true;
+          markServerCollectionSeeded(collectionName);
+
+          // If this collection previously operated locally (e.g., instructors), preserve its local list (even if empty [])
+          const preExistingLocal = readExistingLocalCacheArray<T>(collectionName);
+          const seedList = preExistingLocal !== null ? preExistingLocal : initialData;
+
+          setData(seedList);
+          setCachedData(collectionName, seedList);
+
+          if (seedList && seedList.length > 0) {
+            try {
+              const batch = writeBatch(db);
+              let count = 0;
+              seedList.forEach((item: any) => {
+                if (item?.id) {
+                  batch.set(doc(db, collectionName, item.id), sanitizeForFirestore(item));
+                  count++;
+                }
+              });
+              if (count > 0) {
+                batch.commit().catch(() => {});
+              }
+            } catch {
+              seedList.forEach((item: any) => {
+                if (item?.id) {
+                  setDoc(doc(db, collectionName, item.id), sanitizeForFirestore(item)).catch(() => {});
+                }
+              });
+            }
+          }
+        } finally {
+          seedingInFlightRef.current = false;
         }
       }, (error) => {
         setIsLoaded(true);
         // Quietly operate offline if unavailable
         const code = (error as any)?.code;
-        if (code !== 'unavailable' && code !== 'permission-denied') {
+        if (code === 'permission-denied') {
+          logStructuredFirestoreError(error, 'list', collectionName);
+        } else if (code !== 'unavailable') {
           console.warn(`Firestore sync notice (${collectionName}):`, error?.message || error);
         }
       });
@@ -118,6 +255,7 @@ function useFirestoreSync<T extends { id?: string }>(
     }
 
     return () => {
+      cancelled = true;
       if (timerId) clearTimeout(timerId);
       if (unsubscribe) unsubscribe();
     };
@@ -126,13 +264,26 @@ function useFirestoreSync<T extends { id?: string }>(
   const add = (item: T) => {
     if ((item as any)?.id) {
       const cleanItem = sanitizeForFirestore(item);
+      const id = (cleanItem as any).id as string;
+      pendingDeletesRef.current.delete(id);
+      seededRef.current = true;
+      markLocallySeeded(collectionName);
+      if (!localOnly) {
+        markServerCollectionSeeded(collectionName);
+      }
       setData(prev => {
-        const next = [...prev.filter(x => (x as any).id !== (cleanItem as any).id), cleanItem];
+        const next = [...prev.filter(x => (x as any).id !== id), cleanItem];
         setCachedData(collectionName, next);
         return next;
       });
       if (!localOnly) {
-        setDoc(doc(db, collectionName, (cleanItem as any).id), cleanItem).catch(e => console.warn('Add doc notice:', e));
+        setDoc(doc(db, collectionName, id), cleanItem).catch(e => {
+          if ((e as any)?.code === 'permission-denied') {
+            logStructuredFirestoreError(e, 'create', `${collectionName}/${id}`);
+          } else {
+            console.warn('Add doc notice:', e);
+          }
+        });
       }
     }
   };
@@ -140,25 +291,55 @@ function useFirestoreSync<T extends { id?: string }>(
   const update = (item: T) => {
     if ((item as any)?.id) {
       const cleanItem = sanitizeForFirestore(item);
+      const id = (cleanItem as any).id as string;
+      seededRef.current = true;
+      markLocallySeeded(collectionName);
+      if (!localOnly) {
+        markServerCollectionSeeded(collectionName);
+      }
       setData(prev => {
-        const next = prev.map(x => (x as any).id === (cleanItem as any).id ? { ...x, ...cleanItem } : x);
+        const next = prev.map(x => (x as any).id === id ? { ...x, ...cleanItem } : x);
         setCachedData(collectionName, next);
         return next;
       });
       if (!localOnly) {
-        setDoc(doc(db, collectionName, (cleanItem as any).id), cleanItem, { merge: true }).catch(e => console.warn('Update doc notice:', e));
+        setDoc(doc(db, collectionName, id), cleanItem, { merge: true }).catch(e => {
+          if ((e as any)?.code === 'permission-denied') {
+            logStructuredFirestoreError(e, 'update', `${collectionName}/${id}`);
+          } else {
+            console.warn('Update doc notice:', e);
+          }
+        });
       }
     }
   };
 
   const remove = (id: string) => {
+    if (!id) return;
+    seededRef.current = true;
+    markLocallySeeded(collectionName);
+    if (!localOnly) {
+      pendingDeletesRef.current.add(id);
+      markServerCollectionSeeded(collectionName);
+    }
     setData(prev => {
       const next = prev.filter(x => (x as any).id !== id);
       setCachedData(collectionName, next);
       return next;
     });
     if (!localOnly) {
-      deleteDoc(doc(db, collectionName, id)).catch(e => console.warn('Delete doc notice:', e));
+      deleteDoc(doc(db, collectionName, id))
+        .then(() => {
+          pendingDeletesRef.current.delete(id);
+        })
+        .catch(e => {
+          pendingDeletesRef.current.delete(id);
+          if ((e as any)?.code === 'permission-denied') {
+            logStructuredFirestoreError(e, 'delete', `${collectionName}/${id}`);
+          } else {
+            console.warn('Delete doc notice:', e);
+          }
+        });
     }
   };
 
@@ -4492,7 +4673,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const { data: diagnosticReports, add: adddiagnosticReportsDb, update: updatediagnosticReportsDb, remove: removediagnosticReportsDb, isLoaded: diagnosticsLoaded } = useFirestoreSync<DiagnosticReport>('diagnosticReports', INITIAL_DIAGNOSTIC_REPORTS, true);
 
   const { data: students, add: addstudentsDb, update: updatestudentsDb, remove: removestudentsDb, setData: setStudents, isLoaded: studentsLoaded } = useFirestoreSync<Student>('students', INITIAL_STUDENTS, false, true);
-  const { data: instructors, add: addinstructorsDb, update: updateinstructorsDb, remove: removeinstructorsDb, setData: setInstructors, isLoaded: instructorsLoaded } = useFirestoreSync<Instructor>('instructors', INITIAL_INSTRUCTORS, false, true);
+  const { data: instructors, add: addinstructorsDb, update: updateinstructorsDb, remove: removeinstructorsDb, setData: setInstructors, isLoaded: instructorsLoaded } = useFirestoreSync<Instructor>('instructors', INITIAL_INSTRUCTORS, true);
   const { data: courses, add: addcoursesDb, update: updatecoursesDb, remove: removecoursesDb, setData: setCourses, isLoaded: coursesLoaded } = useFirestoreSync<Course>('courses', INITIAL_COURSES, false, true);
   const { data: exams, add: addexamsDb, update: updateexamsDb, remove: removeexamsDb, setData: setExams } = useFirestoreSync<Exam>('exams', INITIAL_EXAMS, false, true);
   const { data: examResults, add: addexamResultsDb, update: updateexamResultsDb, remove: removeexamResultsDb, setData: setExamResults } = useFirestoreSync<ExamResult>('examResults', INITIAL_EXAM_RESULTS, false, true);

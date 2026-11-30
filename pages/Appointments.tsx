@@ -43,6 +43,7 @@ export const Appointments: React.FC = () => {
     appointments,
     patients,
     doctors,
+    hospitals,
     translators,
     addAppointment,
     updateAppointment,
@@ -79,22 +80,91 @@ export const Appointments: React.FC = () => {
   const [avatarUploadError, setAvatarUploadError] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
-  const buildDefaultForm = (apt?: Appointment | null) => ({
-    patientId: apt?.patientId || patients[0]?.id || '',
-    doctorId: apt?.doctorId || doctors[0]?.id || '',
-    translatorId: apt?.translatorId || '',
-    avatarUrl: apt?.avatarUrl || '',
-    date: apt?.date || new Date().toISOString().split('T')[0],
-    time: apt?.time || '10:30 AM',
-    durationMinutes: apt?.durationMinutes || 45,
-    status: (apt?.status || 'Scheduled') as Appointment['status'],
-    type: (apt?.type || 'Diagnostic Workup & Clinical Evaluation') as Appointment['type'],
-    clinicalScope: (apt?.clinicalScope || 'Diagnostic Workup') as NonNullable<Appointment['clinicalScope']>,
-    treatmentPlanSummary: apt?.treatmentPlanSummary || '',
-    followUpTimeline: apt?.followUpTimeline || 'Weekly follow-up and monitoring',
-    roomOrLink: apt?.roomOrLink || 'Medi-Bridge Hospital Wing A / Diagnostic Suite #2',
-    notes: apt?.notes || ''
-  });
+  const findHospitalForDoctorOrName = (hospitalId?: string, hospitalName?: string, doctorId?: string) => {
+    if (hospitalId) {
+      const byId = hospitals.find(h => h.id === hospitalId);
+      if (byId) return byId;
+    }
+    if (hospitalName) {
+      const target = hospitalName.trim().toLowerCase();
+      const byName = hospitals.find(
+        h => h.name.toLowerCase() === target || (h.shortName && h.shortName.toLowerCase() === target)
+      );
+      if (byName) return byName;
+    }
+    if (doctorId) {
+      const doc = doctors.find(d => d.id === doctorId);
+      if (doc?.hospitalAffiliation) {
+        const aff = doc.hospitalAffiliation.toLowerCase();
+        const byAff = hospitals.find(
+          h =>
+            h.name.toLowerCase().includes(aff) ||
+            aff.includes(h.name.toLowerCase()) ||
+            (h.shortName ? aff.includes(h.shortName.toLowerCase()) : false)
+        );
+        if (byAff) return byAff;
+      }
+    }
+    return hospitals[0];
+  };
+
+  const resolveDoctorForHospital = (hospitalId?: string, preferredSpec?: string, fallbackDocId?: string) => {
+    const hosp = hospitals.find(h => h.id === hospitalId);
+    if (hosp) {
+      const hName = hosp.name.toLowerCase();
+      const hShort = hosp.shortName?.toLowerCase();
+      const affiliatedPool = doctors.filter(d => {
+        const aff = (d.hospitalAffiliation || '').toLowerCase();
+        return aff && (aff.includes(hName) || hName.includes(aff) || (hShort ? aff.includes(hShort) : false));
+      });
+      if (affiliatedPool.length > 0) {
+        if (preferredSpec) {
+          const specLower = preferredSpec.toLowerCase();
+          const specMatch = affiliatedPool.find(d => d.specialty.toLowerCase().includes(specLower) || specLower.includes(d.specialty.toLowerCase()));
+          if (specMatch) return specMatch;
+        }
+        return affiliatedPool[0];
+      }
+    }
+    if (fallbackDocId) {
+      const existing = doctors.find(d => d.id === fallbackDocId);
+      if (existing) return existing;
+    }
+    if (preferredSpec) {
+      const specLower = preferredSpec.toLowerCase();
+      const bySpec = doctors.find(d => d.specialty.toLowerCase().includes(specLower));
+      if (bySpec) return bySpec;
+    }
+    return doctors[0];
+  };
+
+  const buildDefaultForm = (apt?: Appointment | null) => {
+    const defaultPat = apt ? patients.find(p => p.id === apt.patientId) : patients[0];
+    const matchedHosp = apt
+      ? findHospitalForDoctorOrName(apt.hospitalId, apt.hospitalName, apt.doctorId)
+      : findHospitalForDoctorOrName(undefined, defaultPat?.destinationHospital, undefined);
+    const defaultRoom = matchedHosp
+      ? `${matchedHosp.name} — ${matchedHosp.city}, ${matchedHosp.country}`
+      : 'Medi-Bridge Hospital Wing A / Diagnostic Suite #2';
+
+    return {
+      patientId: apt?.patientId || patients[0]?.id || '',
+      hospitalId: matchedHosp?.id || '',
+      doctorId: apt?.doctorId || doctors[0]?.id || '',
+      translatorId: apt?.translatorId || '',
+      avatarUrl: apt?.avatarUrl || '',
+      date: apt?.date || new Date().toISOString().split('T')[0],
+      time: apt?.time || '10:30 AM',
+      durationMinutes: apt?.durationMinutes || 45,
+      status: (apt?.status || 'Scheduled') as Appointment['status'],
+      type: (apt?.type || 'Diagnostic Workup & Clinical Evaluation') as Appointment['type'],
+      clinicalScope: (apt?.clinicalScope || 'Diagnostic Workup') as NonNullable<Appointment['clinicalScope']>,
+      treatmentPlanSummary: apt?.treatmentPlanSummary || '',
+      followUpTimeline: apt?.followUpTimeline || 'Weekly follow-up and monitoring',
+      roomOrLink: apt?.roomOrLink || defaultRoom,
+      notes: apt?.notes || ''
+    };
+  };
 
   const [aptForm, setAptForm] = useState(() => buildDefaultForm(null));
 
@@ -202,9 +272,26 @@ export const Appointments: React.FC = () => {
   const handleSaveAppointment = (e: React.FormEvent) => {
     e.preventDefault();
     const pat = patients.find(p => p.id === aptForm.patientId) || patients[0];
-    const doc = doctors.find(d => d.id === aptForm.doctorId) || doctors[0];
+    const selectedHospital = hospitals.find(h => h.id === aptForm.hospitalId) || hospitals[0];
+    const preferredSpec = pat?.requiredSpecialty || pat?.specialtyRequired;
+    const doc = resolveDoctorForHospital(
+      selectedHospital?.id,
+      preferredSpec,
+      editingAppointment?.hospitalId === selectedHospital?.id ? aptForm.doctorId : undefined
+    );
+    const rosterDoc = selectedHospital?.affiliatedDoctors?.[0];
     const trMatch = translators.find(t => t.id === aptForm.translatorId);
-    if (!pat || !doc) return;
+    if (!pat || (!selectedHospital && !doc)) return;
+
+    const resolvedDoctorId = doc?.id || rosterDoc?.id || selectedHospital?.id || 'HOSP-BOARD';
+    const resolvedDoctorName = rosterDoc?.fullName || (doc ? getDocName(doc) : `${selectedHospital?.name || 'Partner Hospital'} Medical Board`);
+    const resolvedSpecialty =
+      preferredSpec ||
+      rosterDoc?.specialty ||
+      selectedHospital?.departments?.[0]?.name ||
+      doc?.specialty ||
+      'Specialist Referral';
+    const resolvedFee = rosterDoc?.consultationFee ?? doc?.consultationFee ?? 150;
 
     const trimmedAvatar = aptForm.avatarUrl.trim();
     const trimmedNotes = aptForm.notes.trim();
@@ -214,9 +301,11 @@ export const Appointments: React.FC = () => {
         ...editingAppointment,
         patientId: pat.id,
         patientName: getPatName(pat),
-        doctorId: doc.id,
-        doctorName: getDocName(doc),
-        specialty: doc.specialty,
+        hospitalId: selectedHospital?.id,
+        hospitalName: selectedHospital?.name,
+        doctorId: resolvedDoctorId,
+        doctorName: resolvedDoctorName,
+        specialty: resolvedSpecialty,
         translatorId: trMatch ? trMatch.id : undefined,
         translatorName: trMatch ? getTransName(trMatch) : undefined,
         languagePair: trMatch?.languagePairs?.[0] || editingAppointment.languagePair,
@@ -228,10 +317,10 @@ export const Appointments: React.FC = () => {
         treatmentPlanSummary: aptForm.treatmentPlanSummary.trim(),
         followUpTimeline: aptForm.followUpTimeline.trim(),
         status: aptForm.status,
-        roomOrLink: aptForm.roomOrLink.trim() || 'Medi-Bridge Tele-Consult',
-        doctorDigitalStamp: doc.digitalStampCode || editingAppointment.doctorDigitalStamp || 'STAMP-MB-VERIFIED',
-        consultationFee: editingAppointment.consultationFee ?? doc.consultationFee,
-        medicalCareFee: editingAppointment.medicalCareFee ?? doc.consultationFee,
+        roomOrLink: aptForm.roomOrLink.trim() || (selectedHospital ? `${selectedHospital.name} — ${selectedHospital.city}` : 'Medi-Bridge Tele-Consult'),
+        doctorDigitalStamp: doc?.digitalStampCode || editingAppointment.doctorDigitalStamp || 'STAMP-MB-VERIFIED',
+        consultationFee: editingAppointment.consultationFee ?? resolvedFee,
+        medicalCareFee: editingAppointment.medicalCareFee ?? resolvedFee,
         avatarUrl: trimmedAvatar || undefined,
         notes: trimmedNotes || undefined
       };
@@ -242,7 +331,7 @@ export const Appointments: React.FC = () => {
       closeFormModal();
       addNotification({
         title: tr('Appointment Updated', 'Ballanta Waa La Cusbooneysiiyay', 'تم تحديث الموعد', 'ቀጠሮው ተዘምኗል'),
-        message: `${updated.appointmentCode} — ${updated.patientName} (${updated.status})`,
+        message: `${updated.appointmentCode} — ${updated.patientName} (${selectedHospital?.name || updated.status})`,
         type: 'success'
       });
       return;
@@ -254,9 +343,10 @@ export const Appointments: React.FC = () => {
       appointmentCode: `APT-2025-0${nextNum}`,
       patientId: pat.id,
       patientName: getPatName(pat),
-      doctorId: doc.id,
-      doctorName: getDocName(doc),
-      specialty: doc.specialty,
+      ...(selectedHospital ? { hospitalId: selectedHospital.id, hospitalName: selectedHospital.name } : {}),
+      doctorId: resolvedDoctorId,
+      doctorName: resolvedDoctorName,
+      specialty: resolvedSpecialty,
       ...(trMatch ? { translatorId: trMatch.id, translatorName: getTransName(trMatch) } : {}),
       ...(trMatch?.languagePairs?.length ? { languagePair: trMatch.languagePairs[0] } : {}),
       date: aptForm.date,
@@ -267,11 +357,11 @@ export const Appointments: React.FC = () => {
       treatmentPlanSummary: aptForm.treatmentPlanSummary.trim(),
       followUpTimeline: aptForm.followUpTimeline.trim(),
       status: aptForm.status,
-      roomOrLink: aptForm.roomOrLink.trim() || 'Medi-Bridge Tele-Consult',
-      doctorDigitalStamp: doc.digitalStampCode || 'STAMP-MB-VERIFIED',
+      roomOrLink: aptForm.roomOrLink.trim() || (selectedHospital ? `${selectedHospital.name} — ${selectedHospital.city}` : 'Medi-Bridge Tele-Consult'),
+      doctorDigitalStamp: doc?.digitalStampCode || 'STAMP-MB-VERIFIED',
       prescriptions: [],
-      consultationFee: doc.consultationFee,
-      medicalCareFee: doc.consultationFee,
+      consultationFee: resolvedFee,
+      medicalCareFee: resolvedFee,
       ...(trimmedAvatar ? { avatarUrl: trimmedAvatar } : {}),
       ...(trimmedNotes ? { notes: trimmedNotes } : {})
     };
@@ -279,7 +369,7 @@ export const Appointments: React.FC = () => {
     closeFormModal();
     addNotification({
       title: tr('Appointment Scheduled', 'Ballan Cusub Waa La Diiwaan-geliyay', 'تمت جدولة الموعد', 'አዲስ ቀጠሮ ተመዝግቧል'),
-      message: `${created.patientName} · ${created.doctorName}`,
+      message: `${created.patientName} · ${selectedHospital?.name || created.doctorName}`,
       type: 'success'
     });
   };
@@ -321,6 +411,7 @@ export const Appointments: React.FC = () => {
         !q ||
         a.patientName.toLowerCase().includes(q) ||
         a.doctorName.toLowerCase().includes(q) ||
+        (a.hospitalName || '').toLowerCase().includes(q) ||
         a.appointmentCode.toLowerCase().includes(q) ||
         a.specialty.toLowerCase().includes(q) ||
         (a.translatorName || '').toLowerCase().includes(q) ||
@@ -629,10 +720,10 @@ export const Appointments: React.FC = () => {
 
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <div className="font-semibold text-slate-900 dark:text-slate-100 text-xs">
-                        {apt.doctorName}
+                        {apt.hospitalName || apt.doctorName}
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {apt.specialty}
+                        {apt.hospitalName ? `${apt.doctorName} · ${apt.specialty}` : apt.specialty}
                         {apt.translatorName ? ` · ${apt.translatorName}` : ''}
                       </div>
                     </td>
@@ -866,10 +957,14 @@ export const Appointments: React.FC = () => {
                     <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
                       <p className="text-[11px] font-bold uppercase text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
                         <Stethoscope size={13} />
-                        <span>{tr('Attending Specialist', 'Dhakhtarka Takhasuska', 'الطبيب الاستشاري', 'ስፔሻሊስት ሐኪም')}</span>
+                        <span>{tr('Hospital & Attending Specialist', 'Cisbitaalka & Dhakhtarka', 'المستشفى والطبيب الاستشاري', 'ሆስፒታል እና ስፔሻሊስት ሐኪም')}</span>
                       </p>
-                      <div className="font-bold text-sm text-slate-900 dark:text-white">{viewingAppointment.doctorName}</div>
-                      <div className="text-indigo-600 dark:text-indigo-400 font-semibold">{viewingAppointment.specialty}</div>
+                      <div className="font-bold text-sm text-slate-900 dark:text-white">
+                        {viewingAppointment.hospitalName || matchedDoc?.hospitalAffiliation || viewingAppointment.doctorName}
+                      </div>
+                      <div className="text-indigo-600 dark:text-indigo-400 font-semibold">
+                        {viewingAppointment.doctorName} · {viewingAppointment.specialty}
+                      </div>
                       {matchedDoc && (
                         <div className="text-slate-500 dark:text-slate-400">
                           {matchedDoc.hospitalAffiliation} ({matchedDoc.country})
@@ -1051,7 +1146,13 @@ export const Appointments: React.FC = () => {
       {/* MODAL: APPOINTMENT REGISTRY (CREATE / EDIT OVERLAYING HEADER & SIDEBAR) */}
       {showFormModal && typeof document !== 'undefined' && createPortal((() => {
         const selectedPat = patients.find(p => p.id === aptForm.patientId) || patients[0];
-        const selectedDoc = doctors.find(d => d.id === aptForm.doctorId) || doctors[0];
+        const selectedHospital = hospitals.find(h => h.id === aptForm.hospitalId) || hospitals[0];
+        const selectedDoc = resolveDoctorForHospital(
+          selectedHospital?.id,
+          selectedPat?.requiredSpecialty || selectedPat?.specialtyRequired,
+          aptForm.doctorId
+        );
+        const previewFee = selectedHospital?.affiliatedDoctors?.[0]?.consultationFee ?? selectedDoc?.consultationFee;
         const selectedTrans = translators.find(t => t.id === aptForm.translatorId);
         const previewPatName = selectedPat ? getPatName(selectedPat) : tr('Patient', 'Bukaanka', 'المريض', 'ታካሚ');
         const previewAvatar = aptForm.avatarUrl.trim() || selectedPat?.avatarUrl || getInitialsAvatar(previewPatName);
@@ -1088,11 +1189,11 @@ export const Appointments: React.FC = () => {
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>{aptForm.status}</span>
-                      {selectedDoc && (
+                      {typeof previewFee === 'number' && (
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono font-semibold text-emerald-300 tabular-nums">
-                            ${selectedDoc.consultationFee}
+                            ${previewFee}
                           </span>
                         </>
                       )}
@@ -1107,7 +1208,7 @@ export const Appointments: React.FC = () => {
                     </h3>
                     <p className="text-xs text-slate-400 truncate mt-0.5">
                       {previewPatName}
-                      {selectedDoc ? ` · ${getDocName(selectedDoc)} (${selectedDoc.specialty})` : ''}
+                      {selectedHospital ? ` · ${selectedHospital.name} (${selectedHospital.city})` : ''}
                       {selectedTrans ? ` · ${getTransName(selectedTrans)}` : ''}
                     </p>
                   </div>
@@ -1267,19 +1368,43 @@ export const Appointments: React.FC = () => {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {tr('Specialist Doctor *', 'Dhakhtarka Takhasuska *', 'الطبيب الاستشاري *', 'ስፔሻሊስት ሐኪም *')}
+                          {tr('Registered Hospital *', 'Cisbitaalka Diiwaangashan *', 'المستشفى المسجل *', 'የተመዘገበ ሆስፒታል *')}
                         </label>
                         <select
                           required
-                          value={aptForm.doctorId}
-                          onChange={e => setAptForm({ ...aptForm, doctorId: e.target.value })}
+                          value={aptForm.hospitalId}
+                          onChange={e => {
+                            const nextHospitalId = e.target.value;
+                            const nextHosp = hospitals.find(h => h.id === nextHospitalId);
+                            setAptForm(prev => {
+                              const prevHosp = hospitals.find(h => h.id === prev.hospitalId);
+                              const shouldSyncLocation =
+                                !editingAppointment &&
+                                (!prev.roomOrLink ||
+                                  prev.roomOrLink === 'Medi-Bridge Hospital Wing A / Diagnostic Suite #2' ||
+                                  (prevHosp && prev.roomOrLink.startsWith(prevHosp.name)));
+                              return {
+                                ...prev,
+                                hospitalId: nextHospitalId,
+                                ...(shouldSyncLocation && nextHosp
+                                  ? { roomOrLink: `${nextHosp.name} — ${nextHosp.city}, ${nextHosp.country}` }
+                                  : {})
+                              };
+                            });
+                          }}
                           className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         >
-                          {doctors.map(d => (
-                            <option key={d.id} value={d.id}>
-                              {getDocName(d)} — {d.specialty} (${d.consultationFee})
+                          {hospitals.length === 0 ? (
+                            <option value="">
+                              {tr('No registered hospitals found', 'Ma jiro cisbitaal diiwaangashan', 'لا توجد مستشفيات مسجلة', 'የተመዘገበ ሆስፒታል የለም')}
                             </option>
-                          ))}
+                          ) : (
+                            hospitals.map(h => (
+                              <option key={h.id} value={h.id}>
+                                {h.name} ({h.city}, {h.country}) — {h.hospitalCode}
+                              </option>
+                            ))
+                          )}
                         </select>
                       </div>
 

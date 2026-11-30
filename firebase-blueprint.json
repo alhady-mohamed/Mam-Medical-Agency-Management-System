@@ -102,6 +102,27 @@
         "status": { "type": "string", "enum": ["On Shift", "Present", "Late", "Absent", "On Leave", "Completed"] }
       },
       "required": ["staffId", "staffName", "date", "checkInTime", "status"]
+    },
+    "instructor": {
+      "title": "HR Employee & Staff Member",
+      "description": "HR personnel directory record including role, compensation, legal credentials, and uploaded documents",
+      "type": "object",
+      "properties": {
+        "firstName": { "type": "string", "maxLength": 100 },
+        "lastName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 150 },
+        "subject": { "type": "string", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["Active", "On Leave", "Terminated"] },
+        "salary": { "type": "number" },
+        "joinDate": { "type": "string", "maxLength": 30 },
+        "nationalIdOrPassport": { "type": "string", "maxLength": 100 },
+        "licenseNumber": { "type": "string", "maxLength": 100 },
+        "workAuthorizationStatus": { "type": "string", "enum": ["Verified", "Pending Verification", "Expired", "Exempt"] },
+        "contractType": { "type": "string", "maxLength": 80 },
+        "documents": { "type": "array", "description": "Uploaded legal and compliance employee documents" }
+      },
+      "required": ["firstName", "lastName", "email", "status"]
     }
   },
   "firestore": {
@@ -122,6 +143,7 @@
     "leaveRequests": { "schema": "any", "description": "Leave requests" },
     "jobVacancies": { "schema": "any", "description": "Job vacancies" },
     "staffAttendance": { "schema": { "$ref": "#/entities/staffAttendance" }, "description": "Stores employee attendance logs and active shift sessions" },
+    "instructors": { "schema": { "$ref": "#/entities/instructor" }, "description": "Stores HR personnel directory, compensation, and compliance documents" },
     "financeSettings": { "schema": "any", "description": "Finance settings" },
     "settings": { "schema": "any", "description": "System settings" }
   }
