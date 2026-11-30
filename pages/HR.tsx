@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useData } from '../services/dataService';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { HeaderTabBar } from '../components/HeaderTabBar';
-import { Instructor, LeaveRequest, JobVacancy, Transaction, StaffAttendanceRecord } from '../types';
+import { Instructor, EmployeeDocument, EmployeeDocumentCategory, LeaveRequest, JobVacancy, Transaction, StaffAttendanceRecord } from '../types';
 import { getInitialsAvatar } from '../constants';
 import { Button, Input, Modal, Select } from '../components/ui';
 import { 
@@ -14,7 +14,7 @@ import {
   Zap, FileBadge, Upload, Camera, Calendar, CalendarDays, Eye, 
   Activity, Check, AlertCircle, Hourglass, MapPin, Building2,
   TrendingUp, Layers, PieChart as PieChartIcon, Play, Square, Timer,
-  Image as ImageIcon, Mail, Phone
+  Image as ImageIcon, Mail, Phone, Paperclip, ShieldAlert, FileCheck2, Award
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell 
@@ -293,8 +293,15 @@ export const HR = () => {
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
   const [viewingStaff, setViewingStaff] = useState<Instructor | null>(null);
+  const [previewingStaffDoc, setPreviewingStaffDoc] = useState<EmployeeDocument | null>(null);
   const [staffAvatarUploadError, setStaffAvatarUploadError] = useState<string | null>(null);
+  const [staffDocUploadError, setStaffDocUploadError] = useState<string | null>(null);
+  const [staffDocDraftTitle, setStaffDocDraftTitle] = useState('');
+  const [staffDocDraftCategory, setStaffDocDraftCategory] = useState<EmployeeDocumentCategory>('Medical / Practice License');
+  const [staffDocDraftNumber, setStaffDocDraftNumber] = useState('');
+  const [staffDocDraftExpiry, setStaffDocDraftExpiry] = useState('');
   const staffAvatarInputRef = useRef<HTMLInputElement | null>(null);
+  const staffDocInputRef = useRef<HTMLInputElement | null>(null);
   const [staffFormData, setStaffFormData] = useState<Partial<Instructor>>({
     firstName: '',
     lastName: '',
@@ -306,7 +313,16 @@ export const HR = () => {
     phone: '',
     program: '',
     joinDate: new Date().toISOString().split('T')[0],
-    avatarUrl: ''
+    avatarUrl: '',
+    nationalIdOrPassport: '',
+    licenseNumber: '',
+    issuingAuthority: '',
+    licenseIssueDate: '',
+    licenseExpiryDate: '',
+    workAuthorizationStatus: 'Pending Verification',
+    contractType: 'Full-Time Permanent',
+    complianceNotes: '',
+    documents: []
   });
 
   // Leave Modal & Filtering
@@ -583,17 +599,111 @@ export const HR = () => {
     setIsVacancyModalOpen(false);
   };
 
+  const STAFF_DOCUMENT_CATEGORIES: EmployeeDocumentCategory[] = [
+    'National ID / Passport',
+    'Medical / Practice License',
+    'Academic Degree & Fellowship',
+    'Interpreter Certification (CMI)',
+    'Employment Contract',
+    'Police / Security Clearance',
+    'Work Permit & Visa',
+    'CV / Resume',
+    'Other Legal Document'
+  ];
+
+  const getDocumentCategoryLabel = (cat: EmployeeDocumentCategory | string) => {
+    switch (cat) {
+      case 'National ID / Passport':
+        return tr('National ID / Passport', 'Aqoonsi Qaran / Baasaboor', 'الهوية الوطنية / جواز السفر', 'ብሔራዊ መታወቂያ / ፓስፖርት');
+      case 'Medical / Practice License':
+        return tr('Medical / Practice License', 'Ruqsadda Caafimaadka / Shaqada', 'ترخيص المزاولة الطبية', 'የህክምና / የስራ ፈቃድ');
+      case 'Academic Degree & Fellowship':
+        return tr('Academic Degree & Fellowship', 'Shahaado Jaamacadeed / Takhasus', 'الشهادة العلمية والزمالة', 'የትምህርት ማስረጃ እና ስፔሻሊቲ');
+      case 'Interpreter Certification (CMI)':
+        return tr('Interpreter Certification (CMI)', 'Shahaadada Turjumaanka (CMI)', 'شهادة المترجم الطبي المعتمد', 'የህክምና አስተርጓሚ ማረጋገጫ (CMI)');
+      case 'Employment Contract':
+        return tr('Employment Contract', 'Heshiiska Shaqada', 'عقد التوظيف الرسمي', 'የስራ ውል');
+      case 'Police / Security Clearance':
+        return tr('Police / Security Clearance', 'Caddeynta Dambi La’aanta', 'شهادة حسن السيرة والسلوك', 'የፖሊስ / የጸጥታ ማረጋገጫ');
+      case 'Work Permit & Visa':
+        return tr('Work Permit & Visa', 'Ogolaanshaha Shaqada & Fiisaha', 'تصريح العمل والإقامة', 'የስራ ፈቃድ እና ቪዛ');
+      case 'CV / Resume':
+        return tr('CV / Resume', 'Taariikh Nololeedka (CV)', 'السيرة الذاتية', 'ሲቪ / የስራ ልምድ');
+      default:
+        return tr('Other Legal Document', 'Dukumiinti Sharci oo Kale', 'وثيقة قانونية أخرى', 'ሌላ ህጋዊ ሰነድ');
+    }
+  };
+
+  const getWorkAuthMeta = (status?: Instructor['workAuthorizationStatus']) => {
+    switch (status) {
+      case 'Verified':
+        return {
+          label: tr('Verified & Compliant', 'La Xaqiijiyay', 'موثق ومستوفٍ للشروط', 'ተረጋግጧል'),
+          badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60',
+          headerBadgeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30'
+        };
+      case 'Expired':
+        return {
+          label: tr('Expired / Renewal Due', 'Dhacay (Dib-u-cusboonaysiin)', 'منتهي الصلاحية', 'ጊዜው አልፏል'),
+          badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60',
+          headerBadgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/30'
+        };
+      case 'Exempt':
+        return {
+          label: tr('Exempt / Internal', 'Ka Dhaafan', 'معفى / داخلي', 'ነጻ / የውስጥ'),
+          badgeClass: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+          headerBadgeClass: 'bg-slate-500/20 text-slate-200 border-slate-400/30'
+        };
+      default:
+        return {
+          label: tr('Pending Verification', 'Sugaya Xaqiijin', 'قيد المراجعة القانونية', 'ማረጋገጫ በመጠባበቅ ላይ'),
+          badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60',
+          headerBadgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/30'
+        };
+    }
+  };
+
+  const getContractTypeLabel = (ct?: Instructor['contractType']) => {
+    switch (ct) {
+      case 'Specialist Consultant':
+        return tr('Specialist Consultant', 'La-taliye Takhasus Leh', 'استشاري متخصص', 'ስፔሻሊስት አማካሪ');
+      case 'Fixed-Term Contract':
+        return tr('Fixed-Term Contract', 'Qandaraas Xilli Cayiman', 'عقد محدد المدة', 'የተወሰነ ጊዜ ውል');
+      case 'Part-Time / On-Call':
+        return tr('Part-Time / On-Call', 'Waqti Dhiman / Heegan', 'دوام جزئي / عند الطلب', 'የትርፍ ሰዓት / በጥሪ');
+      default:
+        return tr('Full-Time Permanent', 'Joogto ah (Full-Time)', 'دوام كامل دائم', 'ሙሉ ጊዜ ቋሚ');
+    }
+  };
+
+  const formatDocBytes = (bytes: number) => {
+    if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  };
+
+  const resetStaffDocDraft = () => {
+    setStaffDocDraftTitle('');
+    setStaffDocDraftCategory('Medical / Practice License');
+    setStaffDocDraftNumber('');
+    setStaffDocDraftExpiry('');
+    setStaffDocUploadError(null);
+  };
+
   const closeStaffModal = () => {
     setIsStaffModalOpen(false);
     setEditingStaffId(null);
     setStaffAvatarUploadError(null);
+    resetStaffDocDraft();
   };
 
   useEffect(() => {
-    if (!isStaffModalOpen && !viewingStaff) return;
+    if (!isStaffModalOpen && !viewingStaff && !previewingStaffDoc) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isStaffModalOpen) {
+        if (previewingStaffDoc) {
+          setPreviewingStaffDoc(null);
+        } else if (isStaffModalOpen) {
           closeStaffModal();
         } else if (viewingStaff) {
           setViewingStaff(null);
@@ -602,7 +712,7 @@ export const HR = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isStaffModalOpen, viewingStaff]);
+  }, [isStaffModalOpen, viewingStaff, previewingStaffDoc]);
 
   const processStaffAvatarFile = (file: File) => {
     setStaffAvatarUploadError(null);
@@ -668,9 +778,113 @@ export const HR = () => {
     e.target.value = '';
   };
 
+  const processStaffDocumentFiles = (fileList: FileList | File[]) => {
+    setStaffDocUploadError(null);
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+
+    const allowedExtensions = ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.doc', '.docx', '.txt'];
+    const maxBytes = 3 * 1024 * 1024;
+
+    files.forEach(file => {
+      const lowerName = file.name.toLowerCase();
+      const isAllowed =
+        file.type === 'application/pdf' ||
+        file.type.startsWith('image/') ||
+        file.type.includes('word') ||
+        file.type === 'text/plain' ||
+        allowedExtensions.some(ext => lowerName.endsWith(ext));
+
+      if (!isAllowed) {
+        setStaffDocUploadError(
+          tr(
+            `Unsupported file type: "${file.name}". Use PDF, JPG, PNG, WEBP, DOC, or DOCX.`,
+            `Nooca faylka lama taageero: "${file.name}". Isticmaal PDF, JPG, PNG, WEBP, ama DOC/DOCX.`,
+            `نوع الملف غير مدعوم: "${file.name}". استخدم PDF أو JPG أو PNG أو DOC.`,
+            `የማይደገፍ የፋይል አይነት: "${file.name}"። PDF, JPG, PNG, ወይም DOC ይጠቀሙ።`
+          )
+        );
+        return;
+      }
+
+      if (file.size > maxBytes) {
+        setStaffDocUploadError(
+          tr(
+            `"${file.name}" exceeds the 3MB document size limit.`,
+            `Faylka "${file.name}" wuxuu ka weyn yahay xadka 3MB.`,
+            `حجم الملف "${file.name}" يتجاوز الحد المسموح به (3 ميجابايت).`,
+            `"${file.name}" ከ3MB የፋይል መጠን ገደብ በላይ ነው።`
+          )
+        );
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+        if (!dataUrl) return;
+        const cleanFileTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        const newDoc: EmployeeDocument = {
+          id: crypto.randomUUID(),
+          title: staffDocDraftTitle.trim() || cleanFileTitle || file.name,
+          category: staffDocDraftCategory,
+          documentNumber: staffDocDraftNumber.trim() || undefined,
+          expiryDate: staffDocDraftExpiry || undefined,
+          fileName: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          fileSizeBytes: file.size,
+          dataUrl,
+          uploadedAt: new Date().toISOString().split('T')[0],
+          verified: staffFormData.workAuthorizationStatus === 'Verified'
+        };
+        setStaffFormData(prev => ({
+          ...prev,
+          documents: [...(prev.documents || []), newDoc]
+        }));
+      };
+      reader.readAsDataURL(file);
+    });
+
+    setStaffDocDraftTitle('');
+    setStaffDocDraftNumber('');
+    setStaffDocDraftExpiry('');
+  };
+
+  const handleStaffDocFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      processStaffDocumentFiles(e.target.files);
+    }
+    e.target.value = '';
+  };
+
+  const handleRemoveStaffDocument = (docId: string) => {
+    setStaffFormData(prev => ({
+      ...prev,
+      documents: (prev.documents || []).filter(d => d.id !== docId)
+    }));
+  };
+
+  const handleToggleStaffDocumentVerified = (docId: string) => {
+    setStaffFormData(prev => ({
+      ...prev,
+      documents: (prev.documents || []).map(d => d.id === docId ? { ...d, verified: !d.verified } : d)
+    }));
+  };
+
+  const handleDownloadStaffDocument = (docItem: EmployeeDocument) => {
+    if (!docItem.dataUrl) return;
+    const link = document.createElement('a');
+    link.href = docItem.dataUrl;
+    link.download = docItem.fileName || `${docItem.title || 'document'}`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const handleOpenAddStaff = () => {
     setEditingStaffId(null);
     setStaffAvatarUploadError(null);
+    resetStaffDocDraft();
     setStaffFormData({
       firstName: '',
       lastName: '',
@@ -682,7 +896,16 @@ export const HR = () => {
       phone: '',
       program: '',
       joinDate: new Date().toISOString().split('T')[0],
-      avatarUrl: ''
+      avatarUrl: '',
+      nationalIdOrPassport: '',
+      licenseNumber: '',
+      issuingAuthority: '',
+      licenseIssueDate: '',
+      licenseExpiryDate: '',
+      workAuthorizationStatus: 'Pending Verification',
+      contractType: 'Full-Time Permanent',
+      complianceNotes: '',
+      documents: []
     });
     setIsStaffModalOpen(true);
   };
@@ -690,10 +913,20 @@ export const HR = () => {
   const handleOpenEditStaff = (inst: Instructor) => {
     setEditingStaffId(inst.id);
     setStaffAvatarUploadError(null);
+    resetStaffDocDraft();
     setStaffFormData({
       ...inst,
       joinDate: inst.joinDate || new Date().toISOString().split('T')[0],
-      avatarUrl: inst.avatarUrl || ''
+      avatarUrl: inst.avatarUrl || '',
+      nationalIdOrPassport: inst.nationalIdOrPassport || '',
+      licenseNumber: inst.licenseNumber || '',
+      issuingAuthority: inst.issuingAuthority || '',
+      licenseIssueDate: inst.licenseIssueDate || '',
+      licenseExpiryDate: inst.licenseExpiryDate || '',
+      workAuthorizationStatus: inst.workAuthorizationStatus || 'Pending Verification',
+      contractType: inst.contractType || 'Full-Time Permanent',
+      complianceNotes: inst.complianceNotes || '',
+      documents: inst.documents || []
     });
     setIsStaffModalOpen(true);
   };
@@ -701,13 +934,23 @@ export const HR = () => {
   const handleAddStaffSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanedAvatarUrl = (staffFormData.avatarUrl || '').trim();
+    const cleanedDocs = staffFormData.documents || [];
     const payload: Partial<Instructor> = {
       ...staffFormData,
       avatarUrl: cleanedAvatarUrl,
       joinDate: staffFormData.joinDate || new Date().toISOString().split('T')[0],
       salary: Number(staffFormData.salary) || 0,
       program: (staffFormData.program || '').trim(),
-      phone: (staffFormData.phone || '').trim()
+      phone: (staffFormData.phone || '').trim(),
+      nationalIdOrPassport: (staffFormData.nationalIdOrPassport || '').trim(),
+      licenseNumber: (staffFormData.licenseNumber || '').trim(),
+      issuingAuthority: (staffFormData.issuingAuthority || '').trim(),
+      licenseIssueDate: staffFormData.licenseIssueDate || '',
+      licenseExpiryDate: staffFormData.licenseExpiryDate || '',
+      workAuthorizationStatus: staffFormData.workAuthorizationStatus || 'Pending Verification',
+      contractType: staffFormData.contractType || 'Full-Time Permanent',
+      complianceNotes: (staffFormData.complianceNotes || '').trim(),
+      documents: cleanedDocs
     };
 
     if (editingStaffId) {
@@ -715,6 +958,13 @@ export const HR = () => {
       const photoAdded = !original?.avatarUrl && !!cleanedAvatarUrl;
       const photoReplaced = !!original?.avatarUrl && !!cleanedAvatarUrl && original.avatarUrl !== cleanedAvatarUrl;
       const photoRemoved = !!original?.avatarUrl && !cleanedAvatarUrl;
+      const originalDocsCount = original?.documents?.length || 0;
+      const docsChanged =
+        originalDocsCount !== cleanedDocs.length ||
+        original?.licenseNumber !== payload.licenseNumber ||
+        original?.workAuthorizationStatus !== payload.workAuthorizationStatus ||
+        original?.nationalIdOrPassport !== payload.nationalIdOrPassport;
+
       updateInstructor({ ...payload, id: editingStaffId } as Instructor);
       if (photoAdded) {
         logAction('UPDATE', 'Staff Photo', `Uploaded photo for employee dossier: ${payload.firstName} ${payload.lastName}`, 'HR -> Personnel Media');
@@ -723,16 +973,33 @@ export const HR = () => {
       } else if (photoRemoved) {
         logAction('DELETE', 'Staff Photo', `Removed photo for employee dossier: ${payload.firstName} ${payload.lastName}`, 'HR -> Personnel Media');
       }
+      if (docsChanged) {
+        logAction(
+          'UPDATE',
+          'Staff Credentials & Documents',
+          `Updated legal credentials (${payload.workAuthorizationStatus}) & ${cleanedDocs.length} document(s) for ${payload.firstName} ${payload.lastName}`,
+          'HR -> Legal & Compliance'
+        );
+      }
     } else {
       const newStaff = { ...payload, id: crypto.randomUUID() } as Instructor;
       addInstructor(newStaff);
       if (newStaff.avatarUrl) {
         logAction('CREATE', 'Staff Photo', `Uploaded initial photo for new employee: ${newStaff.firstName} ${newStaff.lastName}`, 'HR -> Personnel Media');
       }
+      if ((newStaff.documents && newStaff.documents.length > 0) || newStaff.licenseNumber || newStaff.nationalIdOrPassport) {
+        logAction(
+          'CREATE',
+          'Staff Credentials & Documents',
+          `Registered legal credentials & ${newStaff.documents?.length || 0} document(s) for ${newStaff.firstName} ${newStaff.lastName}`,
+          'HR -> Legal & Compliance'
+        );
+      }
     }
     setIsStaffModalOpen(false);
     setEditingStaffId(null);
     setStaffAvatarUploadError(null);
+    resetStaffDocDraft();
     setStaffFormData({
       firstName: '',
       lastName: '',
@@ -744,7 +1011,16 @@ export const HR = () => {
       phone: '',
       program: '',
       joinDate: new Date().toISOString().split('T')[0],
-      avatarUrl: ''
+      avatarUrl: '',
+      nationalIdOrPassport: '',
+      licenseNumber: '',
+      issuingAuthority: '',
+      licenseIssueDate: '',
+      licenseExpiryDate: '',
+      workAuthorizationStatus: 'Pending Verification',
+      contractType: 'Full-Time Permanent',
+      complianceNotes: '',
+      documents: []
     });
   };
 
@@ -4507,6 +4783,386 @@ export const HR = () => {
                       </div>
                     </div>
                   </section>
+                  {/* Section 4: Legal Credentials, Licensing & Employee Documents */}
+                  <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                          <ShieldCheck size={15} />
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                            {tr(
+                              '4. Legal Credentials, Licensing & Documents',
+                              '4. Sharciyada, Ruqsadaha & Dukumiintiyada Shaqaalaha',
+                              '4. التراخيص القانونية والوثائق الرسمية للموظف',
+                              '4. ህጋዊ ፈቃዶች እና የሰራተኛ ሰነዶች'
+                            )}
+                          </h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            {tr(
+                              'Record council license numbers, ID/Passport, work authorization, and upload scanned files.',
+                              'Ku diiwaangeli nambarka ruqsadda, aqoonsiga/baasaboorka, heshiiska iyo dukumiintiyada shaqaalaha.',
+                              'سجل أرقام التراخيص والهوية/جواز السفر وحالة التصريح وارفع النسخ المعتمدة.',
+                              'የፈቃድ ቁጥር፣ መታወቂያ/ፓስፖርት፣ የስራ ሁኔታ እና የተቃኙ ሰነዶችን ያስገቡ።'
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold shrink-0 ${getWorkAuthMeta(staffFormData.workAuthorizationStatus).badgeClass}`}>
+                        <FileCheck2 size={12} />
+                        <span>
+                          {(staffFormData.documents || []).length}{' '}
+                          {tr('Doc(s)', 'Dukumiinti', 'وثائق', 'ሰነድ')}
+                        </span>
+                      </span>
+                    </div>
+
+                    {/* Legal & Regulatory Credential Fields */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('National ID / Passport No.', 'Aqoonsiga Qaranka / Baasaboorka', 'رقم الهوية / جواز السفر', 'ብሔራዊ መታወቂያ / ፓስፖርት ቁጥር')}
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={staffFormData.nationalIdOrPassport || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, nationalIdOrPassport: e.target.value }))}
+                          placeholder="e.g., SO-PP-8941202"
+                          className={`w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isRTL ? 'text-right' : 'text-left'}`}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Medical / Professional License No.', 'Nambarka Ruqsadda Shaqada', 'رقم الترخيص المهني / الطبي', 'የሙያ / የህክምና ፈቃድ ቁጥር')}
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={staffFormData.licenseNumber || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, licenseNumber: e.target.value }))}
+                          placeholder="e.g., MB-LIC-2049"
+                          className={`w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isRTL ? 'text-right' : 'text-left'}`}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Issuing Authority / Council', 'Hay’adda Bixisay Ruqsadda', 'الجهة المانحة للترخيص', 'ፈቃዱን የሰጠው አካል')}
+                        </label>
+                        <input
+                          type="text"
+                          value={staffFormData.issuingAuthority || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, issuingAuthority: e.target.value }))}
+                          placeholder={tr('e.g., Ministry of Health / Medical Board', 'Tusaale: Wasaaradda Caafimaadka', 'مثال: وزارة الصحة / النقابة الطبية', 'ለምሳሌ፡ ጤና ጥበቃ ሚኒስቴር')}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Legal & Work Authorization', 'Xaaladda Sharciga & Ogolaanshaha', 'حالة الاعتماد القانوني والعمل', 'ህጋዊ የስራ ፈቃድ ሁኔታ')}
+                        </label>
+                        <select
+                          value={staffFormData.workAuthorizationStatus || 'Pending Verification'}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, workAuthorizationStatus: e.target.value as Instructor['workAuthorizationStatus'] }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <option value="Verified">{getWorkAuthMeta('Verified').label}</option>
+                          <option value="Pending Verification">{getWorkAuthMeta('Pending Verification').label}</option>
+                          <option value="Expired">{getWorkAuthMeta('Expired').label}</option>
+                          <option value="Exempt">{getWorkAuthMeta('Exempt').label}</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Contract Classification', 'Nooca Heshiiska Shaqada', 'نوع التعاقد الوظيفي', 'የቅጥር ውል አይነት')}
+                        </label>
+                        <select
+                          value={staffFormData.contractType || 'Full-Time Permanent'}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, contractType: e.target.value as Instructor['contractType'] }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <option value="Full-Time Permanent">{getContractTypeLabel('Full-Time Permanent')}</option>
+                          <option value="Specialist Consultant">{getContractTypeLabel('Specialist Consultant')}</option>
+                          <option value="Fixed-Term Contract">{getContractTypeLabel('Fixed-Term Contract')}</option>
+                          <option value="Part-Time / On-Call">{getContractTypeLabel('Part-Time / On-Call')}</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('License Expiry Date', 'Taariikhda Dhicitaanka Ruqsadda', 'تاريخ انتهاء الترخيص', 'የፈቃድ ማብቂያ ቀን')}
+                        </label>
+                        <input
+                          type="date"
+                          value={staffFormData.licenseExpiryDate || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, licenseExpiryDate: e.target.value }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('License Issue Date', 'Taariikhda Bixinta Ruqsadda', 'تاريخ إصدار الترخيص', 'ፈቃድ የተሰጠበት ቀን')}
+                        </label>
+                        <input
+                          type="date"
+                          value={staffFormData.licenseIssueDate || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, licenseIssueDate: e.target.value }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Compliance & Legal Notes', 'Faahfaahinta Sharciga & Xusuusinta', 'ملاحظات الامتثال والاعتماد القانوني', 'የህግ እና የፈቃድ ማስታወሻዎች')}
+                        </label>
+                        <input
+                          type="text"
+                          value={staffFormData.complianceNotes || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, complianceNotes: e.target.value }))}
+                          placeholder={tr('e.g., Board certification verified; background clearance on file.', 'Tusaale: Shahaadada takhasuska & dambi la’aanta waa la hubiyay.', 'مثال: تم التحقق من شهادة الاختصاص وخلو السوابق.', 'ለምሳሌ፡ የስፔሻሊቲ ሰርተፊኬት እና የጸጥታ ማረጋገጫ ተረጋግጧል።')}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Document Metadata Draft & Uploader */}
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/35 p-3.5 sm:p-4 space-y-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Paperclip size={14} className="text-indigo-500 shrink-0" />
+                          <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                            {tr(
+                              'Attach Employee Documents & Certificates',
+                              'Ku Lifaaq Dukumiintiyada & Shahaadooyinka Shaqaalaha',
+                              'إرفاق الوثائق والشهادات الرسمية للموظف',
+                              'የሰራተኛ ሰነዶችን እና ማስረጃዎችን ያያይዙ'
+                            )}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          PDF, JPG, PNG, DOC (max 3MB)
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                            {tr('Document Category', 'Nooca Dukumiintiga', 'فئة الوثيقة', 'የሰነድ ምድብ')}
+                          </label>
+                          <select
+                            value={staffDocDraftCategory}
+                            onChange={e => setStaffDocDraftCategory(e.target.value as EmployeeDocumentCategory)}
+                            className="w-full min-h-[38px] px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          >
+                            {STAFF_DOCUMENT_CATEGORIES.map(cat => (
+                              <option key={cat} value={cat}>{getDocumentCategoryLabel(cat)}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                            {tr('Document Title (Optional)', 'Magaca Dukumiintiga', 'عنوان الوثيقة (اختياري)', 'የሰነድ ርዕስ (አማራጭ)')}
+                          </label>
+                          <input
+                            type="text"
+                            value={staffDocDraftTitle}
+                            onChange={e => setStaffDocDraftTitle(e.target.value)}
+                            placeholder={tr('Auto from file name', 'Magaca faylka si toos ah', 'تلقائي من اسم الملف', 'ከፋይሉ ስም በራስ-ሰር')}
+                            className="w-full min-h-[38px] px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                            {tr('Ref / Doc Number', 'Tixraaca / Nambarka', 'رقم المرجع / الوثيقة', 'የሰነድ / ማጣቀሻ ቁጥር')}
+                          </label>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={staffDocDraftNumber}
+                            onChange={e => setStaffDocDraftNumber(e.target.value)}
+                            placeholder="DOC-2026-01"
+                            className={`w-full min-h-[38px] px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isRTL ? 'text-right' : 'text-left'}`}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                            {tr('Doc Expiry Date', 'Taariikhda Dhicitaanka', 'تاريخ الانتهاء', 'የማብቂያ ቀን')}
+                          </label>
+                          <input
+                            type="date"
+                            value={staffDocDraftExpiry}
+                            onChange={e => setStaffDocDraftExpiry(e.target.value)}
+                            className="w-full min-h-[38px] px-2.5 py-1.5 text-xs font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div
+                        onDragOver={e => e.preventDefault()}
+                        onDrop={e => {
+                          e.preventDefault();
+                          if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                            processStaffDocumentFiles(e.dataTransfer.files);
+                          }
+                        }}
+                        className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/70 p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:border-indigo-400 dark:hover:border-indigo-600 transition-colors"
+                      >
+                        <input
+                          ref={staffDocInputRef}
+                          type="file"
+                          multiple
+                          accept=".pdf,.png,.jpg,.jpeg,.webp,.svg,.doc,.docx,.txt,application/pdf,image/*"
+                          onChange={handleStaffDocFileChange}
+                          className="hidden"
+                        />
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                            <FileBadge size={18} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                              {tr(
+                                'Drag & drop legal files or click to browse',
+                                'Soo jiid dukumiintiyada ama guji si aad u soo xulato',
+                                'اسحب وأفلت الملفات القانونية أو انقر للاختيار',
+                                'ህጋዊ ሰነዶችን እዚህ ይጎትቱ ወይም ለመምረጥ ጠቅ ያድርጉ'
+                              )}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {tr(
+                                'Passport, Medical License, CMI Certificate, Contract, Security Clearance',
+                                'Baasaboor, Ruqsad Caafimaad, Shahaado, Heshiis Shaqo, Dambi La’aan',
+                                'جواز السفر، رخصة المزاولة، شهادة التخصص، العقد، الخلو الأمني',
+                                'ፓስፖርት፣ የህክምና ፈቃድ፣ የትምህርት ሰርተፊኬት፣ የስራ ውል'
+                              )}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => staffDocInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                        >
+                          <Upload size={14} />
+                          <span>{tr('Upload Document(s)', 'Soo Geli Dukumiinti', 'رفع الوثائق', 'ሰነድ ስቀል')}</span>
+                        </button>
+                      </div>
+
+                      {staffDocUploadError && (
+                        <div className="flex items-center gap-2 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 rounded-lg px-3 py-2">
+                          <AlertCircle size={14} className="shrink-0" />
+                          <span>{staffDocUploadError}</span>
+                        </div>
+                      )}
+
+                      {/* Attached Documents List inside Modal */}
+                      {(staffFormData.documents || []).length > 0 && (
+                        <div className="space-y-2 pt-1">
+                          {(staffFormData.documents || []).map(docItem => {
+                            const isImgOrPdf = docItem.mimeType?.startsWith('image/') || docItem.mimeType === 'application/pdf';
+                            return (
+                              <div
+                                key={docItem.id}
+                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80"
+                              >
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                    {docItem.mimeType?.startsWith('image/') ? <ImageIcon size={16} /> : <FileText size={16} />}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <p className="text-xs font-bold text-slate-900 dark:text-white truncate max-w-[220px]">
+                                        {docItem.title}
+                                      </p>
+                                      <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
+                                        {getDocumentCategoryLabel(docItem.category)}
+                                      </span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                      <span className="truncate max-w-[160px]">{docItem.fileName}</span>
+                                      <span>·</span>
+                                      <span className="font-mono tabular-nums">{formatDocBytes(docItem.fileSizeBytes)}</span>
+                                      {docItem.documentNumber && (
+                                        <>
+                                          <span>·</span>
+                                          <span className="font-mono text-slate-600 dark:text-slate-300">#{docItem.documentNumber}</span>
+                                        </>
+                                      )}
+                                      {docItem.expiryDate && (
+                                        <>
+                                          <span>·</span>
+                                          <span className="font-mono text-amber-600 dark:text-amber-400">
+                                            {tr('Exp:', 'Dhac:', 'انتهاء:', 'ማብቂያ:')}{' '}{docItem.expiryDate}
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-end gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleStaffDocumentVerified(docItem.id)}
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                                      docItem.verified
+                                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+                                    }`}
+                                    title={tr('Toggle verification status', 'Beddel xaqiijinta', 'تغيير حالة التحقق', 'ማረጋገጫ ቀይር')}
+                                  >
+                                    {docItem.verified ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                                    <span>{docItem.verified ? tr('Verified', 'La Hubiyay', 'موثق', 'ተረጋግጧል') : tr('Verify', 'Hubi', 'تأكيد', 'አረጋግጥ')}</span>
+                                  </button>
+
+                                  {isImgOrPdf && docItem.dataUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setPreviewingStaffDoc(docItem)}
+                                      className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                                      title={tr('Preview document', 'Eeg dukumiintiga', 'معاينة الوثيقة', 'ሰነዱን ተመልከት')}
+                                    >
+                                      <Eye size={14} />
+                                    </button>
+                                  )}
+
+                                  {docItem.dataUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDownloadStaffDocument(docItem)}
+                                      className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                                      title={tr('Download document', 'Soo degso', 'تحميل', 'አውርድ')}
+                                    >
+                                      <Download size={14} />
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveStaffDocument(docItem.id)}
+                                    className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 transition-colors cursor-pointer"
+                                    title={tr('Remove document', 'Ka saar dukumiintiga', 'حذف الوثيقة', 'ሰነዱን አስወግድ')}
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </section>
                 </div>
 
                 {/* Sticky Modal Footer */}
@@ -4539,108 +5195,401 @@ export const HR = () => {
       })(), document.body)}
 
       {/* Employee Profile Dossier Modal (Portaled over Header & Sidebar) */}
-      {viewingStaff && typeof document !== 'undefined' && createPortal(
+      {viewingStaff && typeof document !== 'undefined' && createPortal((() => {
+        const authMeta = getWorkAuthMeta(viewingStaff.workAuthorizationStatus);
+        const staffDocs = viewingStaff.documents || [];
+        const isLicenseExpired = Boolean(
+          viewingStaff.licenseExpiryDate && new Date(viewingStaff.licenseExpiryDate) < new Date(new Date().toISOString().split('T')[0])
+        );
+
+        return (
+          <div
+            dir={isRTL ? 'rtl' : 'ltr'}
+            className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6"
+            onClick={() => setViewingStaff(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="employee-dossier-modal-title"
+              className={`bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full max-h-[92dvh] shadow-2xl flex flex-col overflow-hidden ${isRTL ? 'text-right' : 'text-left'}`}
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Header Banner */}
+              <div className="shrink-0 bg-slate-900 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-white/15 bg-slate-800 flex items-center justify-center text-xl font-black overflow-hidden shrink-0 shadow-md">
+                    {viewingStaff.avatarUrl ? (
+                      <img src={viewingStaff.avatarUrl} alt={`${viewingStaff.firstName} ${viewingStaff.lastName}`} className="w-full h-full object-cover" />
+                    ) : (
+                      <span>{viewingStaff.firstName?.[0]}{viewingStaff.lastName?.[0]}</span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300">
+                      <span className={viewingStaff.status === 'Active' ? 'text-emerald-300 font-semibold' : viewingStaff.status === 'On Leave' ? 'text-amber-300 font-semibold' : 'text-rose-300 font-semibold'}>
+                        {getStatusLabel(viewingStaff.status)}
+                      </span>
+                      {viewingStaff.avatarUrl && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1 text-indigo-300">
+                            <CheckCircle2 size={11} /> {t('photoVerifiedBadge')}
+                          </span>
+                        </>
+                      )}
+                      <span aria-hidden="true">·</span>
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${authMeta.headerBadgeClass}`}>
+                        <ShieldCheck size={11} /> {authMeta.label}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1 text-slate-300 font-mono">
+                        <Paperclip size={11} /> {staffDocs.length} {tr('Docs', 'Dukumiinti', 'وثائق', 'ሰነዶች')}
+                      </span>
+                    </div>
+                    <h3 id="employee-dossier-modal-title" className="text-lg sm:text-xl font-bold text-white tracking-tight truncate mt-0.5">
+                      {viewingStaff.firstName} {viewingStaff.lastName}
+                    </h3>
+                    <p className="text-xs text-slate-400 truncate mt-0.5">
+                      {viewingStaff.subject}
+                      {viewingStaff.licenseNumber ? ` · ${tr('License:', 'Ruqsad:', 'ترخيص:', 'ፈቃድ:')} ${viewingStaff.licenseNumber}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewingStaff(null)}
+                  aria-label={t('closeBtn') || 'Close'}
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors shrink-0 cursor-pointer"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="flex-1 overflow-y-auto p-5 sm:p-6 bg-slate-50/70 dark:bg-slate-950/40 space-y-5">
+                {/* 1. Core Employment Profile Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('departmentLabel')}</span>
+                    <span className="text-sm font-bold text-slate-900 dark:text-white">{getLocalizedDepartment(viewingStaff.faculty)}</span>
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('monthlySalaryLabel')}</span>
+                    <span className="text-sm font-mono font-bold text-indigo-600 dark:text-indigo-400 tabular-nums"><span dir="ltr">${(viewingStaff.salary || 0).toLocaleString()}</span></span>
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('joinedLabel')}</span>
+                    <span className="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums"><span dir="ltr">{viewingStaff.joinDate || '2025-01-15'}</span></span>
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('emailAddressLabel')}</span>
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate block">{viewingStaff.email}</span>
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('phoneLabel')}</span>
+                    <span className="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums"><span dir="ltr">{viewingStaff.phone || (isRTL ? 'غير متوفر' : 'N/A')}</span></span>
+                  </div>
+                  <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{tr('Unit / Contract', 'Qeybta / Heshiiska', 'الوحدة / التعاقد', 'ክፍል / ውል')}</span>
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block truncate">
+                      {viewingStaff.program || getContractTypeLabel(viewingStaff.contractType)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 2. Legal & Regulatory Credentials Card */}
+                <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                        <ShieldCheck size={15} />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr('Legal & Regulatory Credentials', 'Sharciyada & Ruqsadaha Shaqada', 'التراخيص والبيانات القانونية', 'ህጋዊ ፈቃዶች እና ማስረጃዎች')}
+                      </h4>
+                    </div>
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold ${authMeta.badgeClass}`}>
+                      {viewingStaff.workAuthorizationStatus === 'Expired' ? <ShieldAlert size={12} /> : <CheckCircle2 size={12} />}
+                      <span>{authMeta.label}</span>
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block mb-0.5">
+                        {tr('National ID / Passport', 'Aqoonsi / Baasaboor', 'الهوية / جواز السفر', 'መታወቂያ / ፓስፖርት')}
+                      </span>
+                      <span className="text-xs font-mono font-bold text-slate-800 dark:text-slate-100" dir="ltr">
+                        {viewingStaff.nationalIdOrPassport || tr('Not Recorded', 'Lama Gelin', 'غير مسجل', 'አልተመዘገበም')}
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block mb-0.5">
+                        {tr('Professional License No.', 'Nambarka Ruqsadda', 'رقم الترخيص المهني', 'የሙያ ፈቃድ ቁጥር')}
+                      </span>
+                      <span className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400" dir="ltr">
+                        {viewingStaff.licenseNumber || tr('Not Recorded', 'Lama Gelin', 'غير مسجل', 'አልተመዘገበም')}
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block mb-0.5">
+                        {tr('Issuing Authority', 'Hay’adda Bixisay', 'الجهة المانحة', 'ፈቃዱን የሰጠው አካል')}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate block">
+                        {viewingStaff.issuingAuthority || tr('Not Recorded', 'Lama Gelin', 'غير مسجل', 'አልተመዘገበም')}
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block mb-0.5">
+                        {tr('Contract Classification', 'Nooca Heshiiska', 'نوع التعاقد', 'የውል አይነት')}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                        {getContractTypeLabel(viewingStaff.contractType)}
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block mb-0.5">
+                        {tr('License Issue Date', 'Taariikhda Bixinta', 'تاريخ الإصدار', 'የተሰጠበት ቀን')}
+                      </span>
+                      <span className="text-xs font-mono font-semibold text-slate-800 dark:text-slate-100 tabular-nums" dir="ltr">
+                        {viewingStaff.licenseIssueDate || '—'}
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block mb-0.5">
+                        {tr('License Expiry Date', 'Taariikhda Dhicitaanka', 'تاريخ الانتهاء', 'የማብቂያ ቀን')}
+                      </span>
+                      <span className={`text-xs font-mono font-bold tabular-nums ${isLicenseExpired ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-100'}`} dir="ltr">
+                        {viewingStaff.licenseExpiryDate || '—'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {viewingStaff.complianceNotes && (
+                    <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/70 dark:border-amber-900/50 text-xs text-slate-700 dark:text-slate-300">
+                      <span className="font-bold text-amber-800 dark:text-amber-300 mr-1.5">
+                        {tr('Compliance Note:', 'Xusuusinta Sharciga:', 'ملاحظة قانونية:', 'የህግ ማስታወሻ:')}
+                      </span>
+                      {viewingStaff.complianceNotes}
+                    </div>
+                  )}
+                </section>
+
+                {/* 3. Uploaded Documents & Certificates Card */}
+                <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <Award size={15} />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('Employee Documents & Certificates', 'Dukumiintiyada & Shahaadooyinka Kaydsan', 'الوثائق والشهادات المرفقة', 'የተያያዙ የሰራተኛ ሰነዶች')}
+                        </h4>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {staffDocs.length} {tr('verified & archived personnel file(s)', 'fayl oo u kaydsan shaqaalahan', 'ملفات محفوظة في ملف الموظف', 'የተመዘገቡ የሰራተኛ ሰነዶች')}
+                        </p>
+                      </div>
+                    </div>
+
+                    {canUpdateCurrent && (
+                      <button
+                        type="button"
+                        onClick={() => { const s = viewingStaff; setViewingStaff(null); handleOpenEditStaff(s); }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        <Upload size={13} />
+                        <span>{tr('Add / Manage Docs', 'Ku Dar / Maamul Dukumiintiyo', 'إضافة / إدارة الوثائق', 'ሰነዶችን አክል / አስተዳድር')}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {staffDocs.length > 0 ? (
+                    <div className="space-y-2.5">
+                      {staffDocs.map(docItem => {
+                        const isImgOrPdf = docItem.mimeType?.startsWith('image/') || docItem.mimeType === 'application/pdf';
+                        return (
+                          <div
+                            key={docItem.id}
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                {docItem.mimeType?.startsWith('image/') ? <ImageIcon size={18} /> : <FileText size={18} />}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-xs font-bold text-slate-900 dark:text-white truncate max-w-[240px]">
+                                    {docItem.title}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
+                                    {getDocumentCategoryLabel(docItem.category)}
+                                  </span>
+                                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                                    docItem.verified
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                                      : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
+                                  }`}>
+                                    {docItem.verified ? <CheckCircle2 size={10} /> : <Clock size={10} />}
+                                    {docItem.verified ? tr('Verified', 'La Hubiyay', 'موثق', 'ተረጋግጧል') : tr('Pending', 'Sugaya', 'قيد المراجعة', 'በመጠባበቅ')}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                                  <span className="truncate max-w-[180px]">{docItem.fileName}</span>
+                                  <span>·</span>
+                                  <span className="font-mono tabular-nums">{formatDocBytes(docItem.fileSizeBytes)}</span>
+                                  <span>·</span>
+                                  <span className="font-mono tabular-nums">{tr('Uploaded:', 'La Geliyay:', 'تاريخ الرفع:', 'ተሰቅሏል:')}{' '}{docItem.uploadedAt}</span>
+                                  {docItem.documentNumber && (
+                                    <>
+                                      <span>·</span>
+                                      <span className="font-mono text-slate-700 dark:text-slate-300">#{docItem.documentNumber}</span>
+                                    </>
+                                  )}
+                                  {docItem.expiryDate && (
+                                    <>
+                                      <span>·</span>
+                                      <span className="font-mono text-amber-600 dark:text-amber-400">{tr('Exp:', 'Dhac:', 'انتهاء:', 'ማብቂያ:')}{' '}{docItem.expiryDate}</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-2 shrink-0">
+                              {isImgOrPdf && docItem.dataUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewingStaffDoc(docItem)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                  <Eye size={13} />
+                                  <span>{tr('Preview', 'Eeg', 'معاينة', 'ተመልከት')}</span>
+                                </button>
+                              )}
+                              {docItem.dataUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadStaffDocument(docItem)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                  <Download size={13} />
+                                  <span>{tr('Download', 'Soo Degso', 'تحميل', 'አውርድ')}</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="py-7 px-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/20 text-center">
+                      <FileText size={26} className="mx-auto mb-2 text-slate-400 opacity-70" />
+                      <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                        {tr('No personnel documents uploaded yet', 'Weli lama soo gelin dukumiintiyada shaqaalahan', 'لم يتم رفع وثائق لهذا الموظف بعد', 'እስካሁን ምንም የሰራተኛ ሰነድ አልተሰቀለም')}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        {tr(
+                          'Edit the employee registry to attach medical licenses, ID/passport copies, and contracts.',
+                          'Guji Wax Ka Beddel si aad ugu lifaaqdo ruqsadda, aqoonsiga, iyo heshiiska shaqada.',
+                          'انقر على تعديل ملف الموظف لإرفاق التراخيص والهوية وعقود العمل.',
+                          'የህክምና ፈቃድ፣ መታወቂያ እና ውል ለማያያዝ መገለጫውን ያስተካክሉ።'
+                        )}
+                      </p>
+                    </div>
+                  )}
+                </section>
+              </div>
+
+              {/* Footer */}
+              <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setViewingStaff(null)}
+                  className="min-h-[40px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                >
+                  {t('closeBtn')}
+                </button>
+                {canUpdateCurrent && (
+                  <button
+                    type="button"
+                    onClick={() => { const s = viewingStaff; setViewingStaff(null); handleOpenEditStaff(s); }}
+                    className="min-h-[40px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Pencil size={14} /> {t('editProfilePhotoBtn') || tr('Edit Employee Profile & Docs', 'Wax Ka Beddel Profile & Dukumiinti', 'تعديل الملف والوثائق', 'መገለጫ እና ሰነዶችን አስተካክል')}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })(), document.body)}
+
+      {/* Inline Staff Document Preview Overlay */}
+      {previewingStaffDoc && typeof document !== 'undefined' && createPortal(
         <div
           dir={isRTL ? 'rtl' : 'ltr'}
-          className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6"
-          onClick={() => setViewingStaff(null)}
+          className="fixed inset-0 z-[110] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+          onClick={() => setPreviewingStaffDoc(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
-            aria-labelledby="employee-dossier-modal-title"
-            className={`bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 max-w-2xl w-full max-h-[92dvh] shadow-2xl flex flex-col overflow-hidden ${isRTL ? 'text-right' : 'text-left'}`}
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-4xl w-full max-h-[90vh] shadow-2xl flex flex-col overflow-hidden"
             onClick={e => e.stopPropagation()}
           >
-            {/* Header Banner */}
-            <div className="shrink-0 bg-slate-900 text-white px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-4 min-w-0">
-                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-white/15 bg-slate-800 flex items-center justify-center text-xl font-black overflow-hidden shrink-0 shadow-md">
-                  {viewingStaff.avatarUrl ? (
-                    <img src={viewingStaff.avatarUrl} alt={`${viewingStaff.firstName} ${viewingStaff.lastName}`} className="w-full h-full object-cover" />
-                  ) : (
-                    <span>{viewingStaff.firstName?.[0]}{viewingStaff.lastName?.[0]}</span>
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-300">
-                    <span className={viewingStaff.status === 'Active' ? 'text-emerald-300 font-semibold' : viewingStaff.status === 'On Leave' ? 'text-amber-300 font-semibold' : 'text-rose-300 font-semibold'}>
-                      {getStatusLabel(viewingStaff.status)}
-                    </span>
-                    {viewingStaff.avatarUrl && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1 text-indigo-300">
-                          <CheckCircle2 size={11} /> {t('photoVerifiedBadge')}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                  <h3 id="employee-dossier-modal-title" className="text-lg sm:text-xl font-bold text-white tracking-tight truncate mt-0.5">
-                    {viewingStaff.firstName} {viewingStaff.lastName}
-                  </h3>
-                  <p className="text-xs text-slate-400 truncate mt-0.5">{viewingStaff.subject}</p>
-                </div>
+            <div className="shrink-0 px-5 py-3.5 bg-slate-900 text-white border-b border-slate-800 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h4 className="text-sm font-bold truncate">{previewingStaffDoc.title}</h4>
+                <p className="text-[11px] text-slate-400 truncate">
+                  {getDocumentCategoryLabel(previewingStaffDoc.category)} · {previewingStaffDoc.fileName}
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setViewingStaff(null)}
-                aria-label={t('closeBtn') || 'Close'}
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors shrink-0 cursor-pointer"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto p-5 sm:p-6 bg-slate-50/70 dark:bg-slate-950/40">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-                  <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('departmentLabel')}</span>
-                  <span className="text-sm font-bold text-slate-900 dark:text-white">{getLocalizedDepartment(viewingStaff.faculty)}</span>
-                </div>
-                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-                  <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('monthlySalaryLabel')}</span>
-                  <span className="text-sm font-mono font-bold text-indigo-600 dark:text-indigo-400 tabular-nums"><span dir="ltr">${(viewingStaff.salary || 0).toLocaleString()}</span></span>
-                </div>
-                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-                  <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('emailAddressLabel')}</span>
-                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate block">{viewingStaff.email}</span>
-                </div>
-                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-                  <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('phoneLabel')}</span>
-                  <span className="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums"><span dir="ltr">{viewingStaff.phone || (isRTL ? 'غير متوفر' : 'N/A')}</span></span>
-                </div>
-                {viewingStaff.program && (
-                  <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-                    <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{tr('Unit / Program', 'Qeybta / Barnaamijka', 'الوحدة / البرنامج', 'ክፍል / ፕሮግራም')}</span>
-                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{viewingStaff.program}</span>
-                  </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {previewingStaffDoc.dataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadStaffDocument(previewingStaffDoc)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <Download size={13} />
+                    <span>{tr('Download', 'Soo Degso', 'تحميل', 'አውርድ')}</span>
+                  </button>
                 )}
-                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-                  <span className="text-[11px] font-semibold uppercase text-slate-400 tracking-wider block mb-1">{t('joinedLabel')}</span>
-                  <span className="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums"><span dir="ltr">{viewingStaff.joinDate || '2025-01-15'}</span></span>
-                </div>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => setViewingStaff(null)}
-                className="min-h-[40px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-              >
-                {t('closeBtn')}
-              </button>
-              {canUpdateCurrent && (
                 <button
                   type="button"
-                  onClick={() => { const s = viewingStaff; setViewingStaff(null); handleOpenEditStaff(s); }}
-                  className="min-h-[40px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm flex items-center gap-2 transition-colors cursor-pointer"
+                  onClick={() => setPreviewingStaffDoc(null)}
+                  className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                  aria-label={t('closeBtn') || 'Close'}
                 >
-                  <Pencil size={14} /> {t('editProfilePhotoBtn') || tr('Edit Employee Profile', 'Wax Ka Beddel Profile-ka', 'تعديل ملف الموظف', 'የሰራተኛ መገለጫ አስተካክል')}
+                  <X size={16} />
                 </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto bg-slate-100 dark:bg-slate-950 p-4 flex items-center justify-center min-h-[360px]">
+              {previewingStaffDoc.mimeType?.startsWith('image/') && previewingStaffDoc.dataUrl ? (
+                <img
+                  src={previewingStaffDoc.dataUrl}
+                  alt={previewingStaffDoc.title}
+                  className="max-w-full max-h-[72vh] rounded-xl object-contain shadow-lg"
+                />
+              ) : previewingStaffDoc.mimeType === 'application/pdf' && previewingStaffDoc.dataUrl ? (
+                <iframe
+                  src={previewingStaffDoc.dataUrl}
+                  title={previewingStaffDoc.title}
+                  className="w-full h-[72vh] rounded-xl border border-slate-200 dark:border-slate-800 bg-white"
+                />
+              ) : (
+                <div className="text-center py-12">
+                  <FileText size={40} className="mx-auto mb-3 text-slate-400" />
+                  <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{previewingStaffDoc.fileName}</p>
+                </div>
               )}
             </div>
           </div>

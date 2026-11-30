@@ -530,6 +530,32 @@ export interface Student {
   tuitionFee?: number;
 }
 
+export type EmployeeDocumentCategory =
+  | 'National ID / Passport'
+  | 'Medical / Practice License'
+  | 'Academic Degree & Fellowship'
+  | 'Interpreter Certification (CMI)'
+  | 'Employment Contract'
+  | 'Police / Security Clearance'
+  | 'Work Permit & Visa'
+  | 'CV / Resume'
+  | 'Other Legal Document';
+
+export interface EmployeeDocument {
+  id: string;
+  title: string;
+  category: EmployeeDocumentCategory;
+  documentNumber?: string;
+  issueDate?: string;
+  expiryDate?: string;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  dataUrl?: string;
+  uploadedAt: string;
+  verified?: boolean;
+}
+
 export interface Instructor {
   id: string;
   firstName: string;
@@ -543,6 +569,15 @@ export interface Instructor {
   salary?: number;
   joinDate?: string;
   avatarUrl?: string;
+  nationalIdOrPassport?: string;
+  licenseNumber?: string;
+  issuingAuthority?: string;
+  licenseIssueDate?: string;
+  licenseExpiryDate?: string;
+  workAuthorizationStatus?: 'Verified' | 'Pending Verification' | 'Expired' | 'Exempt';
+  contractType?: 'Full-Time Permanent' | 'Specialist Consultant' | 'Fixed-Term Contract' | 'Part-Time / On-Call';
+  complianceNotes?: string;
+  documents?: EmployeeDocument[];
 }
 
 export interface Program {
