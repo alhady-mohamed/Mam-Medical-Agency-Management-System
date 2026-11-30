@@ -4628,15 +4628,15 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const { data: auditLogs, add: addauditLogsDb, update: updateauditLogsDb, remove: removeauditLogsDb, setData: setAuditLogs } = useFirestoreSync<any>('auditLogs', INITIAL_AUDIT_LOGS);
   
   const { data: notifications, add: addnotificationsDb, update: updatenotificationsDb, remove: removenotificationsDb, setData: setNotifications } = useFirestoreSync<any>('notifications', [
-      { id: '1', title: 'Medi-Bridge Clinical Gateway Active', message: 'Welcome to Medi-Bridge Enterprise Medical Facilitation & Hospital Management System.', type: 'info', timestamp: new Date().toLocaleString(), isRead: false },
-    ]);
+      { id: '1', title: 'Medi-Bridge Clinical Gateway Active', message: 'Welcome to Medi-Bridge Enterprise Medical Facilitation & Hospital Management System.', type: 'info', timestamp: new Date().toLocaleString(), createdAt: Date.now(), isRead: false },
+    ], true);
 
   // HR State
   const { data: leaveRequests, add: addleaveRequestsDb, update: updateleaveRequestsDb, remove: removeleaveRequestsDb, setData: setLeaveRequests } = useFirestoreSync<any>('leaveRequests', INITIAL_LEAVE_REQUESTS);
 
   const { data: jobVacancies, add: addjobVacanciesDb, update: updatejobVacanciesDb, remove: removejobVacanciesDb, setData: setJobVacancies } = useFirestoreSync<any>('jobVacancies', INITIAL_JOB_VACANCIES);
   const { data: staffAttendance, add: addstaffAttendanceDb, update: updatestaffAttendanceDb, remove: removestaffAttendanceDb } = useFirestoreSync<StaffAttendanceRecord>('staffAttendance', INITIAL_STAFF_ATTENDANCE, true);
-  const { data: deletionRequests, add: adddeletionRequestsDb, update: updatedeletionRequestsDb, remove: removedeletionRequestsDb, setData: setDeletionRequests } = useFirestoreSync<any>('deletionRequests', []);
+  const { data: deletionRequests, add: adddeletionRequestsDb, update: updatedeletionRequestsDb, remove: removedeletionRequestsDb, setData: setDeletionRequests } = useFirestoreSync<any>('deletionRequests', [], true);
   const { data: certificates, add: addCertificateDb, update: updateCertificateDb, remove: removeCertificateDb, setData: setCertificates } = useFirestoreSync<Certificate>('certificates', INITIAL_CERTIFICATES, false, true);
   const { data: certificateTemplates, add: addCertificateTemplateDb, update: updateCertificateTemplateDb, remove: removeCertificateTemplateDb, setData: setCertificateTemplates } = useFirestoreSync<CertificateTemplate>('certificateTemplates', INITIAL_CERTIFICATE_TEMPLATES, false, true);
 
@@ -5429,13 +5429,13 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (source) addRoleDefinition({ ...source, id: crypto.randomUUID(), name: `${source.name} (Copy)`, isLocked: false });
   };
 
-  const addNotification = (n: any) => { addnotificationsDb({ ...n, id: crypto.randomUUID(), timestamp: new Date().toLocaleString(), isRead: false }); };
+  const addNotification = (n: any) => { addnotificationsDb({ ...n, id: crypto.randomUUID(), timestamp: new Date().toLocaleString(), createdAt: Date.now(), isRead: false }); };
   const markNotificationAsRead = (id: string) => { const notif = notifications.find(n => n.id === id); if (notif) updatenotificationsDb({ ...notif, isRead: true });; };
   const markAllNotificationsAsRead = () => { notifications.forEach(n => updatenotificationsDb({ ...n, isRead: true })); };
   const deleteNotification = (id: string) => { removenotificationsDb(id); };
   const clearAllNotifications = () => { notifications.forEach(n => removenotificationsDb(n.id)); };
 
-  const requestDeletion = (req: any) => { adddeletionRequestsDb({ ...req, id: crypto.randomUUID(), timestamp: new Date().toLocaleString(), status: 'Pending', requestedBy: currentUser?.fullName || 'System' }); };
+  const requestDeletion = (req: any) => { adddeletionRequestsDb({ ...req, id: crypto.randomUUID(), timestamp: new Date().toLocaleString(), createdAt: Date.now(), status: 'Pending', requestedBy: currentUser?.fullName || 'System' }); };
   const approveDeletionRequest = (id: string) => {
     const req = deletionRequests.find(r => r.id === id);
     if (!req) return;
@@ -5741,10 +5741,34 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const sortedNotifications = useMemo(() => {
+    const getMs = (item: any, idx: number) => {
+      if (typeof item?.createdAt === 'number' && Number.isFinite(item.createdAt)) return item.createdAt;
+      const parsed = Date.parse(item?.timestamp || '');
+      return Number.isFinite(parsed) ? parsed : idx;
+    };
+    return [...notifications]
+      .map((item, idx) => ({ item, sortKey: getMs(item, idx), idx }))
+      .sort((a, b) => (b.sortKey !== a.sortKey ? b.sortKey - a.sortKey : b.idx - a.idx))
+      .map(entry => entry.item);
+  }, [notifications]);
+
+  const sortedDeletionRequests = useMemo(() => {
+    const getMs = (item: any, idx: number) => {
+      if (typeof item?.createdAt === 'number' && Number.isFinite(item.createdAt)) return item.createdAt;
+      const parsed = Date.parse(item?.timestamp || '');
+      return Number.isFinite(parsed) ? parsed : idx;
+    };
+    return [...deletionRequests]
+      .map((item, idx) => ({ item, sortKey: getMs(item, idx), idx }))
+      .sort((a, b) => (b.sortKey !== a.sortKey ? b.sortKey - a.sortKey : b.idx - a.idx))
+      .map(entry => entry.item);
+  }, [deletionRequests]);
+
   return (
     <DataContext.Provider value={{
       patients, doctors, hospitals, translators, appointments, diagnosticReports,
-      students, instructors, courses, exams, examResults, attendance, behaviorRecords, transactions, accountingPeriods, faculties, rooms, shifts, classes, systemUsers, roleDefinitions, auditLogs: normalizedAuditLogs, notifications, deletionRequests, 
+      students, instructors, courses, exams, examResults, attendance, behaviorRecords, transactions, accountingPeriods, faculties, rooms, shifts, classes, systemUsers, roleDefinitions, auditLogs: normalizedAuditLogs, notifications: sortedNotifications, deletionRequests: sortedDeletionRequests, 
       leaveRequests, jobVacancies, staffAttendance, activeUserShift, certificates, financeSettings, isLandingPageEnabled, setLandingPageEnabled: setIsLandingPageEnabled,
       universityInfo, setUniversityInfo,
       theme, userProfile, currentUser, isAuthenticated, isDatabaseReady, dbSyncProgress, dbSyncStage, dbSlowConnection,

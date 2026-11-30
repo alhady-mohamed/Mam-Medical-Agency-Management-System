@@ -28,7 +28,8 @@ import {
   UserCheck,
   Activity,
   Upload,
-  Image as ImageIcon
+  Image as ImageIcon,
+  RotateCcw
 } from 'lucide-react';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { useData } from '../services/dataService';
@@ -134,18 +135,7 @@ export const Hospitals: React.FC = () => {
     return en;
   };
 
-  const availableTabs = useMemo(() => {
-    const tabs = [
-      {
-        id: 'Hospital Network',
-        label: tr('Hospital Network Directory', 'Shabakadda Cisbitaallada', 'شبكة المستشفيات المعتمدة', 'የሆስፒታሎች ኔትወርክ'),
-        icon: Building2
-      }
-    ];
-    return tabs.filter(tab => canAccessTab('hospitals', tab.id));
-  }, [canAccessTab, lang]);
-
-  const [activeTab, setActiveTab] = useState<string>(availableTabs[0]?.id || 'Hospital Network');
+  const canViewHospitals = canAccessTab('hospitals', 'Hospital Network');
   const [searchQuery, setSearchQuery] = useState('');
   const [countryFilter, setCountryFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
@@ -234,7 +224,7 @@ export const Hospitals: React.FC = () => {
     keyProcedures: ''
   });
 
-  const perms = getTabPermissions('hospitals', activeTab);
+  const perms = getTabPermissions('hospitals', 'Hospital Network');
 
   // Match doctors operating at a given hospital (from global doctors registry + hospital-embedded roster)
   const getHospitalDoctors = (hosp: Hospital): Array<HospitalDoctorRosterItem & { isGlobalRegistry?: boolean }> => {
@@ -473,7 +463,6 @@ export const Hospitals: React.FC = () => {
       acceptedPaymentMethods: 'International Wire (SWIFT), Visa / Mastercard'
     });
     setFormDepartments([]);
-    setActiveTab('Hospital Network');
     setIsHospitalFormOpen(true);
   };
 
@@ -511,7 +500,6 @@ export const Hospitals: React.FC = () => {
     });
     setFormDepartments(hosp.departments || []);
     setViewingHospitalId(null);
-    setActiveTab('Hospital Network');
     setIsHospitalFormOpen(true);
   };
 
@@ -586,7 +574,6 @@ export const Hospitals: React.FC = () => {
     }
 
     closeHospitalFormModal();
-    setActiveTab('Hospital Network');
   };
 
   const handleAddDepartmentInsideProfile = (e: React.FormEvent) => {
@@ -664,11 +651,11 @@ export const Hospitals: React.FC = () => {
   return (
     <div className="max-w-[1440px] mx-auto w-full space-y-6" dir={isAr ? 'rtl' : 'ltr'}>
       {/* Header Banner (Matching Platform Pages) */}
-      <div className="flex flex-col gap-3.5 sm:gap-5 bg-white dark:bg-slate-900 p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 p-4 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <HeaderBannerWatermarkBg />
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5 sm:gap-5 relative z-10">
           <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
-            <div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-sky-600/10 text-sky-600 dark:text-sky-400 shrink-0 ring-2 sm:ring-4 ring-sky-500/10 mt-0.5 sm:mt-0">
+            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-sky-600/10 text-sky-600 dark:text-sky-400 shrink-0 border border-sky-500/15 mt-0.5 sm:mt-0">
               <Building2 size={22} className="sm:w-7 sm:h-7" />
             </div>
             <div className="min-w-0 flex-1">
@@ -701,37 +688,10 @@ export const Hospitals: React.FC = () => {
           </div>
           <HeaderBannerImage badgeText={tr('Partner Hospital Network', 'Shabakadda Cisbitaallada', 'شبكة المستشفيات', 'የሆስፒታሎች ኔትወርክ')} />
         </div>
-
-        {/* Navigation Tabs */}
-        <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] relative z-10">
-          {availableTabs.map(tab => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  closeHospitalFormModal();
-                  setActiveTab(tab.id);
-                }}
-                style={isActive ? { backgroundColor: theme.primaryColor || '#0284c7', boxShadow: `0 4px 14px ${(theme.primaryColor || '#0284c7')}40` } : {}}
-                className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${
-                  isActive
-                    ? 'text-white'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/50'
-                }`}
-              >
-                <Icon size={16} className="shrink-0" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
       </div>
 
-      {/* TAB 1: HOSPITAL NETWORK DIRECTORY */}
-      {activeTab === 'Hospital Network' && (
+      {/* HOSPITAL NETWORK DIRECTORY */}
+      {canViewHospitals ? (
         <div className="space-y-5">
           {/* Single-Elevation 4-Metric KPI Summary Strip */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
@@ -794,84 +754,145 @@ export const Hospitals: React.FC = () => {
             </div>
           </div>
 
-          {/* Search & Filters Toolbar */}
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-            <div className="relative flex-1 min-w-0">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder={tr(
-                  'Search hospitals by name, code, city, country, department, or doctor...',
-                  'Raadi cisbitaal: magaca, koodhka, magaalada, qaybaha, ama dhakhaatiirta...',
-                  'ابحث باسم المستشفى أو المدينة أو القسم أو الطبيب...',
-                  'ሆስፒታል በስም፣ በከተማ፣ በክፍል ወይም በሐኪም ይፈልጉ...'
-                )}
-                className="w-full min-h-[42px] pl-10 pr-4 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-              />
-            </div>
+          {/* Unified Search, Filter & Action Toolbar */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs divide-y divide-slate-200 dark:divide-slate-800">
+            {/* Top Row: Search, Country Filter, View Switcher & Add CTA */}
+            <div className="p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
+                <div className="relative flex-1 min-w-0">
+                  <Search size={16} className={`absolute ${isAr ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    placeholder={tr(
+                      'Search hospitals by name, code, city, country, department, or doctor...',
+                      'Raadi cisbitaal: magaca, koodhka, magaalada, qaybaha, ama dhakhaatiirta...',
+                      'ابحث باسم المستشفى أو المدينة أو القسم أو الطبيب...',
+                      'ሆስፒታል በስም፣ በከተማ፣ በክፍል ወይም በሐኪም ይፈልጉ...'
+                    )}
+                    className={`w-full min-h-[42px] ${isAr ? 'pr-10 pl-9' : 'pl-10 pr-9'} py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500`}
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label={tr('Clear search', 'Nadiifi raadinta', 'مسح البحث', 'ፍለጋ አጽዳ')}
+                      className={`absolute ${isAr ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer`}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <select
-                value={countryFilter}
-                onChange={e => setCountryFilter(e.target.value)}
-                className="min-h-[42px] px-3 py-2 text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer"
-              >
-                <option value="All">{tr('All Countries', 'Dhammaan Dalalka', 'كل الدول', 'ሁሉም ሀገራት')}</option>
-                {uniqueCountries.filter(c => c !== 'All').map(c => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-
-              <select
-                value={typeFilter}
-                onChange={e => setTypeFilter(e.target.value)}
-                className="min-h-[42px] px-3 py-2 text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer"
-              >
-                <option value="All">{tr('All Hospital Types', 'Dhammaan Noocyada', 'كل الأنواع', 'ሁሉም ዓይነቶች')}</option>
-                <option value="International Referral Partner">International Referral Partner</option>
-                <option value="Regional Tertiary Center">Regional Tertiary Center</option>
-                <option value="Specialized Medical Center">Specialized Medical Center</option>
-              </select>
-
-              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('grid')}
-                  className={`p-2 rounded-lg transition-colors cursor-pointer ${
-                    viewMode === 'grid'
-                      ? 'bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                  title={isSo ? 'Muuqaalka Kaadhadhka' : 'Card Grid View'}
+                <select
+                  value={countryFilter}
+                  onChange={e => setCountryFilter(e.target.value)}
+                  aria-label={tr('Filter by country', 'Ku shaandhee dalka', 'تصفية حسب الدولة', 'በሀገር አጣራ')}
+                  className="min-h-[42px] sm:w-52 px-3.5 py-2 text-xs sm:text-sm font-medium bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer"
                 >
-                  <LayoutGrid size={16} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('table')}
-                  className={`p-2 rounded-lg transition-colors cursor-pointer ${
-                    viewMode === 'table'
-                      ? 'bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                  title={isSo ? 'Muuqaalka Shaxda' : 'Table View'}
-                >
-                  <List size={16} />
-                </button>
+                  <option value="All">{tr('All Countries', 'Dhammaan Dalalka', 'كل الدول', 'ሁሉም ሀገራት')}</option>
+                  {uniqueCountries.filter(c => c !== 'All').map(c => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
               </div>
 
-              {perms.write && canAccessTab('hospitals', 'Partner Registration') && (
-                <button
-                  type="button"
-                  onClick={openNewHospitalForm}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <Plus size={15} />
-                  <span>{tr('Add Hospital', 'Ku Dar Cisbitaal', 'إضافة مستشفى', 'ሆስፒታል ጨምር')}</span>
-                </button>
-              )}
+              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                {/* Grid / Table Toggle */}
+                <div className="inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('grid')}
+                    title={tr('Card View', 'Muuqaalka Kaarka', 'عرض البطاقات', 'የካርድ እይታ')}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      viewMode === 'grid'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <LayoutGrid size={14} />
+                    <span className="hidden sm:inline">{tr('Cards', 'Kaarar', 'بطاقات', 'ካርዶች')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('table')}
+                    title={tr('Table View', 'Muuqaalka Shaxda', 'عرض الجدول', 'የሰንጠረዥ እይታ')}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      viewMode === 'table'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <List size={14} />
+                    <span className="hidden sm:inline">{tr('Table', 'Shax', 'جدول', 'ሰንጠረዥ')}</span>
+                  </button>
+                </div>
+
+                {perms.write && canAccessTab('hospitals', 'Partner Registration') && (
+                  <button
+                    type="button"
+                    onClick={openNewHospitalForm}
+                    className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Plus size={15} />
+                    <span>{tr('Add Hospital', 'Ku Dar Cisbitaal', 'إضافة مستشفى', 'ሆስፒታል ጨምር')}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Bottom Row: Hospital Type Filter Chips & Filtered Count */}
+            <div className="px-4 py-3 bg-slate-50/60 dark:bg-slate-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                {([
+                  { id: 'All', label: tr('All', 'Dhammaan', 'الكل', 'ሁሉም') },
+                  { id: 'International Referral Partner', label: tr('International Referral Partner', 'Xarun Caalami ah', 'شريك إحالة دولي', 'ዓለም አቀፍ አጋር') },
+                  { id: 'Regional Tertiary Center', label: tr('Regional Tertiary Center', 'Xarun Goboleed', 'مركز إقليمي تخصصي', 'ክልላዊ ማዕከል') },
+                  { id: 'Specialized Medical Center', label: tr('Specialized Medical Center', 'Xarun Takhasus', 'مركز طبي تخصصي', 'ልዩ የህክምና ማዕከል') }
+                ] as const).map(opt => {
+                  const active = typeFilter === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setTypeFilter(opt.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-slate-900 dark:bg-sky-600 text-white shadow-xs'
+                          : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-sky-400'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap shrink-0">
+                <span>
+                  {tr(
+                    `Showing ${filteredHospitals.length} of ${hospitals.length} hospitals`,
+                    `Waxaa muuqda ${filteredHospitals.length} / ${hospitals.length} cisbitaal`,
+                    `عرض ${filteredHospitals.length} من أصل ${hospitals.length} مستشفى`,
+                    `${filteredHospitals.length} / ${hospitals.length} ሆስፒታሎች`
+                  )}
+                </span>
+                {(searchQuery.trim() !== '' || countryFilter !== 'All' || typeFilter !== 'All') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setCountryFilter('All');
+                      setTypeFilter('All');
+                    }}
+                    className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400 font-semibold hover:underline cursor-pointer"
+                  >
+                    <RotateCcw size={12} />
+                    <span>{tr('Reset', 'Dib u deji', 'إعادة ضبط', 'አጽዳ')}</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -1141,6 +1162,23 @@ export const Hospitals: React.FC = () => {
               </div>
             </div>
           )}
+        </div>
+      ) : (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+            <ShieldCheck size={24} />
+          </div>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            {tr('Hospital Network Access Restricted', 'Ogolaanshaha Cisbitaallada Waa Xaddidan Yahay', 'الوصول إلى شبكة المستشفيات مقيد', 'የሆስፒታሎች መዝገብ መዳረሻ የተገደበ ነው')}
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            {tr(
+              'Your current role does not have permission to view the Partner Hospital Network.',
+              'Doorkaaga hadda ma laha ogolaansho uu ku eego shabakadda cisbitaallada.',
+              'لا يمتلك دورك الحالي صلاحية عرض شبكة المستشفيات المعتمدة.',
+              'የአሁኑ ሚናዎ የአጋር ሆስፒታሎችን ዝርዝር የማየት ፈቃድ የለውም።'
+            )}
+          </p>
         </div>
       )}
 

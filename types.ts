@@ -51,6 +51,7 @@ export interface Notification {
   message: string;
   type: 'info' | 'success' | 'warning' | 'error';
   timestamp: string;
+  createdAt?: number;
   isRead: boolean;
 }
 
@@ -62,6 +63,7 @@ export interface DeletionRequest {
   requestedBy: string;
   reason: string;
   timestamp: string;
+  createdAt?: number;
   status: 'Pending' | 'Approved' | 'Rejected';
 }
 

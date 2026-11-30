@@ -23,7 +23,8 @@ import {
   Clock,
   Play,
   Square,
-  Languages
+  Languages,
+  Lock
 } from 'lucide-react';
 import { DataProvider, useData } from './services/dataService';
 import { getInitialsAvatar } from './constants';
@@ -64,10 +65,12 @@ type View =
 
 const LayoutContent = () => {
   const { 
-    userProfile, isAuthenticated, logout, canAccessPage, 
+    userProfile, isAuthenticated, logout, canAccessPage, canAccessTab, canPerformAction,
     notifications, currentUser, t, theme, isLandingPageEnabled, 
     universityInfo, addNotification, logAction,
-    patients, doctors, hospitals, translators, appointments,
+    patients, hospitals, translators, appointments,
+    transactions, accountingPeriods, instructors, leaveRequests, jobVacancies, staffAttendance,
+    systemUsers, roleDefinitions, auditLogs,
     activeUserShift, startUserShift, endUserShift
   } = useData();
 
@@ -137,6 +140,13 @@ const LayoutContent = () => {
     return () => window.clearInterval(id);
   }, [isUserMenuOpen, activeUserShift]);
 
+  const isSearchAllowedRef = useRef(true);
+
+  useEffect(() => {
+    setGlobalSearch('');
+    setIsSearchOpen(false);
+  }, [displayedView]);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
@@ -149,8 +159,10 @@ const LayoutContent = () => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        searchInputRef.current?.focus();
-        setIsSearchOpen(true);
+        if (isSearchAllowedRef.current) {
+          searchInputRef.current?.focus();
+          setIsSearchOpen(true);
+        }
       } else if (event.key === 'Escape') {
         setIsSearchOpen(false);
         setIsUserMenuOpen(false);
@@ -195,16 +207,149 @@ const LayoutContent = () => {
     }, {} as Record<string, typeof navItems>);
   }, [visibleNavItems, sidebarSearch, isSidebarCollapsed]);
 
-  const globalSearchPlaceholder =
-    theme.language === 'so'
-      ? 'Raadi bukaan, dhakhtar, ballan, jawaab shaybaar ama qayb...'
-      : theme.language === 'ar'
-      ? 'ابحث عن مريض، طبيب، موعد، تقرير مختبر أو قسم...'
-      : theme.language === 'am'
-      ? 'ታካሚ፣ ሐኪም፣ ቀጠሮ፣ የላብራቶሪ ውጤት ወይም ክፍል ይፈልጉ...'
-      : 'Search patients, doctors, appointments, lab reports, or modules...';
+  const canReadTab = (pageId: string, tabId: string): boolean => {
+    return canAccessPage(pageId) && canAccessTab(pageId, tabId) && canPerformAction(pageId, tabId, 'read');
+  };
+
+  const searchScopeInfo = useMemo(() => {
+    const lang = theme.language;
+    const trText = (en: string, so: string, ar: string, am: string) =>
+      lang === 'so' ? so : lang === 'ar' ? ar : lang === 'am' ? am : en;
+
+    const currentPageLabel =
+      navItems.find(item => item.id === displayedView)?.label ||
+      (displayedView === 'notifications' ? t('systemAlerts') : t('dashboard'));
+
+    let allowed = false;
+    switch (displayedView) {
+      case 'dashboard':
+        allowed = canReadTab('dashboard', 'Summary');
+        break;
+      case 'patients':
+        allowed = canReadTab('patients', 'Patient Registry');
+        break;
+      case 'appointments':
+        allowed = canReadTab('appointments', 'Schedule & Queue');
+        break;
+      case 'doctors-translators':
+        allowed = canReadTab('doctors-translators', 'Medical Translators');
+        break;
+      case 'hospitals':
+        allowed = canReadTab('hospitals', 'Hospital Network');
+        break;
+      case 'finance':
+        allowed =
+          canReadTab('finance', 'Current Payments') ||
+          canReadTab('finance', 'Find Trans History') ||
+          canReadTab('finance', 'Money Summary') ||
+          canReadTab('finance', 'Closing the Month');
+        break;
+      case 'hr':
+        allowed =
+          canReadTab('hr', 'Employees') ||
+          canReadTab('hr', 'Dashboard') ||
+          canReadTab('hr', 'Attendance') ||
+          canReadTab('hr', 'Leave Management') ||
+          canReadTab('hr', 'Recruitment') ||
+          canReadTab('hr', 'Payroll');
+        break;
+      case 'management':
+        allowed =
+          canReadTab('management', 'System Users') ||
+          canReadTab('management', 'Roles & Powers') ||
+          canReadTab('management', 'History Actions') ||
+          canReadTab('management', 'Security Audit');
+        break;
+      case 'notifications':
+      case 'settings':
+        allowed = true;
+        break;
+      default:
+        allowed = false;
+    }
+
+    const restrictedPlaceholder = trText(
+      `Search disabled in ${currentPageLabel} for your role`,
+      `Raadinta ${currentPageLabel} looma oggola role-kaaga`,
+      `البحث في ${currentPageLabel} غير متاح لدورك الحالي`,
+      `በ${currentPageLabel} ውስጥ ፍለጋ ለሚናዎ አልተፈቀደም`
+    );
+
+    const activePlaceholderByView: Record<View, string> = {
+      dashboard: trText(
+        'Search authorized modules...',
+        'Raadi qaybaha nidaamka...',
+        'ابحث في الأقسام المصرح بها...',
+        'የተፈቀዱ ክፍሎችን ይፈልጉ...'
+      ),
+      patients: trText(
+        'Search patients by name, ID, phone, or diagnosis...',
+        'Raadi bukaan magac, ID, taleefan, ama xanuun...',
+        'ابحث عن مريض بالاسم أو الرقم أو التشخيص...',
+        'ታካሚን በስም፣ መለያ፣ ስልክ ወይም ምርመራ ይፈልጉ...'
+      ),
+      appointments: trText(
+        'Search appointments by patient, doctor, code, or status...',
+        'Raadi ballan bukaan, dhakhtar, koodh, ama xaalad...',
+        'ابحث في المواعيد بالمريض أو الطبيب أو الحالة...',
+        'ቀጠሮን በታካሚ፣ ሐኪም ወይም ሁኔታ ይፈልጉ...'
+      ),
+      'doctors-translators': trText(
+        'Search interpreters by name, code, or language pair...',
+        'Raadi turjubaan magac, koodh, ama luqadaha...',
+        'ابحث عن مترجم بالاسم أو الرمز أو اللغة...',
+        'ተርጓሚን በስም፣ ኮድ ወይም ቋንቋ ይፈልጉ...'
+      ),
+      hospitals: trText(
+        'Search hospitals by name, city, country, or department...',
+        'Raadi cisbitaal magac, magaalo, dal, ama waax...',
+        'ابحث عن مستشفى بالاسم أو المدينة أو القسم...',
+        'ሆስፒታልን በስም፣ ከተማ ወይም ክፍል ይፈልጉ...'
+      ),
+      finance: trText(
+        'Search invoices, payments, references, or periods...',
+        'Raadi biilal, lacag-bixinno, tixraac, ama xiritaan...',
+        'ابحث في الفواتير والمدفوعات والمراجع...',
+        'ደረሰኞችን፣ ክፍያዎችን ወይም ማጣቀሻዎችን ይፈልጉ...'
+      ),
+      hr: trText(
+        'Search staff, attendance, leave requests, or payroll...',
+        'Raadi shaqaale, joogitaan, fasax, ama mushahar...',
+        'ابحث في الموظفين والحضور والإجازات والرواتب...',
+        'ሰራተኞችን፣ ክትትልን ወይም ደመወዝን ይፈልጉ...'
+      ),
+      management: trText(
+        'Search users, roles, or audit activity logs...',
+        'Raadi isticmaaleyaal, awoodaha role-ka, ama diiwaanka...',
+        'ابحث في المستخدمين والأدوار وسجلات التدقيق...',
+        'ተጠቃሚዎችን፣ ሚናዎችን ወይም የኦዲት መዝገብን ይፈልጉ...'
+      ),
+      notifications: trText(
+        'Search alerts and system notifications...',
+        'Raadi digniinaha iyo ogeysiisyada nidaamka...',
+        'ابحث في التنبيهات وإشعارات النظام...',
+        'ማንቂያዎችን እና ማሳወቂያዎችን ይፈልጉ...'
+      ),
+      settings: trText(
+        'Search profile, appearance, or system settings...',
+        'Raadi xogtaada, muuqaalka, ama dejinta nidaamka...',
+        'ابحث في الملف الشخصي أو المظهر أو الإعدادات...',
+        'መገለጫ፣ ገጽታ ወይም የስርዓት ቅንብሮችን ይፈልጉ...'
+      )
+    };
+
+    return {
+      allowed,
+      currentPageLabel,
+      placeholder: allowed ? activePlaceholderByView[displayedView] : restrictedPlaceholder
+    };
+  }, [displayedView, theme.language, t, canAccessPage, canAccessTab, canPerformAction, navItems]);
+
+  isSearchAllowedRef.current = searchScopeInfo.allowed;
+  const globalSearchPlaceholder = searchScopeInfo.placeholder;
 
   const globalSearchResults = useMemo(() => {
+    if (!searchScopeInfo.allowed) return [];
     const q = globalSearch.trim().toLowerCase();
     if (!q) return [];
     const results: Array<{
@@ -216,140 +361,468 @@ const LayoutContent = () => {
       icon: React.ElementType;
     }> = [];
 
-    // 1. Patients
-    if (canAccessPage('patients')) {
-      patients
+    if (displayedView === 'patients') {
+      if (canReadTab('patients', 'Patient Registry')) {
+        patients
+          .filter(
+            p =>
+              (p.fullName || `${p.firstName || ''} ${p.lastName || ''}`).toLowerCase().includes(q) ||
+              (p.patientCode || '').toLowerCase().includes(q) ||
+              (p.phone || '').toLowerCase().includes(q) ||
+              (p.primaryCondition || '').toLowerCase().includes(q) ||
+              (p.chiefComplaint || '').toLowerCase().includes(q) ||
+              (p.specialtyRequired || p.requiredSpecialty || '').toLowerCase().includes(q) ||
+              (p.destinationHospital || '').toLowerCase().includes(q) ||
+              (p.city || p.countryCity || '').toLowerCase().includes(q) ||
+              (p.caseStatus || '').toLowerCase().includes(q)
+          )
+          .slice(0, 10)
+          .forEach(p => {
+            results.push({
+              id: `pt-${p.id}`,
+              title: p.fullName || `${p.firstName || ''} ${p.lastName || ''}`.trim() || p.patientCode,
+              subtitle: `${p.patientCode} • ${p.primaryCondition || p.chiefComplaint || p.specialtyRequired || p.requiredSpecialty || p.caseStatus}`,
+              badge: t('patients'),
+              view: 'patients',
+              icon: Users
+            });
+          });
+      }
+      return results;
+    }
+
+    if (displayedView === 'appointments') {
+      if (canReadTab('appointments', 'Schedule & Queue')) {
+        appointments
+          .filter(
+            a =>
+              (a.patientName || '').toLowerCase().includes(q) ||
+              (a.doctorName || '').toLowerCase().includes(q) ||
+              (a.translatorName || '').toLowerCase().includes(q) ||
+              (a.appointmentCode || '').toLowerCase().includes(q) ||
+              (a.specialty || '').toLowerCase().includes(q) ||
+              (a.icd10Code || '').toLowerCase().includes(q) ||
+              (a.type || '').toLowerCase().includes(q) ||
+              (a.status || '').toLowerCase().includes(q) ||
+              (a.roomOrLink || '').toLowerCase().includes(q)
+          )
+          .slice(0, 10)
+          .forEach(a => {
+            results.push({
+              id: `apt-${a.id}`,
+              title: `${a.patientName} — ${a.doctorName}`,
+              subtitle: `${a.appointmentCode} • ${a.date} (${a.time}) • ${a.status}`,
+              badge: t('appointments'),
+              view: 'appointments',
+              icon: CalendarDays
+            });
+          });
+      }
+      return results;
+    }
+
+    if (displayedView === 'doctors-translators') {
+      if (canReadTab('doctors-translators', 'Medical Translators')) {
+        translators
+          .filter(
+            tr =>
+              (tr.fullName || `${tr.firstName || ''} ${tr.lastName || ''}`).toLowerCase().includes(q) ||
+              (tr.translatorCode || '').toLowerCase().includes(q) ||
+              (tr.email || '').toLowerCase().includes(q) ||
+              (tr.certificationLevel || '').toLowerCase().includes(q) ||
+              (tr.status || '').toLowerCase().includes(q) ||
+              (tr.languagePairs || []).some(lp => lp.toLowerCase().includes(q)) ||
+              (tr.medicalDomains || []).some(dom => dom.toLowerCase().includes(q))
+          )
+          .slice(0, 10)
+          .forEach(tr => {
+            results.push({
+              id: `tr-${tr.id}`,
+              title: tr.fullName || `${tr.firstName || ''} ${tr.lastName || ''}`.trim() || tr.translatorCode,
+              subtitle: `${tr.translatorCode} • ${(tr.languagePairs || []).join(', ')} • ${tr.status}`,
+              badge: t('doctors-translators'),
+              view: 'doctors-translators',
+              icon: Languages
+            });
+          });
+      }
+      return results;
+    }
+
+    if (displayedView === 'hospitals') {
+      if (canReadTab('hospitals', 'Hospital Network')) {
+        hospitals
+          .filter(
+            h =>
+              h.name.toLowerCase().includes(q) ||
+              (h.shortName || '').toLowerCase().includes(q) ||
+              h.hospitalCode.toLowerCase().includes(q) ||
+              h.city.toLowerCase().includes(q) ||
+              h.country.toLowerCase().includes(q) ||
+              h.type.toLowerCase().includes(q) ||
+              (h.departments || []).some(d => d.name.toLowerCase().includes(q))
+          )
+          .slice(0, 10)
+          .forEach(h => {
+            results.push({
+              id: `hosp-${h.id}`,
+              title: h.name,
+              subtitle: `${h.hospitalCode} • ${h.city}, ${h.country} • ${h.departments?.length || 0} depts`,
+              badge: t('hospitals'),
+              view: 'hospitals',
+              icon: Building2
+            });
+          });
+      }
+      return results;
+    }
+
+    if (displayedView === 'finance') {
+      const canReadFinanceTx =
+        canReadTab('finance', 'Current Payments') ||
+        canReadTab('finance', 'Find Trans History') ||
+        canReadTab('finance', 'Money Summary');
+      if (canReadFinanceTx) {
+        transactions
+          .filter(
+            tx =>
+              (tx.description || '').toLowerCase().includes(q) ||
+              (tx.relatedName || '').toLowerCase().includes(q) ||
+              (tx.category || '').toLowerCase().includes(q) ||
+              (tx.reference || '').toLowerCase().includes(q) ||
+              (tx.paymentMethod || '').toLowerCase().includes(q) ||
+              (tx.type || '').toLowerCase().includes(q)
+          )
+          .slice(0, 7)
+          .forEach(tx => {
+            results.push({
+              id: `tx-${tx.id}`,
+              title: tx.relatedName ? `${tx.relatedName} — ${tx.category}` : tx.description,
+              subtitle: `${tx.date} • ${tx.type} • $${tx.amount.toLocaleString()}${tx.paymentMethod ? ` (${tx.paymentMethod})` : ''}`,
+              badge: tx.type,
+              view: 'finance',
+              icon: Wallet
+            });
+          });
+      }
+      if (canReadTab('finance', 'Closing the Month')) {
+        accountingPeriods
+          .filter(
+            ap =>
+              ap.name.toLowerCase().includes(q) ||
+              ap.startDate.toLowerCase().includes(q) ||
+              ap.endDate.toLowerCase().includes(q)
+          )
+          .slice(0, 3)
+          .forEach(ap => {
+            results.push({
+              id: `ap-${ap.id}`,
+              title: ap.name,
+              subtitle: `${ap.startDate} → ${ap.endDate} • ${ap.status}`,
+              badge: 'Closing the Month',
+              view: 'finance',
+              icon: Wallet
+            });
+          });
+      }
+      return results.slice(0, 10);
+    }
+
+    if (displayedView === 'hr') {
+      if (canReadTab('hr', 'Employees') || canReadTab('hr', 'Dashboard')) {
+        instructors
+          .filter(
+            emp =>
+              `${emp.firstName} ${emp.lastName}`.toLowerCase().includes(q) ||
+              (emp.email || '').toLowerCase().includes(q) ||
+              (emp.subject || '').toLowerCase().includes(q) ||
+              (emp.faculty || '').toLowerCase().includes(q) ||
+              (emp.status || '').toLowerCase().includes(q)
+          )
+          .slice(0, 4)
+          .forEach(emp => {
+            results.push({
+              id: `hr-emp-${emp.id}`,
+              title: `${emp.firstName} ${emp.lastName}`,
+              subtitle: `${emp.subject || emp.program} • ${emp.faculty} • ${emp.status}`,
+              badge: 'Employees',
+              view: 'hr',
+              icon: Briefcase
+            });
+          });
+      }
+      if (canReadTab('hr', 'Attendance')) {
+        staffAttendance
+          .filter(
+            att =>
+              (att.staffName || '').toLowerCase().includes(q) ||
+              (att.staffRole || '').toLowerCase().includes(q) ||
+              (att.department || '').toLowerCase().includes(q) ||
+              (att.shiftName || '').toLowerCase().includes(q) ||
+              (att.status || '').toLowerCase().includes(q)
+          )
+          .slice(0, 2)
+          .forEach(att => {
+            results.push({
+              id: `hr-att-${att.id}`,
+              title: att.staffName,
+              subtitle: `${att.date} • ${att.shiftName || 'Shift'} • ${att.status}`,
+              badge: 'Attendance',
+              view: 'hr',
+              icon: Clock
+            });
+          });
+      }
+      if (canReadTab('hr', 'Leave Management')) {
+        leaveRequests
+          .filter(
+            lr =>
+              lr.type.toLowerCase().includes(q) ||
+              lr.reason.toLowerCase().includes(q) ||
+              lr.status.toLowerCase().includes(q)
+          )
+          .slice(0, 2)
+          .forEach(lr => {
+            results.push({
+              id: `hr-lv-${lr.id}`,
+              title: `${lr.type} Leave (${lr.days}d)`,
+              subtitle: `${lr.startDate} → ${lr.endDate} • ${lr.status}`,
+              badge: 'Leave Management',
+              view: 'hr',
+              icon: Briefcase
+            });
+          });
+      }
+      if (canReadTab('hr', 'Recruitment')) {
+        jobVacancies
+          .filter(
+            jv =>
+              jv.title.toLowerCase().includes(q) ||
+              jv.department.toLowerCase().includes(q) ||
+              jv.location.toLowerCase().includes(q) ||
+              jv.status.toLowerCase().includes(q)
+          )
+          .slice(0, 2)
+          .forEach(jv => {
+            results.push({
+              id: `hr-job-${jv.id}`,
+              title: jv.title,
+              subtitle: `${jv.department} • ${jv.location} • ${jv.status}`,
+              badge: 'Recruitment',
+              view: 'hr',
+              icon: Briefcase
+            });
+          });
+      }
+      if (canReadTab('hr', 'Payroll')) {
+        transactions
+          .filter(
+            tx =>
+              tx.type === 'Payroll' &&
+              ((tx.relatedName || '').toLowerCase().includes(q) ||
+                (tx.description || '').toLowerCase().includes(q) ||
+                (tx.category || '').toLowerCase().includes(q))
+          )
+          .slice(0, 2)
+          .forEach(tx => {
+            results.push({
+              id: `hr-pay-${tx.id}`,
+              title: tx.relatedName || tx.description,
+              subtitle: `${tx.date} • Payroll • $${tx.amount.toLocaleString()}`,
+              badge: 'Payroll',
+              view: 'hr',
+              icon: Wallet
+            });
+          });
+      }
+      return results.slice(0, 10);
+    }
+
+    if (displayedView === 'management') {
+      if (canReadTab('management', 'System Users')) {
+        systemUsers
+          .filter(
+            u =>
+              u.fullName.toLowerCase().includes(q) ||
+              u.username.toLowerCase().includes(q) ||
+              u.email.toLowerCase().includes(q) ||
+              u.role.toLowerCase().includes(q) ||
+              u.status.toLowerCase().includes(q)
+          )
+          .slice(0, 4)
+          .forEach(u => {
+            results.push({
+              id: `mgmt-usr-${u.id}`,
+              title: u.fullName,
+              subtitle: `@${u.username} • ${u.role} • ${u.status}`,
+              badge: 'System Users',
+              view: 'management',
+              icon: Users
+            });
+          });
+      }
+      if (canReadTab('management', 'Roles & Powers')) {
+        roleDefinitions
+          .filter(r => r.name.toLowerCase().includes(q))
+          .slice(0, 3)
+          .forEach(r => {
+            results.push({
+              id: `mgmt-role-${r.id}`,
+              title: r.name,
+              subtitle: `${Object.keys(r.capabilities || {}).length} authorized pages`,
+              badge: 'Roles & Powers',
+              view: 'management',
+              icon: ShieldCheck
+            });
+          });
+      }
+      const canReadHistory = canReadTab('management', 'History Actions');
+      const canReadSecurity = canReadTab('management', 'Security Audit');
+      if (canReadHistory || canReadSecurity) {
+        auditLogs
+          .filter(log => {
+            const isSecurityLog =
+              log.action === 'SECURITY_EVENT' ||
+              log.action === 'ACCOUNT_LOCK' ||
+              log.action === 'PERMISSION_CHANGE' ||
+              log.status === 'Failed' ||
+              log.status === 'Warning' ||
+              log.status === 'Flagged';
+            if (isSecurityLog && !canReadSecurity) return false;
+            if (!isSecurityLog && !canReadHistory) return false;
+            return (
+              log.username.toLowerCase().includes(q) ||
+              log.action.toLowerCase().includes(q) ||
+              log.entity.toLowerCase().includes(q) ||
+              log.details.toLowerCase().includes(q) ||
+              (log.affectedNode || '').toLowerCase().includes(q)
+            );
+          })
+          .slice(0, 4)
+          .forEach(log => {
+            const isSecurityLog =
+              log.action === 'SECURITY_EVENT' ||
+              log.action === 'ACCOUNT_LOCK' ||
+              log.action === 'PERMISSION_CHANGE' ||
+              log.status === 'Failed' ||
+              log.status === 'Warning' ||
+              log.status === 'Flagged';
+            results.push({
+              id: `mgmt-log-${log.id}`,
+              title: `${log.action} • ${log.entity}`,
+              subtitle: `${log.username} — ${log.details}`,
+              badge: isSecurityLog ? 'Security Audit' : 'History Actions',
+              view: 'management',
+              icon: ShieldAlert
+            });
+          });
+      }
+      return results.slice(0, 10);
+    }
+
+    if (displayedView === 'notifications') {
+      notifications
         .filter(
-          p =>
-            (p.fullName || '').toLowerCase().includes(q) ||
-            (p.patientId || '').toLowerCase().includes(q) ||
-            (p.phone || '').toLowerCase().includes(q) ||
-            (p.primaryDiagnosis || '').toLowerCase().includes(q) ||
-            (p.requiredSpecialty || '').toLowerCase().includes(q)
+          n =>
+            n.title.toLowerCase().includes(q) ||
+            n.message.toLowerCase().includes(q) ||
+            n.type.toLowerCase().includes(q)
         )
-        .slice(0, 4)
-        .forEach(p => {
+        .slice(0, 10)
+        .forEach(n => {
           results.push({
-            id: `pt-${p.id}`,
-            title: p.fullName || `${p.firstName} ${p.lastName}`,
-            subtitle: `${p.patientId} • ${p.primaryDiagnosis || p.requiredSpecialty || ''}`,
-            badge: t('patients'),
-            view: 'patients',
-            icon: Users
+            id: `notif-${n.id}`,
+            title: n.title,
+            subtitle: n.message,
+            badge: n.type,
+            view: 'notifications',
+            icon: Bell
+          });
+        });
+      return results;
+    }
+
+    if (displayedView === 'settings') {
+      const settingsSections = [
+        { id: 'personal', title: 'Personal Profile & Account', subtitle: userProfile.name, allowed: true },
+        { id: 'appearance', title: 'Appearance & Language', subtitle: `${theme.mode} • ${theme.language.toUpperCase()}`, allowed: true },
+        { id: 'system', title: 'System Preferences & Security', subtitle: 'Inactivity timeout & offline sync', allowed: true },
+        {
+          id: 'institution',
+          title: 'Organization & Agency Profile',
+          subtitle: getUniversityDisplayName(universityInfo, theme.language),
+          allowed: currentUser?.role === 'Admin' || currentUser?.role === 'Chief Medical Officer'
+        }
+      ];
+      settingsSections
+        .filter(
+          s =>
+            s.allowed &&
+            (s.title.toLowerCase().includes(q) || s.subtitle.toLowerCase().includes(q))
+        )
+        .forEach(s => {
+          results.push({
+            id: `set-${s.id}`,
+            title: s.title,
+            subtitle: s.subtitle,
+            badge: t('settings'),
+            view: 'settings',
+            icon: SettingsIcon
+          });
+        });
+      return results;
+    }
+
+    if (displayedView === 'dashboard' && canReadTab('dashboard', 'Summary')) {
+      navItems
+        .filter(
+          item =>
+            (item.id === 'settings' || canAccessPage(item.id)) &&
+            (item.label.toLowerCase().includes(q) || item.id.toLowerCase().includes(q) || item.category.toLowerCase().includes(q))
+        )
+        .slice(0, 10)
+        .forEach(item => {
+          results.push({
+            id: `mod-${item.id}`,
+            title: item.label,
+            subtitle: item.category,
+            badge: theme.language === 'so' ? 'Qayb' : theme.language === 'ar' ? 'قسم' : theme.language === 'am' ? 'ክፍል' : 'Module',
+            view: item.id as View,
+            icon: item.icon
           });
         });
     }
-
-    // 2. Appointments
-    if (canAccessPage('appointments')) {
-      appointments
-        .filter(
-          a =>
-            (a.patientName || '').toLowerCase().includes(q) ||
-            (a.doctorName || '').toLowerCase().includes(q) ||
-            (a.appointmentId || '').toLowerCase().includes(q) ||
-            (a.specialty || '').toLowerCase().includes(q) ||
-            (a.soapNotes?.icd10Code || '').toLowerCase().includes(q)
-        )
-        .slice(0, 3)
-        .forEach(a => {
-          results.push({
-            id: `apt-${a.id}`,
-            title: `${a.patientName} — ${a.doctorName}`,
-            subtitle: `${a.appointmentId} • ${a.date} (${a.time})`,
-            badge: t('appointments'),
-            view: 'appointments',
-            icon: CalendarDays
-          });
-        });
-    }
-
-    // 3. Doctors & Translators
-    if (canAccessPage('doctors-translators')) {
-      doctors
-        .filter(
-          d =>
-            (d.fullName || '').toLowerCase().includes(q) ||
-            (d.doctorId || '').toLowerCase().includes(q) ||
-            (d.specialty || '').toLowerCase().includes(q) ||
-            (d.hospitalAffiliation || '').toLowerCase().includes(q)
-        )
-        .slice(0, 3)
-        .forEach(d => {
-          results.push({
-            id: `doc-${d.id}`,
-            title: d.fullName,
-            subtitle: `${d.doctorId} • ${d.specialty} (${d.hospitalAffiliation || ''})`,
-            badge: t('doctors-translators'),
-            view: 'doctors-translators',
-            icon: Stethoscope
-          });
-        });
-
-      translators
-        .filter(
-          tr =>
-            (tr.fullName || '').toLowerCase().includes(q) ||
-            (tr.translatorId || '').toLowerCase().includes(q) ||
-            (tr.languagePairs || []).some(lp => lp.toLowerCase().includes(q))
-        )
-        .slice(0, 2)
-        .forEach(tr => {
-          results.push({
-            id: `tr-${tr.id}`,
-            title: tr.fullName,
-            subtitle: `${tr.translatorId} • ${(tr.languagePairs || []).join(', ')}`,
-            badge: t('doctors-translators'),
-            view: 'doctors-translators',
-            icon: Languages
-          });
-        });
-    }
-
-    // 4. Hospitals
-    if (canAccessPage('hospitals')) {
-      hospitals
-        .filter(
-          h =>
-            h.name.toLowerCase().includes(q) ||
-            h.hospitalCode.toLowerCase().includes(q) ||
-            h.city.toLowerCase().includes(q) ||
-            h.country.toLowerCase().includes(q) ||
-            (h.departments || []).some(d => d.name.toLowerCase().includes(q))
-        )
-        .slice(0, 3)
-        .forEach(h => {
-          results.push({
-            id: `hosp-${h.id}`,
-            title: h.name,
-            subtitle: `${h.hospitalCode} • ${h.city}, ${h.country} • ${h.departments?.length || 0} depts`,
-            badge: t('hospitals'),
-            view: 'hospitals',
-            icon: Building2
-          });
-        });
-    }
-
-    // 5. System Modules
-    navItems
-      .filter(
-        item =>
-          (item.id === 'settings' || canAccessPage(item.id)) &&
-          (item.label.toLowerCase().includes(q) || item.id.toLowerCase().includes(q))
-      )
-      .forEach(item => {
-        results.push({
-          id: `mod-${item.id}`,
-          title: item.label,
-          subtitle: item.category,
-          badge: theme.language === 'so' ? 'Qayb' : theme.language === 'ar' ? 'قسم' : theme.language === 'am' ? 'ክፍል' : 'Module',
-          view: item.id as View,
-          icon: item.icon
-        });
-      });
 
     return results.slice(0, 10);
-  }, [globalSearch, patients, appointments, doctors, hospitals, translators, navItems, canAccessPage, t, theme.language]);
+  }, [
+    searchScopeInfo.allowed,
+    displayedView,
+    globalSearch,
+    patients,
+    appointments,
+    translators,
+    hospitals,
+    transactions,
+    accountingPeriods,
+    instructors,
+    staffAttendance,
+    leaveRequests,
+    jobVacancies,
+    systemUsers,
+    roleDefinitions,
+    auditLogs,
+    notifications,
+    navItems,
+    canAccessPage,
+    canAccessTab,
+    canPerformAction,
+    currentUser?.role,
+    userProfile.name,
+    universityInfo,
+    t,
+    theme.language,
+    theme.mode
+  ]);
 
   // Ensure current view is valid for the user
   useEffect(() => {
@@ -563,23 +1036,35 @@ const LayoutContent = () => {
             <button onClick={() => setIsMobileMenuOpen(true)} className="lg:hidden p-2.5 rounded-2xl bg-gray-50 dark:bg-slate-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-600 shrink-0"><Menu size={22} /></button>
             <div ref={searchRef} className="relative flex-1 w-full">
               <div className="relative group flex items-center">
-                <Search
-                  size={18}
-                  className={`absolute ${isRTL ? 'right-4' : 'left-4'} text-gray-400 group-focus-within:text-blue-600 dark:group-focus-within:text-blue-400 transition-colors pointer-events-none`}
-                />
+                {searchScopeInfo.allowed ? (
+                  <Search
+                    size={18}
+                    className={`absolute ${isRTL ? 'right-4' : 'left-4'} text-gray-400 group-focus-within:text-blue-600 dark:group-focus-within:text-blue-400 transition-colors pointer-events-none`}
+                  />
+                ) : (
+                  <Lock
+                    size={16}
+                    className={`absolute ${isRTL ? 'right-4' : 'left-4'} text-amber-500 transition-colors pointer-events-none`}
+                  />
+                )}
                 <input
                   ref={searchInputRef}
                   type="text"
-                  value={globalSearch}
-                  onFocus={() => setIsSearchOpen(true)}
+                  disabled={!searchScopeInfo.allowed}
+                  value={searchScopeInfo.allowed ? globalSearch : ''}
+                  aria-label={globalSearchPlaceholder}
+                  onFocus={() => {
+                    if (searchScopeInfo.allowed) setIsSearchOpen(true);
+                  }}
                   onChange={e => {
+                    if (!searchScopeInfo.allowed) return;
                     setGlobalSearch(e.target.value);
                     setIsSearchOpen(true);
                   }}
                   placeholder={globalSearchPlaceholder}
-                  className={`w-full ${isRTL ? 'pr-11 pl-16' : 'pl-11 pr-16'} py-2.5 sm:py-3 bg-gray-50 dark:bg-slate-900/90 hover:bg-gray-100/70 dark:hover:bg-slate-900 focus:bg-white dark:focus:bg-slate-900 rounded-2xl border border-gray-200/80 dark:border-slate-700 text-xs sm:text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all shadow-2xs`}
+                  className={`w-full ${isRTL ? 'pr-11 pl-16' : 'pl-11 pr-16'} py-2.5 sm:py-3 bg-gray-50 dark:bg-slate-900/90 hover:bg-gray-100/70 dark:hover:bg-slate-900 focus:bg-white dark:focus:bg-slate-900 rounded-2xl border border-gray-200/80 dark:border-slate-700 text-xs sm:text-sm font-semibold text-gray-900 dark:text-white placeholder:font-medium placeholder:tracking-normal placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all shadow-2xs disabled:opacity-60 disabled:cursor-not-allowed`}
                 />
-                {globalSearch ? (
+                {searchScopeInfo.allowed && globalSearch ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -592,14 +1077,29 @@ const LayoutContent = () => {
                   </button>
                 ) : (
                   <span className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-lg bg-gray-200/70 dark:bg-slate-800 text-[10px] font-black text-gray-500 dark:text-gray-400 border border-gray-300/60 dark:border-slate-700 absolute ${isRTL ? 'left-3' : 'right-3'} pointer-events-none`}>
-                    ⌘K
+                    {searchScopeInfo.allowed ? '⌘K' : (theme.language === 'so' ? 'Xaddidan' : 'Locked')}
                   </span>
                 )}
               </div>
 
-              {/* Global Search Results Dropdown */}
-              {isSearchOpen && globalSearch.trim().length > 0 && (
+              {/* Page-Scoped & Role-Authorized Search Results Dropdown */}
+              {isSearchOpen && searchScopeInfo.allowed && globalSearch.trim().length > 0 && (
                 <div className="absolute left-0 right-0 mt-2 bg-white dark:bg-slate-800 rounded-2xl border border-gray-100 dark:border-slate-700 shadow-2xl overflow-hidden z-50 max-h-96 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+                  <div className="px-3.5 py-2 bg-slate-50 dark:bg-slate-900/80 border-b border-gray-100 dark:border-slate-700/80 flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <span className="truncate">
+                      {theme.language === 'so'
+                        ? `Xadka: ${searchScopeInfo.currentPageLabel}`
+                        : theme.language === 'ar'
+                        ? `النطاق: ${searchScopeInfo.currentPageLabel}`
+                        : theme.language === 'am'
+                        ? `ወሰን: ${searchScopeInfo.currentPageLabel}`
+                        : `Scope: ${searchScopeInfo.currentPageLabel}`}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 shrink-0">
+                      <ShieldCheck size={12} />
+                      <span>{currentUser?.role || userProfile.role}</span>
+                    </span>
+                  </div>
                   {globalSearchResults.length > 0 ? (
                     <div className="p-2 space-y-1">
                       {globalSearchResults.map(res => {
@@ -609,13 +1109,15 @@ const LayoutContent = () => {
                             key={res.id}
                             type="button"
                             onClick={() => {
-                              setActiveTab(res.view);
                               setIsSearchOpen(false);
-                              setGlobalSearch('');
-                              startTransition(() => {
-                                setCurrentView(res.view);
-                                setActiveTab(null);
-                              });
+                              if (res.view !== displayedView) {
+                                setActiveTab(res.view);
+                                setGlobalSearch('');
+                                startTransition(() => {
+                                  setCurrentView(res.view);
+                                  setActiveTab(null);
+                                });
+                              }
                             }}
                             className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl hover:bg-blue-50/70 dark:hover:bg-slate-700/70 transition-colors text-start group cursor-pointer"
                           >
@@ -642,12 +1144,12 @@ const LayoutContent = () => {
                   ) : (
                     <div className="p-6 text-center text-xs font-bold text-gray-400 dark:text-gray-500">
                       {theme.language === 'so'
-                        ? 'Wax natiijo ah lama helin'
+                        ? `Wax natiijo ah lagama helin ${searchScopeInfo.currentPageLabel}`
                         : theme.language === 'ar'
-                        ? 'لم يتم العثور على نتائج مطابقة'
+                        ? `لم يتم العثور على نتائج مطابقة في ${searchScopeInfo.currentPageLabel}`
                         : theme.language === 'am'
-                        ? 'ምንም ውጤት አልተገኘም'
-                        : 'No matching medical records or modules found'}
+                        ? `በ${searchScopeInfo.currentPageLabel} ውስጥ ምንም ውጤት አልተገኘም`
+                        : `No authorized records found in ${searchScopeInfo.currentPageLabel}`}
                     </div>
                   )}
                 </div>

@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useData, resolveDeviceMacForLog } from '../services/dataService';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
+import { HeaderTabBar } from '../components/HeaderTabBar';
 import { SystemUser, AuditLog, RoleDefinition, TabAction, TabActionPermissions } from '../types';
 import { Button, Input, Modal, Select } from '../components/ui';
 import { SYSTEM_PAGES, getInitialsAvatar } from '../constants';
@@ -804,18 +805,20 @@ export const Management = () => {
         </div>
 
         {/* Tabs Navigation Inside Banner */}
-        <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto custom-scrollbar relative z-10">
-            {accessibleMgmtTabs.map(tab => (
-              <button 
-                  key={tab.id}
-                  onClick={() => { setActiveTab(tab.id as any); setSearchTerm(''); setHistorySearchTerm(''); }} 
-                  style={activeTab === tab.id ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
-                  className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === tab.id ? 'text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/50'}`}
-              >
-                <tab.icon size={16} className="shrink-0" /> <span>{tab.label}</span>
-              </button>
-            ))}
-        </div>
+        <HeaderTabBar
+          tabs={accessibleMgmtTabs.map(tab => ({
+            id: tab.id,
+            label: tab.label,
+            icon: tab.icon,
+          }))}
+          activeTab={activeTab}
+          onChange={(tabId) => {
+            setActiveTab(tabId);
+            setSearchTerm('');
+            setHistorySearchTerm('');
+          }}
+          primaryColor={theme?.primaryColor}
+        />
       </div>
 
       {/* SYSTEM USERS TAB */}

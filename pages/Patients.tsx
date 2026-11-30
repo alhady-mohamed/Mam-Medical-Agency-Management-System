@@ -30,6 +30,7 @@ import {
   WifiOff,
   CloudUpload,
   RefreshCw,
+  RotateCcw,
   Database,
   ArrowLeft,
   Printer,
@@ -1382,70 +1383,129 @@ export const Patients: React.FC = () => {
 
       {/* PATIENT REGISTRY */}
       {canViewRegistry ? (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          {/* Filters Toolbar */}
-          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            <div className="relative flex-1">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder={
-                  isSo
-                    ? 'Raadi magaca bukaanka, koodhka MB-2025, telefoonka ama baasaboorka...'
-                    : 'Search patient by name, MB-2025 ID, passport, phone or complaint...'
-                }
-                className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
+        <div className="space-y-5">
+          {/* Unified Search, Filter & Action Toolbar */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs divide-y divide-slate-200 dark:divide-slate-800">
+            {/* Top Row: Search, Specialty & Priority Selects, New Patient CTA */}
+            <div className="p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
+                <div className="relative flex-1 min-w-0">
+                  <Search size={16} className={`absolute ${isAr ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    placeholder={tr(
+                      'Search patient by name, MB-2025 ID, passport, phone or complaint...',
+                      'Raadi magaca bukaanka, koodhka MB-2025, telefoonka ama baasaboorka...',
+                      'ابحث باسم المريض أو الرقم الطبي أو الجواز أو الهاتف...',
+                      'ታካሚውን በስም፣ በመለያ ቁጥር፣ በፓስፖርት ወይም በስልክ ይፈልጉ...'
+                    )}
+                    className={`w-full min-h-[42px] ${isAr ? 'pr-10 pl-9' : 'pl-10 pr-9'} py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500`}
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label={tr('Clear search', 'Nadiifi raadinta', 'مسح البحث', 'ፍለጋ አጽዳ')}
+                      className={`absolute ${isAr ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer`}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  value={specialtyFilter}
+                  onChange={e => setSpecialtyFilter(e.target.value)}
+                  aria-label={tr('Filter by specialty', 'Ku shaandhee takhasuska', 'تصفية حسب التخصص', 'በስፔሻሊቲ አጣራ')}
+                  className="min-h-[42px] sm:w-52 px-3.5 py-2 text-xs sm:text-sm font-medium bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="All">{tr('All Specialties', 'Dhammaan Takhasusyada', 'جميع التخصصات', 'ሁሉም ስፔሻሊቲዎች')}</option>
+                  {SPECIALTIES.map(sp => (
+                    <option key={sp} value={sp}>{sp}</option>
+                  ))}
+                </select>
+
+                <select
+                  value={priorityFilter}
+                  onChange={e => setPriorityFilter(e.target.value)}
+                  aria-label={tr('Filter by priority', 'Ku shaandhee mudnaanta', 'تصفية حسب الأولوية', 'በቅድሚያ አጣራ')}
+                  className="min-h-[42px] sm:w-44 px-3.5 py-2 text-xs sm:text-sm font-medium bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="All">{tr('All Priorities', 'Dhammaan Mudnaanta', 'جميع الأولويات', 'ሁሉም ቅድሚያዎች')}</option>
+                  <option value="Emergency">Emergency</option>
+                  <option value="Urgent">Urgent</option>
+                  <option value="Routine">Routine</option>
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                {canAccessTab('patients', 'New Patient Intake') && (
+                  <button
+                    type="button"
+                    onClick={openNewPatientModal}
+                    className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <UserPlus size={15} />
+                    <span>{tr('New Patient', 'Bukaan Cusub', 'مريض جديد', 'አዲስ ታካሚ')}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2 w-full lg:w-auto">
-              <select
-                value={statusFilter}
-                onChange={e => setStatusFilter(e.target.value)}
-                className="w-full lg:w-auto px-3 py-2.5 text-xs font-bold bg-slate-50 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/80 rounded-xl text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all cursor-pointer"
-              >
-                <option value="All">{isSo ? 'Dhammaan Xaaladaha' : 'All Case Statuses'}</option>
-                {CASE_STATUSES.map(st => (
-                  <option key={st} value={st}>{st}</option>
-                ))}
-              </select>
+            {/* Bottom Row: Case Status Filter Chips & Filtered Count */}
+            <div className="px-4 py-3 bg-slate-50/60 dark:bg-slate-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                {(['All', ...CASE_STATUSES] as const).map(st => {
+                  const active = statusFilter === st;
+                  const label = st === 'All' ? tr('All', 'Dhammaan', 'الكل', 'ሁሉም') : st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setStatusFilter(st)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-xs'
+                          : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-blue-400'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
 
-              <select
-                value={specialtyFilter}
-                onChange={e => setSpecialtyFilter(e.target.value)}
-                className="w-full lg:w-auto px-3 py-2.5 text-xs font-bold bg-slate-50 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/80 rounded-xl text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all cursor-pointer"
-              >
-                <option value="All">{isSo ? 'Dhammaan Takhasusyada' : 'All Specialties'}</option>
-                {SPECIALTIES.map(sp => (
-                  <option key={sp} value={sp}>{sp}</option>
-                ))}
-              </select>
-
-              <select
-                value={priorityFilter}
-                onChange={e => setPriorityFilter(e.target.value)}
-                className="w-full lg:w-auto px-3 py-2.5 text-xs font-bold bg-slate-50 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/80 rounded-xl text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition-all cursor-pointer"
-              >
-                <option value="All">{isSo ? 'Dhammaan Mudnaanta' : 'All Priorities'}</option>
-                <option value="Emergency">Emergency</option>
-                <option value="Urgent">Urgent</option>
-                <option value="Routine">Routine</option>
-              </select>
-
-              {canAccessTab('patients', 'New Patient Intake') && (
-                <button
-                  type="button"
-                  onClick={openNewPatientModal}
-                  className="w-full sm:col-span-2 lg:col-span-1 lg:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold shadow-sm active:scale-95 transition-all cursor-pointer shrink-0 whitespace-nowrap"
-                >
-                  <UserPlus size={15} />
-                  <span>{isSo ? 'Bukaan Cusub' : 'New Patient'}</span>
-                </button>
-              )}
+              <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap shrink-0">
+                <span>
+                  {tr(
+                    `Showing ${filteredPatients.length} of ${patients.length} patients`,
+                    `Waxaa muuqda ${filteredPatients.length} / ${patients.length} bukaan`,
+                    `عرض ${filteredPatients.length} من أصل ${patients.length} مريض`,
+                    `${filteredPatients.length} / ${patients.length} ታካሚዎች`
+                  )}
+                </span>
+                {(searchQuery.trim() !== '' || statusFilter !== 'All' || specialtyFilter !== 'All' || priorityFilter !== 'All') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setStatusFilter('All');
+                      setSpecialtyFilter('All');
+                      setPriorityFilter('All');
+                    }}
+                    className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
+                  >
+                    <RotateCcw size={12} />
+                    <span>{tr('Reset', 'Dib u deji', 'إعادة ضبط', 'አጽዳ')}</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
+
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
 
           {/* Concise General Identity Patient Table */}
           <div className="overflow-x-auto">
@@ -1586,6 +1646,7 @@ export const Patients: React.FC = () => {
               </tbody>
             </table>
           </div>
+        </div>
         </div>
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">

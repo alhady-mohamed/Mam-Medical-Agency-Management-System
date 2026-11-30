@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useData } from '../services/dataService';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
+import { HeaderTabBar } from '../components/HeaderTabBar';
 import { Instructor, LeaveRequest, JobVacancy, Transaction, StaffAttendanceRecord } from '../types';
 import { getInitialsAvatar } from '../constants';
 import { Button, Input, Modal, Select } from '../components/ui';
@@ -1078,21 +1079,29 @@ export const HR = () => {
            <HeaderBannerImage badgeText={theme?.language === 'so' ? 'Shaqaalaha Caafimaadka' : theme?.language === 'ar' ? 'الموارد البشرية الطبية' : theme?.language === 'am' ? 'የህክምና የሰው ኃይል' : 'Medical Staff & HR'} />
         </div>
         
-        <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] relative z-10 pt-3 border-t border-gray-100 dark:border-slate-700">
-           {allowedHRTabs.map((tab) => {
-             const isActive = activeTab === tab;
-             return (
-               <button 
-                 key={tab} 
-                 onClick={() => { setActiveTab(tab); setSearchTerm(''); }}
-                 style={isActive ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
-                 className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${isActive ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/50'}`}
-               >
-                  <span>{getTabLabel(tab)}</span>
-               </button>
-             );
-           })}
-        </div>
+        <HeaderTabBar
+          tabs={allowedHRTabs.map((tab) => {
+            const iconMap: Record<HRTab, React.ElementType> = {
+              Dashboard: Activity,
+              Employees: Users,
+              Attendance: Clock,
+              'Leave Management': CalendarDays,
+              Recruitment: Briefcase,
+              Payroll: Wallet,
+            };
+            return {
+              id: tab,
+              label: getTabLabel(tab),
+              icon: iconMap[tab],
+            };
+          })}
+          activeTab={activeTab}
+          onChange={(tab) => {
+            setActiveTab(tab);
+            setSearchTerm('');
+          }}
+          primaryColor={theme?.primaryColor}
+        />
       </div>
 
       {/* DASHBOARD TAB */}
@@ -1104,19 +1113,25 @@ export const HR = () => {
             <div className="space-y-6 sm:space-y-8 animate-in slide-in-from-bottom-4">
                
                {/* 1. Executive Operations Header Banner */}
-               <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-5 sm:p-7 md:p-8 rounded-2xl sm:rounded-[2.5rem] text-white shadow-xl relative overflow-hidden border border-indigo-800/40">
-                  <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                     <div className="space-y-2 max-w-2xl">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-[10px] sm:text-xs font-bold text-indigo-200 uppercase tracking-wider backdrop-blur-xs">
-                           <Activity size={13} className="text-emerald-400 animate-pulse" />
-                           <span>{theme?.language === 'so' ? 'Hogaanka Kormeerka Shaqaalaha' : isRTL ? 'مركز القيادة والعمليات البشرية' : 'Workforce Command Center'}</span>
-                           <span className="opacity-40">•</span>
-                           <span>{stats.activeCount} {theme?.language === 'so' ? 'Firfircoon' : isRTL ? 'نشط' : 'Active Personnel'}</span>
+               <div className="bg-gradient-to-br from-slate-900 via-indigo-950/95 to-slate-900 p-5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl text-white shadow-lg shadow-slate-950/20 relative overflow-hidden border border-indigo-500/20 dark:border-slate-700/80">
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-400/50 to-transparent" />
+                  <div className={`pointer-events-none absolute -top-24 ${isRTL ? '-left-16' : '-right-16'} w-72 h-72 rounded-full bg-indigo-500/15 blur-3xl`} />
+                  <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-5 sm:gap-6">
+                     <div className="space-y-2.5 max-w-2xl">
+                        <div className="flex flex-wrap items-center gap-2">
+                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-400/25 text-[11px] font-bold text-indigo-200 tracking-wide whitespace-nowrap">
+                              <Activity size={13} className="text-indigo-300 shrink-0" />
+                              <span>{theme?.language === 'so' ? 'Hogaanka Kormeerka Shaqaalaha' : isRTL ? 'مركز القيادة والعمليات البشرية' : 'Workforce Command Center'}</span>
+                           </span>
+                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/25 text-[11px] font-bold text-emerald-300 tabular-nums whitespace-nowrap">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                              <span>{stats.activeCount} {theme?.language === 'so' ? 'Shaqaale Firfircoon' : isRTL ? 'نشط' : 'Active Personnel'}</span>
+                           </span>
                         </div>
-                        <h3 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight">
+                        <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-snug">
                            {theme?.language === 'so' ? 'Kormeerka & Maamulka Guud ee HR' : isRTL ? 'لوحة تحكم الموارد البشرية والكوادر الطبية' : 'Healthcare HR & Operations Overview'}
                         </h3>
-                        <p className="text-xs sm:text-sm text-indigo-100/80 leading-relaxed font-normal">
+                        <p className="text-xs sm:text-sm text-slate-300/90 leading-relaxed font-normal max-w-xl">
                            {theme?.language === 'so' 
                               ? 'Dulmar buuxa oo ku saabsan dhammaan shaqaalaha rugta caafimaadka, codsiyada fasaxyada sugaya, jagooyinka shaqaaleysiinta, iyo mushaharka.'
                               : isRTL 
@@ -1125,8 +1140,8 @@ export const HR = () => {
                         </p>
                      </div>
 
-                     {/* Fast Action Buttons in Header */}
-                     <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0 w-full lg:w-auto">
+                     {/* Fast Action Buttons */}
+                     <div className="grid grid-cols-1 sm:flex sm:flex-wrap lg:flex-nowrap items-center gap-2.5 shrink-0 w-full xl:w-auto">
                         {canWriteCurrent && (
                            <button
                               type="button"
@@ -1135,10 +1150,10 @@ export const HR = () => {
                                  setStaffFormData({ firstName: '', lastName: '', email: '', faculty: faculties[0]?.name || 'Cardiology', subject: 'Specialist Doctor', salary: 3500, status: 'Active', phone: '', program: 'Clinical Care', avatarUrl: '' });
                                  setIsStaffModalOpen(true);
                               }}
-                              className="flex-1 sm:flex-initial h-10 sm:h-11 px-4 sm:px-5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl sm:rounded-2xl font-bold uppercase text-[10px] sm:text-xs tracking-wider transition-all active:scale-95 flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/30 cursor-pointer whitespace-nowrap"
+                              className="h-10 px-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold text-xs tracking-wide transition-all active:scale-95 flex items-center justify-center gap-2 shadow-sm shadow-indigo-950/40 cursor-pointer whitespace-nowrap"
                            >
-                              <UserPlus size={15} />
-                              <span>{t('addStaffBtn') || '+ Shaqaale'}</span>
+                              <UserPlus size={15} className="shrink-0" />
+                              <span>{t('addStaffBtn') || 'Add Staff'}</span>
                            </button>
                         )}
                         <button
@@ -1148,9 +1163,9 @@ export const HR = () => {
                               setLeaveFormData({ employeeId: '', type: 'Annual', startDate: '', endDate: '', reason: '', status: 'Pending' });
                               setIsLeaveModalOpen(true);
                            }}
-                           className="flex-1 sm:flex-initial h-10 sm:h-11 px-4 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl sm:rounded-2xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                           className="h-10 px-4 bg-white/10 hover:bg-white/15 text-slate-100 border border-white/15 rounded-xl font-bold text-xs tracking-wide transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap backdrop-blur-xs"
                         >
-                           <Clock size={14} className="text-amber-300" />
+                           <Clock size={14} className="text-amber-300 shrink-0" />
                            <span>{theme?.language === 'so' ? 'Codsi Fasax' : isRTL ? 'طلب إجازة' : 'Request Leave'}</span>
                         </button>
                         <button
@@ -1160,17 +1175,12 @@ export const HR = () => {
                               setVacancyFormData({ title: '', department: faculties[0]?.name || 'Cardiology', type: 'Full-time', location: 'Main Hospital / Tele-Consult', status: 'Open', postedDate: new Date().toISOString().split('T')[0], closingDate: '', description: '' });
                               setIsVacancyModalOpen(true);
                            }}
-                           className="w-full sm:w-auto h-10 sm:h-11 px-4 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl sm:rounded-2xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                           className="h-10 px-4 bg-white/10 hover:bg-white/15 text-slate-100 border border-white/15 rounded-xl font-bold text-xs tracking-wide transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap backdrop-blur-xs"
                         >
-                           <Briefcase size={14} className="text-emerald-300" />
+                           <Briefcase size={14} className="text-emerald-300 shrink-0" />
                            <span>{theme?.language === 'so' ? 'Daabac Boos' : isRTL ? 'إعلان وظيفة' : 'Post Job'}</span>
                         </button>
                      </div>
-                  </div>
-
-                  {/* Watermark in background */}
-                  <div className={`absolute -bottom-10 ${isRTL ? '-left-10' : '-right-10'} text-white/5 pointer-events-none transform -rotate-12`}>
-                     <ShieldCheck size={260} />
                   </div>
                </div>
 

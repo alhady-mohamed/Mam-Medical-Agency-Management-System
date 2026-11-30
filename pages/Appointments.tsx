@@ -467,12 +467,12 @@ export const Appointments: React.FC = () => {
         </div>
       </section>
 
-      {/* Main Appointment Queue Panel */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-        {/* Filter & Action Toolbar */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 space-y-3.5">
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-            <div className="relative flex-1">
+      {/* Unified Search, Filter & Action Toolbar */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs divide-y divide-slate-200 dark:divide-slate-800">
+        {/* Top Row: Search, Specialty Filter & Book Appointment CTA */}
+        <div className="p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
+            <div className="relative flex-1 min-w-0">
               <Search size={16} className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
               <input
                 type="text"
@@ -484,91 +484,101 @@ export const Appointments: React.FC = () => {
                   'ابحث برقم الموعد، المريض، الطبيب، المترجم أو الغرفة...',
                   'በቀጠሮ መለያ፣ ታካሚ፣ ሐኪም፣ ተርጓሚ ወይም ክፍል ይፈልጉ...'
                 )}
-                className={`w-full min-h-[42px] ${isRTL ? 'pr-10 pl-9' : 'pl-10 pr-9'} py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                className={`w-full min-h-[42px] ${isRTL ? 'pr-10 pl-9' : 'pl-10 pr-9'} py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label={tr('Clear search', 'Nadiifi raadinta', 'مسح البحث', 'ፍለጋ አጽዳ')}
-                  className={`absolute ${isRTL ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer`}
+                  className={`absolute ${isRTL ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer`}
                 >
                   <X size={14} />
                 </button>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <select
-                value={specialtyFilter}
-                onChange={e => setSpecialtyFilter(e.target.value)}
-                className="min-h-[42px] px-3.5 py-2 text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="All">{tr('All Specialties', 'Dhammaan Takhasusyada', 'جميع التخصصات', 'ሁሉም ስፔሻሊቲዎች')}</option>
-                {specialtyOptions.map(spec => (
-                  <option key={spec} value={spec}>{spec}</option>
-                ))}
-              </select>
-
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="inline-flex items-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <RotateCcw size={13} />
-                  <span>{tr('Reset', 'Dib u deji', 'إعادة ضبط', 'ዳግም አስጀምር')}</span>
-                </button>
-              )}
-
-              {perms.write && (
-                <button
-                  type="button"
-                  onClick={openNewAppointmentModal}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <Plus size={15} />
-                  <span>{tr('Book Appointment', 'Qabo Ballan Cusub', 'حجز موعد جديد', 'አዲስ ቀጠሮ ያዝ')}</span>
-                </button>
-              )}
-            </div>
+            <select
+              value={specialtyFilter}
+              onChange={e => setSpecialtyFilter(e.target.value)}
+              aria-label={tr('Filter by specialty', 'Ku shaandhee takhasuska', 'تصفية حسب التخصص', 'በስፔሻሊቲ አጣራ')}
+              className="min-h-[42px] sm:w-56 px-3.5 py-2 text-xs sm:text-sm font-medium bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+            >
+              <option value="All">{tr('All Specialties', 'Dhammaan Takhasusyada', 'جميع التخصصات', 'ሁሉም ስፔሻሊቲዎች')}</option>
+              {specialtyOptions.map(spec => (
+                <option key={spec} value={spec}>{spec}</option>
+              ))}
+            </select>
           </div>
 
-          {/* Segmented Status Filter Bar + Live Count */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-              {[
-                { key: 'All', label: tr('All', 'Dhammaan', 'الكل', 'ሁሉም') },
-                { key: 'Scheduled', label: tr('Scheduled', 'Ballansan', 'مجدول', 'የተያዘ') },
-                { key: 'Checked-In', label: tr('Checked-In', 'Soo Galay', 'وصل', 'የደረሰ') },
-                { key: 'In Consultation', label: tr('In Consultation', 'La-talin', 'في الاستشارة', 'በምክክር ላይ') },
-                { key: 'Completed', label: tr('Completed', 'Dhammaaday', 'مكتمل', 'የተጠናቀቀ') },
-                { key: 'Cancelled', label: tr('Cancelled', 'La Joojiyay', 'ملغي', 'የተሰረዘ') }
-              ].map(st => {
-                const active = statusFilter === st.key;
-                return (
-                  <button
-                    key={st.key}
-                    type="button"
-                    onClick={() => setStatusFilter(st.key)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      active
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {st.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 font-mono tabular-nums shrink-0">
-              {filteredAppointments.length} / {appointments.length} {tr('records', 'diiwaan', 'سجل', 'መዝገቦች')}
-            </p>
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0">
+            {perms.write && (
+              <button
+                type="button"
+                onClick={openNewAppointmentModal}
+                className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer whitespace-nowrap transition-colors"
+              >
+                <Plus size={15} />
+                <span>{tr('Book Appointment', 'Qabo Ballan Cusub', 'حجز موعد جديد', 'አዲስ ቀጠሮ ያዝ')}</span>
+              </button>
+            )}
           </div>
         </div>
 
+        {/* Bottom Row: Status Filter Chips & Filtered Count */}
+        <div className="px-4 py-3 bg-slate-50/60 dark:bg-slate-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+            {[
+              { key: 'All', label: tr('All', 'Dhammaan', 'الكل', 'ሁሉም') },
+              { key: 'Scheduled', label: tr('Scheduled', 'Ballansan', 'مجدول', 'የተያዘ') },
+              { key: 'Checked-In', label: tr('Checked-In', 'Soo Galay', 'وصل', 'የደረሰ') },
+              { key: 'In Consultation', label: tr('In Consultation', 'La-talin', 'في الاستشارة', 'በምክክር ላይ') },
+              { key: 'Completed', label: tr('Completed', 'Dhammaaday', 'مكتمل', 'የተጠናቀቀ') },
+              { key: 'Cancelled', label: tr('Cancelled', 'La Joojiyay', 'ملغي', 'የተሰረዘ') }
+            ].map(st => {
+              const active = statusFilter === st.key;
+              return (
+                <button
+                  key={st.key}
+                  type="button"
+                  onClick={() => setStatusFilter(st.key)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-slate-900 dark:bg-indigo-600 text-white shadow-xs'
+                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap shrink-0">
+            <span>
+              {tr(
+                `Showing ${filteredAppointments.length} of ${appointments.length} appointments`,
+                `Waxaa muuqda ${filteredAppointments.length} / ${appointments.length} ballan`,
+                `عرض ${filteredAppointments.length} من أصل ${appointments.length} موعد`,
+                `${filteredAppointments.length} / ${appointments.length} ቀጠሮዎች`
+              )}
+            </span>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-semibold hover:underline cursor-pointer"
+              >
+                <RotateCcw size={12} />
+                <span>{tr('Reset', 'Dib u deji', 'إعادة ضبط', 'አጽዳ')}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Appointment Queue Panel */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
         {/* Appointment Schedule Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-start border-collapse">

@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useData } from '../services/dataService';
 import { HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
+import { HeaderTabBar } from '../components/HeaderTabBar';
 import { Transaction, Student, Instructor, SystemUser, AccountingPeriod, PaymentIntegration } from '../types';
 import { Button, Input, Modal, Select } from '../components/ui';
 import { 
@@ -1060,31 +1061,19 @@ export const Finance = () => {
         </div>
 
         {/* Navigation Bar */}
-        <div className="flex items-center justify-between gap-4 pt-6 border-t border-gray-50 dark:border-slate-700 relative z-10 overflow-x-auto">
-          <div className="flex flex-nowrap items-center gap-1.5 bg-gray-50 dark:bg-slate-900/50 p-1.5 rounded-2xl border border-gray-100 dark:border-slate-800 shadow-inner overflow-x-auto max-w-full">
-            {[
-              { id: 'Overview', icon: LayoutDashboard },
-              { id: 'Payment List', icon: ListOrdered },
-              { id: 'Search by Person', icon: User },
-              { id: 'Download Reports', icon: PieChartIcon },
-              { id: 'Finish Month', icon: CalendarCheck },
-              { id: 'Settings', icon: Settings }
-            ].filter(tab => allowedTabs.includes(tab.id as FinanceTab)).map(tab => (
-              <button 
-                key={tab.id} 
-                onClick={() => setActiveView(tab.id as FinanceTab)} 
-                className={`flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black tracking-wide transition-all whitespace-nowrap shrink-0 ${
-                  activeView === tab.id 
-                  ? 'bg-white dark:bg-slate-800 text-indigo-600 shadow-md border border-slate-100 dark:border-slate-700' 
-                  : 'text-gray-400 hover:text-gray-600'
-                }`}
-              >
-                <tab.icon size={16} className="shrink-0" />
-                <span>{getTabLabel(tab.id as FinanceTab)}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <HeaderTabBar
+          tabs={[
+            { id: 'Overview' as FinanceTab, icon: LayoutDashboard, label: getTabLabel('Overview') },
+            { id: 'Payment List' as FinanceTab, icon: ListOrdered, label: getTabLabel('Payment List') },
+            { id: 'Search by Person' as FinanceTab, icon: User, label: getTabLabel('Search by Person') },
+            { id: 'Download Reports' as FinanceTab, icon: PieChartIcon, label: getTabLabel('Download Reports') },
+            { id: 'Finish Month' as FinanceTab, icon: CalendarCheck, label: getTabLabel('Finish Month') },
+            { id: 'Settings' as FinanceTab, icon: Settings, label: getTabLabel('Settings') },
+          ].filter(tab => allowedTabs.includes(tab.id))}
+          activeTab={activeView}
+          onChange={setActiveView}
+          primaryColor={theme?.primaryColor}
+        />
         <div className={`absolute top-0 ${isRTL ? 'left-0' : 'right-0'} p-8 opacity-[0.03] pointer-events-none transition-transform`}>
           <Wallet size={400} />
         </div>

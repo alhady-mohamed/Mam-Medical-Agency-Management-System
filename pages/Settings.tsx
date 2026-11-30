@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useData } from '../services/dataService';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
+import { HeaderTabBar } from '../components/HeaderTabBar';
 import { COLOR_PRESETS, getInitialsAvatar } from '../constants';
 import { Moon, Sun, Monitor, Check, Camera, User, Mail, Briefcase, Save, Lock, Image as ImageIcon, Globe, LifeBuoy, MessageCircle, FileText, HelpCircle, Settings as SettingsIcon, Upload, Trash2, Loader2, HeartPulse, X, Database, Bell, ShieldCheck, Building2, Copy, CheckCircle2, Phone, MapPin, Sparkles, ExternalLink, Eye, Shield } from 'lucide-react';
 import { Button } from '../components/ui';
@@ -305,38 +306,25 @@ export const Settings = () => {
         </div>
 
         {/* Tabs Navigation embedded inside header banner */}
-        <div className="flex flex-nowrap items-center gap-1.5 p-1.5 bg-gray-50 dark:bg-slate-900/60 rounded-2xl border border-gray-100 dark:border-slate-700/80 shadow-inner w-full overflow-x-auto custom-scrollbar relative z-10 pt-3 border-t border-gray-100 dark:border-slate-700">
-          <button
-            onClick={() => setActiveTab('personal')}
-            style={activeTab === 'personal' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
-            className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'personal' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
-          >
-            <User size={16} className="shrink-0" /> <span>{t('personalTab')}</span>
-          </button>
-          {canEditIdentityMetadata && (
-            <button
-              onClick={() => setActiveTab('institution')}
-              style={activeTab === 'institution' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
-              className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'institution' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
-            >
-              <Building2 size={16} className="shrink-0" /> <span>{theme?.language === 'so' ? 'Xarunta Caafimaadka' : t('institutionTab')}</span>
-            </button>
-          )}
-          <button
-            onClick={() => setActiveTab('appearance')}
-            style={activeTab === 'appearance' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
-            className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'appearance' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
-          >
-            <Moon size={16} className="shrink-0" /> <span>{t('appearanceTab')}</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('system')}
-            style={activeTab === 'system' ? { backgroundColor: theme.primaryColor || '#1e40af', boxShadow: `0 4px 14px ${(theme.primaryColor || '#1e40af')}40` } : {}}
-            className={`flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex-1 cursor-pointer ${activeTab === 'system' ? 'text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-slate-700/50'}`}
-          >
-            <SettingsIcon size={16} className="shrink-0" /> <span>{t('systemTab')}</span>
-          </button>
-        </div>
+        <HeaderTabBar
+          tabs={[
+            { id: 'personal' as const, label: t('personalTab'), icon: User },
+            ...(canEditIdentityMetadata
+              ? [
+                  {
+                    id: 'institution' as const,
+                    label: theme?.language === 'so' ? 'Xarunta Caafimaadka' : t('institutionTab'),
+                    icon: Building2,
+                  },
+                ]
+              : []),
+            { id: 'appearance' as const, label: t('appearanceTab'), icon: Moon },
+            { id: 'system' as const, label: t('systemTab'), icon: SettingsIcon },
+          ]}
+          activeTab={activeTab}
+          onChange={setActiveTab}
+          primaryColor={theme?.primaryColor}
+        />
       </div>
 
       {/* PERSONAL TAB */}
