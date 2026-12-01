@@ -409,7 +409,7 @@ function useFirestoreSingleton<T>(docPath: string, initialData: T) {
   return { data, update, isLoaded };
 }
 
-import { Patient, MedicalDoctor, MedicalTranslator, Appointment, DiagnosticReport, Hospital, Student, Instructor, Exam, AttendanceRecord, StaffAttendanceRecord, Transaction, AppTheme, UserProfile, Course, ExamResult, BehaviorRecord, Faculty, Room, Shift, Program, SchoolClass, SystemUser, AuditLog, RoleDefinition, Notification, DeletionRequest, AccountingPeriod, LeaveRequest, JobVacancy, FinanceSettings, UniversityInfo, Certificate, CertificateTemplate } from '../types';
+import { Patient, MedicalDoctor, MedicalTranslator, Appointment, DiagnosticReport, Hospital, Student, Instructor, Exam, AttendanceRecord, StaffAttendanceRecord, Transaction, AppTheme, UserProfile, Course, ExamResult, BehaviorRecord, Faculty, Room, Shift, Program, SchoolClass, SystemUser, AuditLog, RoleDefinition, Notification, DeletionRequest, AccountingPeriod, LeaveRequest, JobVacancy, FinanceSettings, IncomeCategoryConfig, UniversityInfo, Certificate, CertificateTemplate } from '../types';
 import { INITIAL_PATIENTS, INITIAL_DOCTORS, INITIAL_TRANSLATORS, INITIAL_APPOINTMENTS, INITIAL_DIAGNOSTIC_REPORTS, INITIAL_HOSPITALS, INITIAL_STUDENTS, INITIAL_INSTRUCTORS, INITIAL_EXAMS, INITIAL_ATTENDANCE, INITIAL_STAFF_ATTENDANCE, INITIAL_TRANSACTIONS, INITIAL_COURSES, INITIAL_EXAM_RESULTS, INITIAL_BEHAVIOR_RECORDS, INITIAL_FACULTIES, INITIAL_ROOMS, INITIAL_SHIFTS, INITIAL_CLASSES, COLOR_PRESETS, INITIAL_SYSTEM_USERS, INITIAL_ROLE_DEFINITIONS, INITIAL_LEAVE_REQUESTS, INITIAL_JOB_VACANCIES, INITIAL_AUDIT_LOGS, INITIAL_CERTIFICATES, INITIAL_CERTIFICATE_TEMPLATES } from '../constants';
 
 // Translation Dictionary
@@ -4720,6 +4720,16 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
   }, [rawUniversityInfo]);
 
+  const DEFAULT_INCOME_CATEGORIES: IncomeCategoryConfig[] = [
+    { id: 'inc-cat-consultation', name: 'Consultation & Referral', defaultAmount: 150, isActive: true },
+    { id: 'inc-cat-diagnostic', name: 'Diagnostic & Lab', defaultAmount: 120, isActive: true },
+    { id: 'inc-cat-intl', name: 'International Referral', defaultAmount: 450, isActive: true },
+    { id: 'inc-cat-translation', name: 'Medical Translation', defaultAmount: 80, isActive: true },
+    { id: 'inc-cat-carepkg', name: 'Patient Care Package', defaultAmount: 300, isActive: true },
+    { id: 'inc-cat-services', name: 'Services', defaultAmount: 100, isActive: true },
+    { id: 'inc-cat-other', name: 'Other', defaultAmount: 0, isActive: true },
+  ];
+
   const { data: rawFinanceSettings, update: setFinanceSettings } = useFirestoreSingleton<FinanceSettings>('settings/finance', {
     currencySymbol: '$',
     currencyCode: 'USD',
@@ -4729,7 +4739,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     receiptFooter: 'Thank you for choosing Medi-Bridge Enterprise. Keep this clinical invoice for insurance or referral records.',
     contactPhone: '+252 61 500 8899',
     contactEmail: 'billing@medibridge.health',
-    paymentIntegrations: []
+    paymentIntegrations: [],
+    incomeCategories: DEFAULT_INCOME_CATEGORIES,
+    incomeCategoriesConfigured: false
   });
 
   const financeSettings = useMemo<FinanceSettings>(() => {
@@ -4744,6 +4756,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       { id: 'gw-cheque', providerName: 'Cheque', type: 'Bank' as const, accountName: 'Corporate Clearing Cheque', accountNumber: 'CHQ-01', status: 'Active' as const }
     ];
     const hasIntegrations = Array.isArray(rawFinanceSettings?.paymentIntegrations) && rawFinanceSettings.paymentIntegrations.length > 0;
+    const hasConfiguredIncomeCategories =
+      Boolean(rawFinanceSettings?.incomeCategoriesConfigured) ||
+      (Array.isArray(rawFinanceSettings?.incomeCategories) && rawFinanceSettings.incomeCategories.length > 0);
     return {
       ...rawFinanceSettings,
       currencySymbol: rawFinanceSettings?.currencySymbol || '$',
@@ -4753,6 +4768,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       schoolName: isStaleSchool ? 'Medi-Bridge Medical Facilitation & Hospital' : rawFinanceSettings.schoolName,
       contactEmail: (!rawFinanceSettings?.contactEmail || rawFinanceSettings.contactEmail.toLowerCase().includes('university')) ? 'billing@medibridge.health' : rawFinanceSettings.contactEmail,
       paymentIntegrations: hasIntegrations ? rawFinanceSettings.paymentIntegrations : defaultIntegrations,
+      incomeCategories: hasConfiguredIncomeCategories
+        ? (rawFinanceSettings?.incomeCategories || [])
+        : DEFAULT_INCOME_CATEGORIES,
     };
   }, [rawFinanceSettings]);
 

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useData } from '../services/dataService';
 import { HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { HeaderTabBar } from '../components/HeaderTabBar';
-import { Transaction, Student, Instructor, SystemUser, AccountingPeriod, PaymentIntegration } from '../types';
+import { Transaction, Student, Instructor, SystemUser, AccountingPeriod, PaymentIntegration, IncomeCategoryConfig } from '../types';
 import { Button, Input, Modal, Select } from '../components/ui';
 import { DeletionAuditModal, DeletionAuditTarget } from '../components/DeletionAuditModal';
 import { 
@@ -48,7 +48,8 @@ import {
   Mail,
   Phone,
   Percent,
-  RotateCcw
+  RotateCcw,
+  Tag
 } from 'lucide-react';
 import { 
   AreaChart, Area, CartesianGrid as RechartsGrid, XAxis as RechartsXAxis, YAxis as RechartsYAxis,
@@ -158,6 +159,9 @@ export const Finance = () => {
   const [localSettings, setLocalSettings] = useState(financeSettings);
   const [settingsSavedToast, setSettingsSavedToast] = useState(false);
   const [customGatewayName, setCustomGatewayName] = useState('');
+  const [newIncomeCatName, setNewIncomeCatName] = useState('');
+  const [newIncomeCatAmount, setNewIncomeCatAmount] = useState('');
+  const [incomeCatError, setIncomeCatError] = useState<string | null>(null);
   const [deleteAuditTarget, setDeleteAuditTarget] = useState<DeletionAuditTarget | null>(null);
 
   const pendingFinanceDeleteIds = useMemo(() => {
@@ -190,6 +194,14 @@ export const Finance = () => {
       ? active
       : [{ id: 'gw-cash', providerName: 'Cash', type: 'Other' as const, accountName: 'Main Treasury', accountNumber: 'CASH-DESK', status: 'Active' as const }];
   }, [financeSettings.paymentIntegrations]);
+
+  const configuredIncomeCategories = useMemo<IncomeCategoryConfig[]>(() => {
+    return Array.isArray(financeSettings.incomeCategories) ? financeSettings.incomeCategories : [];
+  }, [financeSettings.incomeCategories]);
+
+  const activeIncomeCategories = useMemo<IncomeCategoryConfig[]>(() => {
+    return configuredIncomeCategories.filter(c => c.isActive !== false && c.name.trim().length > 0);
+  }, [configuredIncomeCategories]);
 
   const CURRENCY_PRESETS = [
     { code: 'USD', symbol: '$', label: 'US Dollar' },
@@ -249,20 +261,23 @@ export const Finance = () => {
 
   // Auto-Update Category when Type changes (only if current category doesn't belong to the new type)
   useEffect(() => {
+    const defaultIncomeCat = activeIncomeCategories[0]?.name || 'Consultation & Referral';
     const defaults: Record<string, string> = {
-      Income: 'Consultation & Referral',
+      Income: defaultIncomeCat,
       Expense: 'Equipment',
       Payroll: 'Salary'
     };
     if (formData.type && defaults[formData.type]) {
-      const validCats = CATEGORY_MAP[formData.type as keyof typeof CATEGORY_MAP]?.map(c => c.value) || [];
+      const validCats = formData.type === 'Income'
+        ? activeIncomeCategories.map(c => c.name)
+        : (CATEGORY_MAP[formData.type as keyof typeof CATEGORY_MAP]?.map(c => c.value) || []);
       setFormData(prev => (
         prev.category && validCats.includes(prev.category)
           ? prev
           : { ...prev, category: defaults[prev.type as string] }
       ));
     }
-  }, [formData.type]);
+  }, [formData.type, activeIncomeCategories]);
 
   // Handle Report Timeframe Changes
   useEffect(() => {
@@ -308,6 +323,7 @@ export const Finance = () => {
       'Diagnostic & Lab': 'رسوم المختبر والأشعة التشخيصية',
       'International Referral': 'رسوم الإحالة الطبية الدولية',
       'Medical Translation': 'رسوم الترجمة الطبية المعتمدة',
+      'Patient Care Package': 'باقة الرعاية الطبية للمريض',
       Tuition: 'باقة الرعاية الطبية للمريض',
       Grants: 'المنح والتمويل الطبي',
       Donation: 'التبرعات والهبات',
@@ -329,6 +345,7 @@ export const Finance = () => {
       'Diagnostic & Lab': 'Khidmadda Baadhitaanka Shaybaarka & Raajada',
       'International Referral': 'Khidmadda Gudbinta Caafimaadka Dibadda',
       'Medical Translation': 'Khidmadda Turjumaadda Warbixinta Caafimaadka',
+      'Patient Care Package': 'Xirmada Daryeelka Bukaanka',
       Tuition: 'Xirmada Daryeelka Bukaanka',
       Grants: 'Deeqaha & Maalgelinta Caafimaadka',
       Donation: 'Tabarucaadka Caafimaadka',
@@ -350,6 +367,7 @@ export const Finance = () => {
       'Diagnostic & Lab': 'የላብራቶሪ እና ራዲዮሎጂ ምርመራ ክፍያ',
       'International Referral': 'ዓለም አቀፍ የህክምና ሪፈራል ክፍያ',
       'Medical Translation': 'የህክምና ሰነድ ትርጉም ክፍያ',
+      'Patient Care Package': 'የታካሚ ህክምና ጥቅል ክፍያ',
       Tuition: 'የታካሚ ህክምና ጥቅል ክፍያ',
       Grants: 'የህክምና ዕርዳታ እና ድጋፍ',
       Donation: 'ስጦታዎች',
@@ -741,8 +759,8 @@ export const Finance = () => {
     if (formData.type === 'Income') {
       return patients.map(p => ({
         value: p.id,
-        label: `${p.fullName || `${p.firstName} ${p.lastName}`} (${p.patientId})`,
-        amount: p.totalBilled || 450
+        label: `${p.fullName || `${p.firstName} ${p.lastName}`} (${p.patientCode || p.id})`,
+        amount: Number(p.totalBilled) || 0
       }));
     }
     if (formData.type === 'Payroll') {
@@ -779,7 +797,13 @@ export const Finance = () => {
     const selected = modalEntityOptions.find(o => o.value === id);
     if (selected) {
       const cleanName = selected.label.split(' (')[0];
-      const taxCalc = computeTaxFields(selected.amount, formData.type || 'Income');
+      const selectedCatCfg = activeIncomeCategories.find(c => c.name === formData.category) || configuredIncomeCategories.find(c => c.name === formData.category);
+      const categoryDefaultAmt = selectedCatCfg ? Math.max(0, Number(selectedCatCfg.defaultAmount) || 0) : 0;
+      const resolvedBaseAmt =
+        formData.type === 'Income'
+          ? (categoryDefaultAmt > 0 ? categoryDefaultAmt : (selected.amount > 0 ? selected.amount : (Number(formData.subtotalAmount) || 0)))
+          : selected.amount;
+      const taxCalc = computeTaxFields(resolvedBaseAmt, formData.type || 'Income');
       setFormData(prev => ({
         ...prev,
         personId: id,
@@ -1046,18 +1070,21 @@ export const Finance = () => {
 
   const openTransactionModalForPerson = (person: typeof allPeople[number]) => {
     const txType: Transaction['type'] = person.roleCategory === 'Patient' ? 'Income' : 'Payroll';
+    const firstIncomeCat = activeIncomeCategories[0];
     const defaultCategory = person.roleCategory === 'Patient'
-      ? 'Consultation & Referral'
+      ? (firstIncomeCat?.name || 'Consultation & Referral')
       : person.roleCategory === 'Interpreter'
         ? 'Stipend'
         : 'Salary';
+    const catDefaultAmount = firstIncomeCat ? Math.max(0, Number(firstIncomeCat.defaultAmount) || 0) : 0;
     const suggestedAmount = person.roleCategory === 'Patient'
-      ? (person.raw?.totalBilled || 450)
+      ? (catDefaultAmount > 0 ? catDefaultAmount : (person.raw?.totalBilled || 450))
       : person.roleCategory === 'Doctor'
         ? ((person.raw?.consultationFee || 180) * 10)
         : person.roleCategory === 'Interpreter'
           ? 650
           : 1800;
+    const taxCalc = computeTaxFields(suggestedAmount, txType);
 
     setDraftId('REC-' + Math.random().toString(36).substr(2, 6).toUpperCase());
     setFormData({
@@ -1066,8 +1093,8 @@ export const Finance = () => {
       category: defaultCategory,
       personId: person.id,
       relatedName: person.name,
-      totalAmount: suggestedAmount,
-      amount: suggestedAmount,
+      ...taxCalc,
+      amount: taxCalc.totalAmount,
       balance: 0,
       description: `${getCategoryLabel(defaultCategory)} - ${person.name}`
     });
@@ -1174,8 +1201,17 @@ export const Finance = () => {
           <div className="shrink-0 self-start sm:self-center">
             <Button 
               onClick={() => { 
+                const firstIncCat = activeIncomeCategories[0];
+                const defaultAmt = firstIncCat ? Math.max(0, Number(firstIncCat.defaultAmount) || 0) : 0;
+                const taxCalc = computeTaxFields(defaultAmt, 'Income');
                 setFormData({
                   ...initialFormData,
+                  category: firstIncCat?.name || 'Consultation & Referral',
+                  ...(defaultAmt > 0 ? {
+                    ...taxCalc,
+                    amount: taxCalc.totalAmount,
+                    balance: 0
+                  } : {}),
                   paymentMethod: (activePaymentGateways[0]?.providerName as Transaction['paymentMethod']) || 'Cash'
                 }); 
                 setDraftId('REC-' + Math.random().toString(36).substr(2, 6).toUpperCase()); 
@@ -2732,17 +2768,109 @@ export const Finance = () => {
           setCustomGatewayName('');
         };
 
-        const handleSaveSettings = () => {
-          updateFinanceSettings(localSettings);
+        const handleSaveSettings = (overrideSettings?: typeof localSettings) => {
+          const payload = {
+            ...(overrideSettings || localSettings),
+            incomeCategoriesConfigured: true,
+          };
+          updateFinanceSettings(payload);
           if (logAction) {
             logAction(
               'UPDATE',
               'Finance Settings',
-              `Updated system-wide finance config (${localSettings.currencyCode} ${localSettings.currencySymbol}, Tax ${localSettings.taxRate}%, ${activeGwCount} active gateways)`
+              `Updated system-wide finance config (${payload.currencyCode} ${payload.currencySymbol}, Tax ${payload.taxRate}%, ${activeGwCount} active gateways, ${(payload.incomeCategories || []).length} income categories)`
             );
           }
           setSettingsSavedToast(true);
           setTimeout(() => setSettingsSavedToast(false), 3500);
+        };
+
+        const localIncomeCategories = localSettings.incomeCategories || [];
+        const savedIncomeCategoriesJson = JSON.stringify(financeSettings.incomeCategories || []);
+        const localIncomeCategoriesJson = JSON.stringify(localIncomeCategories);
+        const hasIncomeCategoryChanges = savedIncomeCategoriesJson !== localIncomeCategoriesJson;
+
+        const handleAddIncomeCategory = () => {
+          setIncomeCatError(null);
+          const cleanName = newIncomeCatName.trim();
+          if (!cleanName) {
+            setIncomeCatError(
+              tr(
+                'Enter a category name first.',
+                'Fadlan geli magaca category-ga.',
+                'يرجى إدخال اسم الفئة أولاً.',
+                'እባክዎ መጀመሪያ የምድብ ስም ያስገቡ።'
+              )
+            );
+            return;
+          }
+          if (localIncomeCategories.some(c => c.name.trim().toLowerCase() === cleanName.toLowerCase())) {
+            setIncomeCatError(
+              tr(
+                'This income category already exists.',
+                'Category-gan hore ayuu u jiraa.',
+                'هذه الفئة موجودة بالفعل.',
+                'ይህ የገቢ ምድብ አስቀድሞ አለ።'
+              )
+            );
+            return;
+          }
+          const parsedAmount = Math.max(0, parseFloat(newIncomeCatAmount) || 0);
+          const nextCategory: IncomeCategoryConfig = {
+            id: `inc-cat-${Date.now()}`,
+            name: cleanName,
+            defaultAmount: parsedAmount,
+            isActive: true
+          };
+          const updatedList = [...localIncomeCategories, nextCategory];
+          const updatedSettings = {
+            ...localSettings,
+            incomeCategories: updatedList,
+            incomeCategoriesConfigured: true
+          };
+          setLocalSettings(updatedSettings);
+          handleSaveSettings(updatedSettings);
+          setNewIncomeCatName('');
+          setNewIncomeCatAmount('');
+        };
+
+        const handleUpdateIncomeCategory = (
+          catId: string,
+          patch: Partial<Pick<IncomeCategoryConfig, 'name' | 'defaultAmount' | 'isActive'>>
+        ) => {
+          setIncomeCatError(null);
+          const updatedList = localIncomeCategories.map(c =>
+            c.id === catId ? { ...c, ...patch } : c
+          );
+          setLocalSettings(prev => ({
+            ...prev,
+            incomeCategories: updatedList,
+            incomeCategoriesConfigured: true
+          }));
+        };
+
+        const handleToggleIncomeCategory = (catId: string) => {
+          const updatedList = localIncomeCategories.map(c =>
+            c.id === catId ? { ...c, isActive: c.isActive === false ? true : false } : c
+          );
+          const updatedSettings = {
+            ...localSettings,
+            incomeCategories: updatedList,
+            incomeCategoriesConfigured: true
+          };
+          setLocalSettings(updatedSettings);
+          handleSaveSettings(updatedSettings);
+        };
+
+        const handleDeleteIncomeCategory = (catId: string) => {
+          const updatedList = localIncomeCategories.filter(c => c.id !== catId);
+          const updatedSettings = {
+            ...localSettings,
+            incomeCategories: updatedList,
+            incomeCategoriesConfigured: true
+          };
+          setLocalSettings(updatedSettings);
+          handleSaveSettings(updatedSettings);
         };
 
         return (
@@ -3119,10 +3247,202 @@ export const Finance = () => {
                   </div>
                 </section>
 
-                {/* 4. Receipt Footer & Live Official Receipt Preview */}
+                {/* 4. Payment Income Categories & Fee Schedule */}
+                <section className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-700/80">
+                    <div className="flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-black flex items-center justify-center">4</span>
+                      <h5 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {tr(
+                          'Payment Income Categories & Pricing',
+                          'Noocyada Dakhliga & Qiimahooda (Income Categories)',
+                          'فئات دخل المدفوعات وتسعيرها',
+                          'የገቢ ክፍያ ምድቦች እና ዋጋዎች'
+                        )}
+                      </h5>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {tr(
+                          'Directly linked to Payment Registry category & amount',
+                          'Si toos ah ayay ugu xiran tahay qaybta diiwaangelinta lacagta',
+                          'مرتبطة مباشرة بنموذج تسجيل الدفعات',
+                          'ከክፍያ መመዝገቢያው ጋር በቀጥታ የተገናኘ'
+                        )}
+                      </span>
+                      {hasIncomeCategoryChanges && (
+                        <button
+                          type="button"
+                          onClick={() => handleSaveSettings()}
+                          className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Save size={12} />
+                          <span>{tr('Save', 'Keydi', 'حفظ', 'አስቀምጥ')}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Add New Income Category & Price Bar */}
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                      <div className="sm:col-span-6">
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          {tr('Income Category Name', 'Magaca Category-ga Dakhliga', 'اسم فئة الدخل', 'የገቢ ምድብ ስም')}
+                        </label>
+                        <div className="relative">
+                          <Tag size={14} className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                          <input
+                            type="text"
+                            value={newIncomeCatName}
+                            onChange={e => {
+                              setIncomeCatError(null);
+                              setNewIncomeCatName(e.target.value);
+                            }}
+                            onKeyDown={e => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleAddIncomeCategory();
+                              }
+                            }}
+                            placeholder={tr('e.g., Cardiology Echo, Visa Medical Clearance...', 'Tusaale: La-talinta Wadnaha, Shaybaar...', 'مثال: تخطيط القلب، ملف الإحالة...', 'ለምሳሌ፡ የልብ ምርመራ...')}
+                            className={`w-full min-h-[40px] ${isRTL ? 'pr-9 pl-3' : 'pl-9 pr-3'} py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="sm:col-span-3">
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          {tr(`Amount (${previewCode})`, `Qiimaha Lacagta (${previewCode})`, `المبلغ (${previewCode})`, `መጠን (${previewCode})`)}
+                        </label>
+                        <div className="relative">
+                          <span className={`absolute ${isRTL ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400 pointer-events-none`}>
+                            {previewSym}
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            dir="ltr"
+                            value={newIncomeCatAmount}
+                            onChange={e => setNewIncomeCatAmount(e.target.value)}
+                            onKeyDown={e => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleAddIncomeCategory();
+                              }
+                            }}
+                            placeholder="0.00"
+                            className={`w-full min-h-[40px] ${isRTL ? 'pr-8 pl-3 text-right' : 'pl-8 pr-3'} py-2 text-xs font-mono font-bold tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="sm:col-span-3">
+                        <button
+                          type="button"
+                          onClick={handleAddIncomeCategory}
+                          className="w-full min-h-[40px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+                        >
+                          <Plus size={14} />
+                          <span>{tr('Add Category', 'Ku Dar Category', 'إضافة فئة', 'ምድብ ጨምር')}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {incomeCatError && (
+                      <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+                        <AlertCircle size={13} />
+                        <span>{incomeCatError}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Configured Income Categories Table / Responsive Cards */}
+                  {localIncomeCategories.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {localIncomeCategories.map(cat => {
+                        const isCatActive = cat.isActive !== false;
+                        return (
+                          <div
+                            key={cat.id}
+                            className={`p-3.5 rounded-xl border transition-all flex items-center gap-2.5 ${
+                              isCatActive
+                                ? 'bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-700 shadow-2xs'
+                                : 'bg-slate-50/70 dark:bg-slate-900/30 border-slate-200/70 dark:border-slate-800 opacity-70'
+                            }`}
+                          >
+                            <div className="flex-1 min-w-0">
+                              <input
+                                type="text"
+                                value={cat.name}
+                                onChange={e => handleUpdateIncomeCategory(cat.id, { name: e.target.value })}
+                                aria-label={tr('Category Name', 'Magaca Category-ga', 'اسم الفئة', 'የምድብ ስም')}
+                                className="w-full px-2.5 py-1.5 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                              />
+                            </div>
+
+                            <div className="w-28 shrink-0 relative">
+                              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono font-bold text-slate-400 pointer-events-none">
+                                {previewSym}
+                              </span>
+                              <input
+                                type="number"
+                                min={0}
+                                step="any"
+                                dir="ltr"
+                                value={cat.defaultAmount}
+                                onChange={e =>
+                                  handleUpdateIncomeCategory(cat.id, {
+                                    defaultAmount: Math.max(0, parseFloat(e.target.value) || 0)
+                                  })
+                                }
+                                aria-label={tr('Category Amount', 'Qiimaha Lacagta', 'المبلغ', 'መጠን')}
+                                className="w-full pl-6 pr-2 py-1.5 text-xs font-mono font-bold tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                              />
+                            </div>
+
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={isCatActive}
+                              title={isCatActive ? tr('Active in Payment Modal', 'Wuu shaqaynayaa', 'مفعل', 'ንቁ') : tr('Hidden from Payment Modal', 'Wuu xiran yahay', 'معطل', 'ዝግ')}
+                              onClick={() => handleToggleIncomeCategory(cat.id)}
+                              className={`w-10 h-5 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 flex items-center ${
+                                isCatActive ? 'bg-emerald-500 justify-end' : 'bg-slate-300 dark:bg-slate-700 justify-start'
+                              }`}
+                            >
+                              <span className="w-4 h-4 rounded-full bg-white shadow-xs block" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteIncomeCategory(cat.id)}
+                              aria-label={tr('Delete category', 'Tirtir category-ga', 'حذف الفئة', 'ምድብ ሰርዝ')}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer shrink-0"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="p-5 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
+                      {tr(
+                        'No income categories configured yet. Add a category and its price above.',
+                        'Weli laguma darin wax category ah. Kor ku dar magaca iyo lacagta.',
+                        'لا توجد فئات دخل مضافة بعد. أضف فئة ومبلغها أعلاه.',
+                        'ምንም የገቢ ምድቦች ገና አልተጨመሩም። ከላይ ምድብ እና ዋጋ ያክሉ።'
+                      )}
+                    </div>
+                  )}
+                </section>
+
+                {/* 5. Receipt Footer & Live Official Receipt Preview */}
                 <section className="space-y-4">
                   <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-700/80">
-                    <span className="w-6 h-6 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-black flex items-center justify-center">4</span>
+                    <span className="w-6 h-6 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-black flex items-center justify-center">5</span>
                     <h5 className="text-sm font-bold text-slate-900 dark:text-white">
                       {tr('Receipt Footer & Live Receipt Preview', 'Qoraalka Hoose & Muuqaalka Rasiidhka', 'تذييل الإيصال والمعاينة الحية', 'የደረሰኝ ግርጌ እና ቀጥታ ቅድመ እይታ')}
                     </h5>
@@ -3202,7 +3522,7 @@ export const Finance = () => {
 
                 <button
                   type="button"
-                  onClick={handleSaveSettings}
+                  onClick={() => handleSaveSettings()}
                   className="min-h-[42px] px-7 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/20 inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   <Save size={15} />
@@ -3332,7 +3652,21 @@ export const Finance = () => {
                               type="button"
                               onClick={() => {
                                 setTxFormError(null);
-                                setFormData(prev => ({ ...prev, type: typeKey, personId: '', relatedName: '' }));
+                                if (typeKey === 'Income') {
+                                  const firstCat = activeIncomeCategories[0];
+                                  const catAmt = firstCat ? Math.max(0, Number(firstCat.defaultAmount) || 0) : 0;
+                                  const taxCalc = computeTaxFields(catAmt, 'Income');
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    type: typeKey,
+                                    category: firstCat?.name || 'Consultation & Referral',
+                                    personId: '',
+                                    relatedName: '',
+                                    ...(catAmt > 0 ? { ...taxCalc, amount: taxCalc.totalAmount, balance: 0 } : {})
+                                  }));
+                                } else {
+                                  setFormData(prev => ({ ...prev, type: typeKey, personId: '', relatedName: '' }));
+                                }
                               }}
                               className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap truncate ${
                                 active
@@ -3349,19 +3683,87 @@ export const Finance = () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                          {t('categoryLabel')} *
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                            {t('categoryLabel')} *
+                          </label>
+                          {txType === 'Income' && (
+                            <div className="flex items-center gap-1.5">
+                              {(() => {
+                                const currentCatCfg = activeIncomeCategories.find(c => c.name === formData.category) || configuredIncomeCategories.find(c => c.name === formData.category);
+                                return currentCatCfg && Number(currentCatCfg.defaultAmount) > 0 ? (
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono font-bold tabular-nums">
+                                    {formatCurrency(Number(currentCatCfg.defaultAmount))}
+                                  </span>
+                                ) : null;
+                              })()}
+                              {allowedTabs.includes('Settings') && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    closePaymentModal();
+                                    setActiveView('Settings');
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                                >
+                                  <Settings size={11} />
+                                  <span>{tr('Settings', 'Settings', 'الإعدادات', 'ቅንብሮች')}</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
                         <select
                           value={formData.category || ''}
-                          onChange={e => setFormData(prev => ({ ...prev, category: e.target.value }))}
+                          onChange={e => {
+                            const newCategory = e.target.value;
+                            if (txType === 'Income') {
+                              const matchedCat =
+                                activeIncomeCategories.find(c => c.name === newCategory) ||
+                                configuredIncomeCategories.find(c => c.name === newCategory);
+                              const catAmt = matchedCat ? Math.max(0, Number(matchedCat.defaultAmount) || 0) : 0;
+                              const taxCalc = computeTaxFields(catAmt, 'Income');
+                              setFormData(prev => ({
+                                ...prev,
+                                category: newCategory,
+                                ...(matchedCat
+                                  ? {
+                                      ...taxCalc,
+                                      amount: taxCalc.totalAmount,
+                                      balance: 0
+                                    }
+                                  : {}),
+                                description: prev.relatedName
+                                  ? `${getCategoryLabel(newCategory)} - ${prev.relatedName}`
+                                  : (!prev.description || configuredIncomeCategories.some(c => getCategoryLabel(c.name) === prev.description || c.name === prev.description))
+                                    ? getCategoryLabel(newCategory)
+                                    : prev.description
+                              }));
+                            } else {
+                              setFormData(prev => ({ ...prev, category: newCategory }));
+                            }
+                          }}
                           className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         >
-                          {CATEGORY_MAP[txType]?.map(cat => (
-                            <option key={cat.value} value={cat.value}>
-                              {getCategoryLabel(cat.value)}
-                            </option>
-                          ))}
+                          {txType === 'Income' ? (
+                            <>
+                              {activeIncomeCategories.map(cat => (
+                                <option key={cat.id} value={cat.name}>
+                                  {getCategoryLabel(cat.name)}
+                                  {Number(cat.defaultAmount) > 0 ? ` — ${formatCurrency(Number(cat.defaultAmount))}` : ''}
+                                </option>
+                              ))}
+                              {formData.category && !activeIncomeCategories.some(c => c.name === formData.category) && (
+                                <option value={formData.category}>{getCategoryLabel(formData.category)}</option>
+                              )}
+                            </>
+                          ) : (
+                            CATEGORY_MAP[txType]?.map(cat => (
+                              <option key={cat.value} value={cat.value}>
+                                {getCategoryLabel(cat.value)}
+                              </option>
+                            ))
+                          )}
                         </select>
                       </div>
 

@@ -5438,13 +5438,6 @@ export const Patients: React.FC = () => {
         const requiredLangPair = getPatLangPair(triagePatient);
         const currentStageIndex = Math.max(0, CASE_STATUSES.indexOf(assignStatus));
 
-        // Prioritize matching specialty doctors first, keeping all doctors accessible
-        const sortedDoctors = [...doctors].sort((a, b) => {
-          const aMatch = (a.specialty || '').toLowerCase() === requiredSpec.toLowerCase() ? 0 : 1;
-          const bMatch = (b.specialty || '').toLowerCase() === requiredSpec.toLowerCase() ? 0 : 1;
-          return aMatch - bMatch;
-        });
-
         // Prioritize matching language-pair certified interpreters first
         const sortedTranslators = [...translators].sort((a, b) => {
           const aMatch = (a.languagePairs || []).some(lp => lp.toLowerCase() === requiredLangPair.toLowerCase()) ? 0 : 1;
@@ -5452,9 +5445,7 @@ export const Patients: React.FC = () => {
           return aMatch - bMatch;
         });
 
-        const chosenDoctor = doctors.find(d => d.id === assignDoctorId);
         const chosenTranslator = translators.find(t => t.id === assignTranslatorId);
-        const isDoctorSpecialtyMatch = chosenDoctor && (chosenDoctor.specialty || '').toLowerCase() === requiredSpec.toLowerCase();
         const isTranslatorLangMatch = chosenTranslator && (chosenTranslator.languagePairs || []).some(lp => lp.toLowerCase() === requiredLangPair.toLowerCase());
 
         return (
@@ -5634,115 +5625,45 @@ export const Patients: React.FC = () => {
                       </div>
                     </section>
 
-                    {/* Step 2 & Step 3: Specialist Doctor & Medical Interpreter Side-by-Side on Larger Screens */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Step 2: Specialist Doctor */}
-                      <section className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3 flex flex-col justify-between">
-                        <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs font-black flex items-center justify-center shrink-0">2</span>
-                              <div className="min-w-0">
-                                <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                                  {tr('Assign Doctor', 'U-qoondee Dhakhtar', 'تعيين الطبيب', 'ሐኪም መድብ')}
-                                </h3>
-                                <p className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold truncate">
-                                  {tr('Needed:', 'Baahida:', 'المطلوب:', 'የሚፈለግ:')} {requiredSpec}
-                                </p>
-                              </div>
-                            </div>
-                            <Stethoscope size={16} className="text-blue-500 shrink-0 mt-0.5" />
+                    {/* Step 2: Medical Interpreter */}
+                    <section className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-6 h-6 rounded-lg bg-purple-600 text-white text-xs font-black flex items-center justify-center shrink-0">2</span>
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                              {tr('Assign Interpreter', 'U-qoondee Turjubaan', 'تعيين المترجم', 'ተርጓሚ መድብ')}
+                            </h3>
+                            <p className="text-[11px] text-purple-600 dark:text-purple-400 font-semibold truncate">
+                              {tr('Pair:', 'Luuqadda:', 'اللغة:', 'ቋንቋ:')} {requiredLangPair}
+                            </p>
                           </div>
-
-                          <select
-                            value={assignDoctorId}
-                            onChange={e => {
-                              const docId = e.target.value;
-                              setAssignDoctorId(docId);
-                              const matched = doctors.find(d => d.id === docId);
-                              if (matched?.hospitalAffiliation) {
-                                setAssignHospital(`${matched.hospitalAffiliation}${matched.country ? `, ${matched.country}` : ''}`);
-                              }
-                            }}
-                            className="w-full h-[42px] px-3 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          >
-                            <option value="">{isSo ? '-- Dooro Dhakhtar --' : '-- Select Specialist Doctor --'}</option>
-                            {sortedDoctors.map(doc => {
-                              const matches = (doc.specialty || '').toLowerCase() === requiredSpec.toLowerCase();
-                              return (
-                                <option key={doc.id} value={doc.id}>
-                                  {matches ? '★ ' : ''}{getDocName(doc)} — {doc.specialty}
-                                </option>
-                              );
-                            })}
-                          </select>
                         </div>
+                        <Languages size={16} className="text-purple-500 shrink-0 mt-0.5" />
+                      </div>
 
-                        {chosenDoctor ? (
-                          <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-blue-200/80 dark:border-blue-900/50 space-y-1 text-xs">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-slate-900 dark:text-white truncate">{getDocName(chosenDoctor)}</span>
-                              {isDoctorSpecialtyMatch && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
-                                  <CheckCircle2 size={10} />
-                                  <span>{tr('Match', 'Ku habboon', 'تطابق', 'ተስማሚ')}</span>
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                              {chosenDoctor.specialty} · {chosenDoctor.hospitalAffiliation}
-                            </div>
-                            <div className="text-[10px] font-mono text-slate-400">
-                              {isSo ? 'Rukhsadda:' : 'Lic:'} {chosenDoctor.licenseNumber}
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="p-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-[11px] text-slate-400 text-center">
-                            {tr('No specialist selected yet', 'Weli dhakhtar lama dooran', 'لم يتم اختيار طبيب بعد', 'ገና ሐኪም አልተመረጠም')}
-                          </div>
-                        )}
-                      </section>
+                      <select
+                        value={assignTranslatorId}
+                        onChange={e => setAssignTranslatorId(e.target.value)}
+                        className="w-full h-[42px] px-3 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      >
+                        <option value="">{isSo ? '-- Dooro Turjubaan --' : '-- Select Medical Interpreter --'}</option>
+                        {sortedTranslators.map(trPerson => {
+                          const matches = (trPerson.languagePairs || []).some(
+                            lp => lp.toLowerCase() === requiredLangPair.toLowerCase()
+                          );
+                          return (
+                            <option key={trPerson.id} value={trPerson.id}>
+                              {matches ? '★ ' : ''}{getTransName(trPerson)} ({trPerson.languagePairs.join(', ')})
+                            </option>
+                          );
+                        })}
+                      </select>
 
-                      {/* Step 3: Medical Interpreter */}
-                      <section className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3 flex flex-col justify-between">
-                        <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="w-6 h-6 rounded-lg bg-purple-600 text-white text-xs font-black flex items-center justify-center shrink-0">3</span>
-                              <div className="min-w-0">
-                                <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                                  {tr('Assign Interpreter', 'U-qoondee Turjubaan', 'تعيين المترجم', 'ተርጓሚ መድብ')}
-                                </h3>
-                                <p className="text-[11px] text-purple-600 dark:text-purple-400 font-semibold truncate">
-                                  {tr('Pair:', 'Luuqadda:', 'اللغة:', 'ቋንቋ:')} {requiredLangPair}
-                                </p>
-                              </div>
-                            </div>
-                            <Languages size={16} className="text-purple-500 shrink-0 mt-0.5" />
-                          </div>
-
-                          <select
-                            value={assignTranslatorId}
-                            onChange={e => setAssignTranslatorId(e.target.value)}
-                            className="w-full h-[42px] px-3 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500"
-                          >
-                            <option value="">{isSo ? '-- Dooro Turjubaan --' : '-- Select Medical Interpreter --'}</option>
-                            {sortedTranslators.map(trPerson => {
-                              const matches = (trPerson.languagePairs || []).some(
-                                lp => lp.toLowerCase() === requiredLangPair.toLowerCase()
-                              );
-                              return (
-                                <option key={trPerson.id} value={trPerson.id}>
-                                  {matches ? '★ ' : ''}{getTransName(trPerson)} ({trPerson.languagePairs.join(', ')})
-                                </option>
-                              );
-                            })}
-                          </select>
-                        </div>
-
-                        {chosenTranslator ? (
-                          <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-purple-200/80 dark:border-purple-900/50 space-y-1 text-xs">
-                            <div className="flex items-center justify-between gap-2">
+                      {chosenTranslator ? (
+                        <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-purple-200/80 dark:border-purple-900/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-bold text-slate-900 dark:text-white truncate">{getTransName(chosenTranslator)}</span>
                               {isTranslatorLangMatch && (
                                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
@@ -5754,22 +5675,22 @@ export const Patients: React.FC = () => {
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                               {chosenTranslator.languagePairs.join(', ')}
                             </div>
-                            <div className="text-[10px] font-mono text-slate-400">
-                              {chosenTranslator.certificationLevel || 'Certified CMI'} · {chosenTranslator.phone}
-                            </div>
                           </div>
-                        ) : (
-                          <div className="p-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-[11px] text-slate-400 text-center">
-                            {tr('No interpreter selected yet', 'Weli turjubaan lama dooran', 'لم يتم اختيار مترجم بعد', 'ገና ተርጓሚ አልተመረጠም')}
+                          <div className="text-[10px] font-mono text-slate-400 shrink-0">
+                            {chosenTranslator.certificationLevel || 'Certified CMI'} · {chosenTranslator.phone}
                           </div>
-                        )}
-                      </section>
-                    </div>
+                        </div>
+                      ) : (
+                        <div className="p-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-[11px] text-slate-400 text-center">
+                          {tr('No interpreter selected yet', 'Weli turjubaan lama dooran', 'لم يتم اختيار مترجم بعد', 'ገና ተርጓሚ አልተመረጠም')}
+                        </div>
+                      )}
+                    </section>
 
-                    {/* Step 4: Destination Hospital & Notes */}
+                    {/* Step 3: Destination Hospital & Notes */}
                     <section className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3.5">
                       <div className="flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-black flex items-center justify-center shrink-0">4</span>
+                        <span className="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-black flex items-center justify-center shrink-0">3</span>
                         <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                           {tr('Referral Hospital & Handoff Notes', 'Cisbitaalka & Tilmaamaha', 'المستشفى والملاحظات', 'የሪፈራል ሆስፒታል እና ማስታወሻ')}
                         </h3>

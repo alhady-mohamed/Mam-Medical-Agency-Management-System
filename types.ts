@@ -33,6 +33,13 @@ export interface PaymentIntegration {
   status: 'Active' | 'Inactive';
 }
 
+export interface IncomeCategoryConfig {
+  id: string;
+  name: string;
+  defaultAmount: number;
+  isActive: boolean;
+}
+
 export interface FinanceSettings {
   currencySymbol: string;
   currencyCode: string;
@@ -43,6 +50,8 @@ export interface FinanceSettings {
   contactPhone: string;
   contactEmail: string;
   paymentIntegrations: PaymentIntegration[];
+  incomeCategories?: IncomeCategoryConfig[];
+  incomeCategoriesConfigured?: boolean;
 }
 
 export interface Notification {
