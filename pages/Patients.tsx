@@ -207,7 +207,8 @@ const LANGUAGE_PAIRS = [
   'Somali <-> English',
   'Arabic <-> English',
   'Somali <-> Arabic',
-  'Amharic <-> English'
+  'Amharic <-> English',
+  'Somali <-> Amharic'
 ];
 
 const isInterpreterRole = (role?: string): boolean => /(interpreter|translator)/i.test(role || '');
