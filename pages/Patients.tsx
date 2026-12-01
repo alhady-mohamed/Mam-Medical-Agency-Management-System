@@ -47,7 +47,9 @@ import {
   Image as ImageIcon,
   ClipboardList,
   MessageCircle,
-  ArrowUpRight
+  ArrowUpRight,
+  TableProperties,
+  LayoutGrid
 } from 'lucide-react';
 import { useData } from '../services/dataService';
 import { useOfflineSync } from '../hooks/useOfflineSync';
@@ -179,15 +181,25 @@ const CASE_STATUSES: CaseStatus[] = [
 ];
 
 const SPECIALTIES = [
-  'Cardiology & Cardiac Surgery',
-  'Neurology & Spine Surgery',
-  'Oncology & Surgical Oncology',
-  'Nephrology & Urology',
-  'Orthopedics & Sports Medicine',
   'Internal Medicine',
+  'Cardiology',
+  'Neurology',
+  'Neurosurgery',
+  'General Surgery',
+  'Orthopedics',
+  'Urology',
+  'Gynecology & Obstetrics',
   'Pediatrics',
+  'Dermatology',
+  'ENT',
+  'Ophthalmology',
+  'Dentistry',
+  'Oncology',
+  'Radiology',
+  'Psychiatry',
+  'Nephrology',
   'Gastroenterology',
-  'Ophthalmology'
+  'Pulmonology'
 ];
 
 const LANGUAGE_PAIRS = [
@@ -250,6 +262,7 @@ export const Patients: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [specialtyFilter, setSpecialtyFilter] = useState<string>('All');
   const [priorityFilter, setPriorityFilter] = useState<string>('All');
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
 
   // Clinician Offline Synchronization State
   const { isOnline } = useOnlineStatus();
@@ -1147,7 +1160,7 @@ export const Patients: React.FC = () => {
     vitalSignsSummary: 'BP 120/80 mmHg, HR 76 bpm, SpO2 98%, Temp 36.8°C',
     allergies: 'None Known',
     chronicConditions: 'None',
-    requiredSpecialty: 'Cardiology & Cardiac Surgery',
+    requiredSpecialty: 'Internal Medicine',
     priority: 'Routine' as TriagePriority,
     destinationHospital: 'Acibadem Maslak Hospital, Istanbul',
     destinationCountry: 'Turkey',
@@ -1661,11 +1674,11 @@ export const Patients: React.FC = () => {
         <div className="space-y-5">
           {/* Unified Search, Filter & Action Toolbar */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs divide-y divide-slate-200 dark:divide-slate-800">
-            {/* Top Row: Search, Specialty & Priority Selects, New Patient CTA */}
-            <div className="p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
+            {/* Top Row: Responsive Search, Filters, View Mode Toggle & New Patient CTA */}
+            <div className="p-3 sm:p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5 flex-1 min-w-0">
                 <div className="relative flex-1 min-w-0">
-                  <Search size={16} className={`absolute ${isAr ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
+                  <Search size={15} className={`absolute ${isAr ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`} />
                   <input
                     type="text"
                     value={searchQuery}
@@ -1676,51 +1689,89 @@ export const Patients: React.FC = () => {
                       'ابحث باسم المريض أو الرقم الطبي أو الجواز أو الهاتف...',
                       'ታካሚውን በስም፣ በመለያ ቁጥር፣ በፓስፖርት ወይም በስልክ ይፈልጉ...'
                     )}
-                    className={`w-full min-h-[42px] ${isAr ? 'pr-10 pl-9' : 'pl-10 pr-9'} py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500`}
+                    className={`w-full h-10 ${isAr ? 'pr-9 pl-8' : 'pl-9 pr-8'} py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500`}
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
                       aria-label={tr('Clear search', 'Nadiifi raadinta', 'مسح البحث', 'ፍለጋ አጽዳ')}
-                      className={`absolute ${isAr ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer`}
+                      className={`absolute ${isAr ? 'left-2' : 'right-2'} top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer`}
                     >
                       <X size={14} />
                     </button>
                   )}
                 </div>
 
-                <select
-                  value={specialtyFilter}
-                  onChange={e => setSpecialtyFilter(e.target.value)}
-                  aria-label={tr('Filter by specialty', 'Ku shaandhee takhasuska', 'تصفية حسب التخصص', 'በስፔሻሊቲ አጣራ')}
-                  className="min-h-[42px] sm:w-52 px-3.5 py-2 text-xs sm:text-sm font-medium bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                >
-                  <option value="All">{tr('All Specialties', 'Dhammaan Takhasusyada', 'جميع التخصصات', 'ሁሉም ስፔሻሊቲዎች')}</option>
-                  {SPECIALTIES.map(sp => (
-                    <option key={sp} value={sp}>{sp}</option>
-                  ))}
-                </select>
+                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
+                  <select
+                    value={specialtyFilter}
+                    onChange={e => setSpecialtyFilter(e.target.value)}
+                    aria-label={tr('Filter by specialty', 'Ku shaandhee takhasuska', 'تصفية حسب التخصص', 'በስፔሻሊቲ አጣራ')}
+                    className="w-full sm:w-44 lg:w-48 h-10 px-2.5 sm:px-3 text-xs sm:text-sm font-medium bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer truncate"
+                  >
+                    <option value="All">{tr('All Specialties', 'Dhammaan Takhasusyada', 'جميع التخصصات', 'ሁሉም ስፔሻሊቲዎች')}</option>
+                    {SPECIALTIES.map(sp => (
+                      <option key={sp} value={sp}>{sp}</option>
+                    ))}
+                  </select>
 
-                <select
-                  value={priorityFilter}
-                  onChange={e => setPriorityFilter(e.target.value)}
-                  aria-label={tr('Filter by priority', 'Ku shaandhee mudnaanta', 'تصفية حسب الأولوية', 'በቅድሚያ አጣራ')}
-                  className="min-h-[42px] sm:w-44 px-3.5 py-2 text-xs sm:text-sm font-medium bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                >
-                  <option value="All">{tr('All Priorities', 'Dhammaan Mudnaanta', 'جميع الأولويات', 'ሁሉም ቅድሚያዎች')}</option>
-                  <option value="Emergency">Emergency</option>
-                  <option value="Urgent">Urgent</option>
-                  <option value="Routine">Routine</option>
-                </select>
+                  <select
+                    value={priorityFilter}
+                    onChange={e => setPriorityFilter(e.target.value)}
+                    aria-label={tr('Filter by priority', 'Ku shaandhee mudnaanta', 'تصفية حسب الأولوية', 'በቅድሚያ አጣራ')}
+                    className="w-full sm:w-36 lg:w-40 h-10 px-2.5 sm:px-3 text-xs sm:text-sm font-medium bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer truncate"
+                  >
+                    <option value="All">{tr('All Priorities', 'Dhammaan Mudnaanta', 'جميع الأولويات', 'ሁሉም ቅድሚያዎች')}</option>
+                    <option value="Emergency">Emergency</option>
+                    <option value="Urgent">Urgent</option>
+                    <option value="Routine">Routine</option>
+                  </select>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 shrink-0">
+                {/* Table & Cards View Toggle */}
+                <div
+                  role="group"
+                  aria-label={tr('View mode', 'Qaabka muujinta', 'طريقة العرض', 'የእይታ ሁኔታ')}
+                  className="inline-flex items-center h-10 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-700/80 shrink-0"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('table')}
+                    aria-pressed={viewMode === 'table'}
+                    title={tr('Table View', 'Muuqaalka Shaxda', 'عرض الجدول', 'የሰንጠረዥ እይታ')}
+                    className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                      viewMode === 'table'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <TableProperties size={14} />
+                    <span>{tr('Table', 'Shax', 'جدول', 'ሰንጠረዥ')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('cards')}
+                    aria-pressed={viewMode === 'cards'}
+                    title={tr('Cards View', 'Muuqaalka Kaararka', 'عرض البطاقات', 'የካርድ እይታ')}
+                    className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                      viewMode === 'cards'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <LayoutGrid size={14} />
+                    <span>{tr('Cards', 'Kaarar', 'بطاقات', 'ካርዶች')}</span>
+                  </button>
+                </div>
+
                 {canAccessTab('patients', 'New Patient Intake') && (
                   <button
                     type="button"
                     onClick={openNewPatientModal}
-                    className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 h-10 px-3 sm:px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <UserPlus size={15} />
                     <span>{tr('New Patient', 'Bukaan Cusub', 'مريض جديد', 'አዲስ ታካሚ')}</span>
@@ -1730,8 +1781,8 @@ export const Patients: React.FC = () => {
             </div>
 
             {/* Bottom Row: Case Status Filter Chips & Filtered Count */}
-            <div className="px-4 py-3 bg-slate-50/60 dark:bg-slate-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+            <div className="px-3 sm:px-4 py-2.5 sm:py-3 bg-slate-50/70 dark:bg-slate-950/30 flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 md:pb-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] min-w-0">
                 {(['All', ...CASE_STATUSES] as const).map(st => {
                   const active = statusFilter === st;
                   const label = st === 'All' ? tr('All', 'Dhammaan', 'الكل', 'ሁሉም') : st;
@@ -1740,7 +1791,7 @@ export const Patients: React.FC = () => {
                       key={st}
                       type="button"
                       onClick={() => setStatusFilter(st)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                         active
                           ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-xs'
                           : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-blue-400'
@@ -1752,7 +1803,7 @@ export const Patients: React.FC = () => {
                 })}
               </div>
 
-              <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap shrink-0">
+              <div className="flex items-center justify-between md:justify-end gap-3 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap shrink-0 pt-2 md:pt-0 border-t border-slate-200/70 dark:border-slate-800/70 md:border-t-0">
                 <span>
                   {tr(
                     `Showing ${filteredPatients.length} of ${scopedPatients.length} patients`,
@@ -1780,8 +1831,200 @@ export const Patients: React.FC = () => {
             </div>
           </div>
 
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+        {viewMode === 'cards' ? (
+          /* Responsive Patient Cards View */
+          filteredPatients.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredPatients.map(patient => (
+                <div
+                  key={patient.id}
+                  onClick={() => openPatientView(patient, 'overview')}
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs hover:border-blue-400/80 dark:hover:border-blue-500/60 hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between gap-3.5"
+                >
+                  <div className="space-y-3">
+                    {/* Card Header: Avatar, Name, Code & Priority */}
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={patient.avatarUrl || getInitialsAvatar(getPatName(patient))}
+                          alt={getPatName(patient)}
+                          className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">
+                            {getPatName(patient)}
+                          </h3>
+                          <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                            <span>{patient.patientCode}</span>
+                            <span className="px-1.5 py-0.2 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold text-[10px] border border-rose-500/20">
+                              {patient.bloodGroup}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        {getPriorityBadge(getPatPriority(patient))}
+                      </div>
+                    </div>
 
+                    {/* Alert Pills if Draft or Pending Deletion */}
+                    {(patient.isOfflineDraft || pendingPatientDeletionIds.has(patient.id)) && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {patient.isOfflineDraft && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                            <span>Offline Draft</span>
+                          </span>
+                        )}
+                        {pendingPatientDeletionIds.has(patient.id) && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-300/80 dark:border-rose-700/60">
+                            <ShieldAlert size={10} className="shrink-0" />
+                            <span>{tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')}</span>
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Demographics & Specialty */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/60 text-[11px] font-semibold">
+                        <Stethoscope size={11} className="shrink-0" />
+                        <span>{getPatSpecialty(patient)}</span>
+                      </span>
+                      {getStatusBadge(patient.caseStatus)}
+                    </div>
+
+                    {/* Details Block */}
+                    <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                        <span className="font-medium">
+                          {patient.age} {isSo ? 'Jir' : 'Yrs'} · {patient.gender === 'Male' ? (isSo ? 'Lab' : 'Male') : (isSo ? 'Dheddig' : 'Female')}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 truncate">
+                          <MapPin size={11} className="shrink-0" />
+                          <span className="truncate">{getPatCity(patient)}</span>
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {toTelHref(patient.phone) ? (
+                          <a
+                            href={toTelHref(patient.phone)!}
+                            onClick={e => e.stopPropagation()}
+                            title={tr('Call patient', 'Toos u wac bukaanka', 'اتصل بالمريض', 'ለታካሚ ይደውሉ')}
+                            className="inline-flex items-center gap-1.5 font-mono font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                          >
+                            <Phone size={12} className="shrink-0" />
+                            <span dir="ltr">{patient.phone}</span>
+                          </a>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 font-mono text-slate-500">
+                            <Phone size={12} className="shrink-0" />
+                            <span dir="ltr">{patient.phone}</span>
+                          </span>
+                        )}
+
+                        {isAdminUser && toWhatsappHref(patient.whatsappNumber) && (
+                          <a
+                            href={toWhatsappHref(patient.whatsappNumber)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={e => e.stopPropagation()}
+                            title={`WhatsApp: ${patient.whatsappNumber}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 font-semibold text-[11px] transition-colors"
+                            aria-label="Patient WhatsApp"
+                          >
+                            <MessageCircle size={11} />
+                            <span>WhatsApp</span>
+                          </a>
+                        )}
+                      </div>
+
+                      {getPatComplaint(patient) && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 pt-0.5 border-t border-slate-200/70 dark:border-slate-700/60">
+                          {getPatComplaint(patient)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Card Footer Actions */}
+                  <div
+                    onClick={e => e.stopPropagation()}
+                    className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => openPatientView(patient, 'overview')}
+                      title={isSo ? 'Eeg Xogta Bukaanka oo Dhamaystiran' : 'View Complete Patient Dossier'}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600/10 text-blue-600 hover:bg-blue-600 hover:text-white dark:bg-blue-500/15 dark:text-blue-400 dark:hover:bg-blue-600 dark:hover:text-white transition-all cursor-pointer"
+                    >
+                      <Eye size={14} />
+                      <span>{isSo ? 'Eeg Xogta' : 'View'}</span>
+                    </button>
+                    <div className="flex items-center gap-1">
+                      {perms.update && (
+                        <button
+                          type="button"
+                          onClick={() => openTriageModal(patient)}
+                          title={isSo ? 'Kala-sooc & U-qoondee Dhakhtar' : 'Triage & Assign Specialist'}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          <Activity size={15} />
+                        </button>
+                      )}
+                      {perms.update && (
+                        <button
+                          type="button"
+                          onClick={() => startEditPatient(patient)}
+                          title={isSo ? 'Wax ka beddel' : 'Edit Patient'}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          <Edit3 size={15} />
+                        </button>
+                      )}
+                      {perms.write && (
+                        <button
+                          type="button"
+                          onClick={() => openPatientDeleteAuditModal(patient)}
+                          title={
+                            pendingPatientDeletionIds.has(patient.id)
+                              ? tr('Deletion request pending Admin approval', 'Codsiga tirtiridda wuxuu sugayaa Admin-ka', 'طلب الحذف بانتظار موافقة المشرف', 'የመሰረዝ ጥያቄ በመጠባበቅ ላይ ነው')
+                              : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                          }
+                          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                            pendingPatientDeletionIds.has(patient.id)
+                              ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400'
+                              : 'text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 py-12 px-4 text-center text-sm text-slate-400">
+              {isInterpreterUser && scopedPatients.length === 0
+                ? tr(
+                    'No patients have been assigned to you yet.',
+                    'Weli bukaan laguguma assign gareynin.',
+                    'لم يتم تخصيص أي مرضى لك حتى الآن.',
+                    'እስካሁን የተመደቡልዎ ታካሚዎች የሉም።'
+                  )
+                : tr(
+                    'No patient records match your filter criteria.',
+                    'Ma jiro bukaan u dhigma raadintaada.',
+                    'لا توجد سجلات مرضى مطابقة لمعايير البحث.',
+                    'ከፍለጋዎ ጋር የሚዛመድ ታካሚ አልተገኘም።'
+                  )}
+            </div>
+          )
+        ) : (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
           {/* Concise General Identity Patient Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -1976,6 +2219,7 @@ export const Patients: React.FC = () => {
             </table>
           </div>
         </div>
+        )}
         </div>
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-3">
@@ -2381,6 +2625,9 @@ export const Patients: React.FC = () => {
                           onChange={e => setFormData({ ...formData, requiredSpecialty: e.target.value })}
                           className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                         >
+                          {formData.requiredSpecialty && !SPECIALTIES.includes(formData.requiredSpecialty) && (
+                            <option value={formData.requiredSpecialty}>{formData.requiredSpecialty}</option>
+                          )}
                           {SPECIALTIES.map(sp => (
                             <option key={sp} value={sp}>{sp}</option>
                           ))}
@@ -5211,63 +5458,62 @@ export const Patients: React.FC = () => {
         const isTranslatorLangMatch = chosenTranslator && (chosenTranslator.languagePairs || []).some(lp => lp.toLowerCase() === requiredLangPair.toLowerCase());
 
         return (
-          <div className="space-y-6 animate-in fade-in duration-300 pb-10">
-            {/* Top Navigation & Quick Action Bar */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
+          <div className="max-w-7xl mx-auto space-y-4 sm:space-y-5 animate-in fade-in duration-200 pb-10">
+            {/* Compact Top Action Bar */}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-3.5 sm:px-5 py-3 shadow-2xs flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
                   onClick={() => setTriagePatient(null)}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                 >
-                  <ArrowLeft size={15} className={isAr ? 'rotate-180' : ''} />
-                  <span>{tr('Back to Patients', 'Ku noqo Bukaannada', 'العودة إلى المرضى', 'ወደ ታካሚዎች ተመለስ')}</span>
+                  <ArrowLeft size={14} className={isAr ? 'rotate-180' : ''} />
+                  <span>{tr('Back', 'Ku noqo', 'رجوع', 'ተመለስ')}</span>
                 </button>
-                <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400 truncate">
-                  <span>/</span>
-                  <span className="font-semibold text-slate-600 dark:text-slate-300 truncate">
-                    {tr('Case Triage & Specialist Assignment', 'Kala-soocidda & U-qoondeynta Kiiska', 'الفرز الطبي وتعيين الاستشاري', 'የህክምና ልየታ እና ምደባ')}
-                  </span>
-                  <span>/</span>
-                  <span className="font-mono font-bold text-blue-600 dark:text-blue-400">{triagePatient.patientCode}</span>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+                    {tr('Case Triage & Assignment', 'Kala-sooc & Qoondeyn (Assign)', 'الفرز والتوجيه الطبي', 'ልየታ እና ምደባ')}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                    {triagePatient.patientCode} · {getPatName(triagePatient)}
+                  </div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openPatientView(triagePatient, 'overview')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition-colors cursor-pointer"
-                >
-                  <Eye size={14} />
-                  <span>{tr('View Full Dossier', 'Eeg Gal-caafimaadka', 'عرض الملف الكامل', 'ሙሉ መዝገብ ይመልከቱ')}</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => openPatientView(triagePatient, 'overview')}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200/70 dark:border-blue-800/60 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <Eye size={14} />
+                <span className="hidden sm:inline">{tr('View Full Dossier', 'Eeg Gal-caafimaadka', 'عرض الملف الكامل', 'ሙሉ መዝገብ ይመልከቱ')}</span>
+                <span className="sm:hidden">{tr('Dossier', 'Xogta', 'الملف', 'መዝገብ')}</span>
+              </button>
             </div>
 
-            {/* Executive Case Triage Header & Visual 7-Stage Pipeline Stepper */}
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-              <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-5 sm:p-7">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  <div className="flex items-start sm:items-center gap-4 min-w-0">
+            {/* Clean Patient Header & Compact Horizontal Lifecycle Stepper */}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+              <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 text-white p-4 sm:p-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
                     <img
                       src={triagePatient.avatarUrl || getInitialsAvatar(getPatName(triagePatient))}
                       alt={getPatName(triagePatient)}
-                      className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-blue-400/40 shadow-lg shrink-0"
+                      className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-white/20 shadow-md shrink-0"
                     />
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/30 font-mono text-xs font-bold text-blue-300">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/30 font-mono text-[11px] font-bold text-blue-200">
                           {triagePatient.patientCode}
                         </span>
                         {getPriorityBadge(assignPriority)}
                         {getStatusBadge(assignStatus)}
                       </div>
-                      <h2 className="text-xl sm:text-2xl font-black text-white mt-1.5 tracking-tight">
-                        {getPatName(triagePatient)} — {tr('Clinical Triage & Care Allocation', 'Kala-soocidda & U-qoondeynta Dhakhtarka', 'الفرز وتخصيص الاستشاري', 'የህክምና ልየታ እና የቡድን ምደባ')}
+                      <h2 className="text-base sm:text-xl font-black text-white mt-1 truncate">
+                        {getPatName(triagePatient)}
                       </h2>
-                      <p className="text-xs sm:text-sm text-slate-300 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span>{triagePatient.age} {isSo ? 'Jir' : 'Yrs'} • {triagePatient.gender}</span>
+                      <p className="text-xs text-slate-300 mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                        <span>{triagePatient.age} {isSo ? 'Jir' : 'Yrs'} · {triagePatient.gender}</span>
                         <span className="text-slate-500">•</span>
                         <span className="text-blue-300 font-semibold">{requiredSpec}</span>
                         <span className="text-slate-500">•</span>
@@ -5277,12 +5523,17 @@ export const Patients: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Interactive 7-Stage Lifecycle Progress Stepper */}
-                <div className="mt-6 pt-5 border-t border-white/10">
-                  <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3">
-                    {tr('Case Triage Lifecycle Stage (Click to set stage)', 'Marxaladda Socodka Kiiska (Guji si aad u doorato)', 'مراحل مسار الحالة الطبية', 'የሪፈራል ሂደት ደረጃ')}
+                {/* Single-Row Scrollable Lifecycle Stepper on Mobile, Even Grid on Desktop */}
+                <div className="mt-4 pt-4 border-t border-white/10">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      {tr('Workflow Stage (Tap to update)', 'Marxaladda Kiiska (Guji si aad u beddesho)', 'مرحلة الحالة الطبية', 'የሂደት ደረጃ')}
+                    </span>
+                    <span className="text-[10px] font-mono text-blue-300">
+                      {currentStageIndex + 1} / {CASE_STATUSES.length}
+                    </span>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                  <div className="flex lg:grid lg:grid-cols-7 gap-1.5 overflow-x-auto pb-1 lg:pb-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                     {CASE_STATUSES.map((stage, idx) => {
                       const isCompleted = idx < currentStageIndex;
                       const isCurrent = stage === assignStatus;
@@ -5291,9 +5542,9 @@ export const Patients: React.FC = () => {
                           key={stage}
                           type="button"
                           onClick={() => setAssignStatus(stage)}
-                          className={`p-2.5 rounded-xl border text-left rtl:text-right transition-all cursor-pointer flex items-center gap-2 ${
+                          className={`px-2.5 py-2 rounded-xl border text-left rtl:text-right transition-all cursor-pointer flex items-center gap-2 shrink-0 lg:shrink min-w-[132px] lg:min-w-0 ${
                             isCurrent
-                              ? 'bg-blue-600 border-blue-400 text-white shadow-md shadow-blue-900/40'
+                              ? 'bg-blue-600 border-blue-400 text-white shadow-sm'
                               : isCompleted
                               ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-200 hover:bg-emerald-500/30'
                               : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
@@ -5310,7 +5561,9 @@ export const Patients: React.FC = () => {
                           >
                             {isCompleted ? <Check size={11} strokeWidth={3} /> : idx + 1}
                           </span>
-                          <span className="text-[11px] font-bold leading-tight line-clamp-2">{stage}</span>
+                          <span className="text-[11px] font-semibold leading-tight truncate lg:whitespace-normal lg:line-clamp-2">
+                            {stage}
+                          </span>
                         </button>
                       );
                     })}
@@ -5318,81 +5571,318 @@ export const Patients: React.FC = () => {
                 </div>
               </div>
 
-              {/* Main 12-Column Organized Workspace */}
-              <form onSubmit={handleSaveTriage} className="p-5 sm:p-7 space-y-6">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                  {/* LEFT COLUMN (5/12): Patient Clinical Snapshot & Requirements */}
-                  <div className="lg:col-span-5 space-y-4">
-                    <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 space-y-4">
-                      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700/70 pb-3">
-                        <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-2">
-                          <HeartPulse size={16} className="text-blue-600 dark:text-blue-400" />
-                          <span>{tr('Clinical Dossier Summary', 'Xogta Caafimaad ee Bukaanka', 'ملخص الحالة السريرية', 'የታካሚው ክሊኒካዊ ማጠቃለያ')}</span>
+              {/* Organized 12-Col Workspace: Assignment Controls First on Mobile, Patient Snapshot on Side */}
+              <form onSubmit={handleSaveTriage} className="p-4 sm:p-6 space-y-5">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                  {/* LEFT / PRIMARY (8/12): Clean 4-Step Assignment Flow */}
+                  <div className="lg:col-span-8 space-y-4">
+                    {/* Step 1: Priority & Stage */}
+                    <section className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3.5">
+                      <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs font-black flex items-center justify-center shrink-0">1</span>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('Urgency Priority & Status', 'Mudnaanta & Heerka Kiiska', 'الأولوية ومرحلة الملف', 'ቅድሚያ እና ሁኔታ')}
                         </h3>
-                        <span className="text-[11px] font-mono font-bold text-rose-600 dark:text-rose-400">
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                            {tr('Clinical Priority', 'Mudnaanta Caafimaad', 'درجة الأولوية', 'የአስቸኳይነት ደረጃ')}
+                          </label>
+                          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                            {(['Routine', 'Urgent', 'Emergency'] as TriagePriority[]).map(prio => {
+                              const active = assignPriority === prio;
+                              const activeStyle =
+                                prio === 'Emergency'
+                                  ? 'bg-rose-600 text-white shadow-xs'
+                                  : prio === 'Urgent'
+                                  ? 'bg-amber-500 text-white shadow-xs'
+                                  : 'bg-emerald-600 text-white shadow-xs';
+                              return (
+                                <button
+                                  key={prio}
+                                  type="button"
+                                  onClick={() => setAssignPriority(prio)}
+                                  className={`py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    active
+                                      ? activeStyle
+                                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                  }`}
+                                >
+                                  {prio}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                            {tr('Workflow Status', 'Marxaladda Kiiska', 'حالة الملف', 'የሂደት ሁኔታ')}
+                          </label>
+                          <select
+                            value={assignStatus}
+                            onChange={e => setAssignStatus(e.target.value as CaseStatus)}
+                            className="w-full h-[42px] px-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          >
+                            {CASE_STATUSES.map(st => (
+                              <option key={st} value={st}>{st}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* Step 2 & Step 3: Specialist Doctor & Medical Interpreter Side-by-Side on Larger Screens */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Step 2: Specialist Doctor */}
+                      <section className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3 flex flex-col justify-between">
+                        <div className="space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs font-black flex items-center justify-center shrink-0">2</span>
+                              <div className="min-w-0">
+                                <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                                  {tr('Assign Doctor', 'U-qoondee Dhakhtar', 'تعيين الطبيب', 'ሐኪም መድብ')}
+                                </h3>
+                                <p className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold truncate">
+                                  {tr('Needed:', 'Baahida:', 'المطلوب:', 'የሚፈለግ:')} {requiredSpec}
+                                </p>
+                              </div>
+                            </div>
+                            <Stethoscope size={16} className="text-blue-500 shrink-0 mt-0.5" />
+                          </div>
+
+                          <select
+                            value={assignDoctorId}
+                            onChange={e => {
+                              const docId = e.target.value;
+                              setAssignDoctorId(docId);
+                              const matched = doctors.find(d => d.id === docId);
+                              if (matched?.hospitalAffiliation) {
+                                setAssignHospital(`${matched.hospitalAffiliation}${matched.country ? `, ${matched.country}` : ''}`);
+                              }
+                            }}
+                            className="w-full h-[42px] px-3 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          >
+                            <option value="">{isSo ? '-- Dooro Dhakhtar --' : '-- Select Specialist Doctor --'}</option>
+                            {sortedDoctors.map(doc => {
+                              const matches = (doc.specialty || '').toLowerCase() === requiredSpec.toLowerCase();
+                              return (
+                                <option key={doc.id} value={doc.id}>
+                                  {matches ? '★ ' : ''}{getDocName(doc)} — {doc.specialty}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </div>
+
+                        {chosenDoctor ? (
+                          <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-blue-200/80 dark:border-blue-900/50 space-y-1 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-slate-900 dark:text-white truncate">{getDocName(chosenDoctor)}</span>
+                              {isDoctorSpecialtyMatch && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
+                                  <CheckCircle2 size={10} />
+                                  <span>{tr('Match', 'Ku habboon', 'تطابق', 'ተስማሚ')}</span>
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {chosenDoctor.specialty} · {chosenDoctor.hospitalAffiliation}
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-400">
+                              {isSo ? 'Rukhsadda:' : 'Lic:'} {chosenDoctor.licenseNumber}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="p-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-[11px] text-slate-400 text-center">
+                            {tr('No specialist selected yet', 'Weli dhakhtar lama dooran', 'لم يتم اختيار طبيب بعد', 'ገና ሐኪም አልተመረጠም')}
+                          </div>
+                        )}
+                      </section>
+
+                      {/* Step 3: Medical Interpreter */}
+                      <section className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3 flex flex-col justify-between">
+                        <div className="space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="w-6 h-6 rounded-lg bg-purple-600 text-white text-xs font-black flex items-center justify-center shrink-0">3</span>
+                              <div className="min-w-0">
+                                <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                                  {tr('Assign Interpreter', 'U-qoondee Turjubaan', 'تعيين المترجم', 'ተርጓሚ መድብ')}
+                                </h3>
+                                <p className="text-[11px] text-purple-600 dark:text-purple-400 font-semibold truncate">
+                                  {tr('Pair:', 'Luuqadda:', 'اللغة:', 'ቋንቋ:')} {requiredLangPair}
+                                </p>
+                              </div>
+                            </div>
+                            <Languages size={16} className="text-purple-500 shrink-0 mt-0.5" />
+                          </div>
+
+                          <select
+                            value={assignTranslatorId}
+                            onChange={e => setAssignTranslatorId(e.target.value)}
+                            className="w-full h-[42px] px-3 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500"
+                          >
+                            <option value="">{isSo ? '-- Dooro Turjubaan --' : '-- Select Medical Interpreter --'}</option>
+                            {sortedTranslators.map(trPerson => {
+                              const matches = (trPerson.languagePairs || []).some(
+                                lp => lp.toLowerCase() === requiredLangPair.toLowerCase()
+                              );
+                              return (
+                                <option key={trPerson.id} value={trPerson.id}>
+                                  {matches ? '★ ' : ''}{getTransName(trPerson)} ({trPerson.languagePairs.join(', ')})
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </div>
+
+                        {chosenTranslator ? (
+                          <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-purple-200/80 dark:border-purple-900/50 space-y-1 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-slate-900 dark:text-white truncate">{getTransName(chosenTranslator)}</span>
+                              {isTranslatorLangMatch && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
+                                  <CheckCircle2 size={10} />
+                                  <span>{tr('Match', 'Ku habboon', 'تطابق', 'ተስማሚ')}</span>
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {chosenTranslator.languagePairs.join(', ')}
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-400">
+                              {chosenTranslator.certificationLevel || 'Certified CMI'} · {chosenTranslator.phone}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="p-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-[11px] text-slate-400 text-center">
+                            {tr('No interpreter selected yet', 'Weli turjubaan lama dooran', 'لم يتم اختيار مترجم بعد', 'ገና ተርጓሚ አልተመረጠም')}
+                          </div>
+                        )}
+                      </section>
+                    </div>
+
+                    {/* Step 4: Destination Hospital & Notes */}
+                    <section className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3.5">
+                      <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-black flex items-center justify-center shrink-0">4</span>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('Referral Hospital & Handoff Notes', 'Cisbitaalka & Tilmaamaha', 'المستشفى والملاحظات', 'የሪፈራል ሆስፒታል እና ማስታወሻ')}
+                        </h3>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                            {tr('Destination Hospital / Country', 'Cisbitaalka & Dalka Loo Dirayo', 'المستشفى المحال إليه', 'የሪፈራል ሆስፒታል / ሀገር')}
+                          </label>
+                          <input
+                            type="text"
+                            value={assignHospital}
+                            onChange={e => setAssignHospital(e.target.value)}
+                            placeholder="e.g., Acibadem Maslak Hospital, Istanbul"
+                            className="w-full h-[42px] px-3.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                            {tr('Coordinator Instructions (Optional)', 'Tilmaamo Kooban (Ikhtiyaari)', 'ملاحظات المنسق (اختياري)', 'የአስተባባሪ መመሪያ (አማራጭ)')}
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={triageNotes}
+                            onChange={e => setTriageNotes(e.target.value)}
+                            placeholder={
+                              isSo
+                                ? 'Qor tilmaamo gaar ah oo loogu talagalay dhakhtarka ama turjubaanka...'
+                                : 'Add handoff notes for the specialist doctor or medical interpreter...'
+                            }
+                            className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+
+                  {/* RIGHT / SIDEBAR (4/12): Concise Clinical Summary & Contacts */}
+                  <aside className="lg:col-span-4 lg:sticky lg:top-5 space-y-3">
+                    <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3.5">
+                      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700/70 pb-2.5">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-2">
+                          <HeartPulse size={15} className="text-blue-600 dark:text-blue-400" />
+                          <span>{tr('Patient Summary', 'Xogta Bukaanka', 'ملخص المريض', 'የታካሚ ማጠቃለያ')}</span>
+                        </h3>
+                        <span className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-600 dark:text-rose-400 font-mono text-[11px] font-bold border border-rose-500/20">
                           {triagePatient.bloodGroup}
                         </span>
                       </div>
 
                       <div>
-                        <div className="text-[11px] font-bold uppercase text-slate-400">
+                        <div className="text-[10px] font-bold uppercase text-slate-400">
                           {tr('Chief Complaint', 'Cabashada Ugu Weyn', 'الشكوى الرئيسية', 'ዋና ቅሬታ')}
                         </div>
-                        <p className="text-sm font-bold text-slate-900 dark:text-white mt-1">
+                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white mt-0.5">
                           {getPatComplaint(triagePatient)}
                         </p>
                       </div>
 
                       <div>
-                        <div className="text-[11px] font-bold uppercase text-slate-400">
-                          {tr('Clinical History & Findings', 'Faahfaahinta Xanuunka', 'التاريخ المرضي والنتائج', 'የህክምና ታሪክ')}
+                        <div className="text-[10px] font-bold uppercase text-slate-400">
+                          {tr('Vital Signs', 'Calaamadaha Nolosha', 'العلامات الحيوية', 'የጤና ምልክቶች')}
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line mt-1 bg-white dark:bg-slate-900/70 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/60">
-                          {getPatSummary(triagePatient) || (isSo ? 'Faahfaahin dheeri ah laguma darin.' : 'No extended clinical summary recorded.')}
-                        </p>
-                      </div>
-
-                      <div>
-                        <div className="text-[11px] font-bold uppercase text-slate-400">
-                          {tr('Baseline Vital Signs', 'Calaamadaha Nolosha (Vitals)', 'العلامات الحيوية', 'መሰረታዊ የጤና ምልክቶች')}
-                        </div>
-                        <div className="mt-1 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                        <div className="mt-1 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                           {triagePatient.vitalSignsSummary || 'BP 120/80 mmHg | HR 76 bpm | SpO2 98%'}
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                        <div className="p-3 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/60">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/60">
                           <div className="text-[10px] font-bold uppercase text-rose-500">
                             {tr('Allergies', 'Xasaasiyadda', 'الحساسية', 'አለርጂዎች')}
                           </div>
-                          <div className="text-xs font-bold text-rose-600 dark:text-rose-400 mt-0.5">
+                          <div className="text-xs font-bold text-rose-600 dark:text-rose-400 mt-0.5 truncate">
                             {triagePatient.allergies || (isSo ? 'Majiro' : 'None Known')}
                           </div>
                         </div>
-                        <div className="p-3 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/60">
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/60">
                           <div className="text-[10px] font-bold uppercase text-slate-400">
-                            {tr('Chronic Conditions', 'Cudurrada Raaga', 'الأمراض المزمنة', 'ሥር የሰደዱ ህመሞች')}
+                            {tr('Chronic', 'Cudurrada', 'الأمراض', 'ሥር የሰደዱ')}
                           </div>
-                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
-                            {triagePatient.chronicConditions || (isSo ? 'Majiro' : 'None Reported')}
+                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 mt-0.5 truncate">
+                            {triagePatient.chronicConditions || (isSo ? 'Majiro' : 'None')}
                           </div>
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-slate-200 dark:border-slate-700/70 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      {getPatSummary(triagePatient) && (
+                        <div>
+                          <div className="text-[10px] font-bold uppercase text-slate-400">
+                            {tr('Clinical Notes', 'Faahfaahinta Xanuunka', 'التاريخ المرضي', 'የህክምና ታሪክ')}
+                          </div>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line mt-1 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/60 max-h-36 overflow-y-auto">
+                            {getPatSummary(triagePatient)}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="pt-2.5 border-t border-slate-200 dark:border-slate-700/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5 text-xs">
                         <div className="space-y-0.5">
                           <div className="text-[10px] font-bold uppercase text-slate-400">
-                            {tr('Patient Contact & City', 'Telefoonka & Magaalada', 'الهاتف والمدينة', 'ስልክ እና ከተማ')}
+                            {tr('Patient Contact', 'Telefoonka Bukaanka', 'هاتف المريض', 'የታካሚ ስልክ')}
                           </div>
                           <div>
                             {toTelHref(triagePatient.phone) ? (
-                              <a href={toTelHref(triagePatient.phone)!} dir="ltr" className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 hover:underline mt-0.5">
+                              <a href={toTelHref(triagePatient.phone)!} dir="ltr" className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 hover:underline">
                                 <Phone size={11} />
                                 <span>{triagePatient.phone}</span>
                               </a>
                             ) : (
-                              <div dir="ltr" className="font-bold text-slate-900 dark:text-white mt-0.5">{triagePatient.phone}</div>
+                              <div dir="ltr" className="font-bold text-slate-900 dark:text-white">{triagePatient.phone}</div>
                             )}
                           </div>
                           {triagePatient.extraPhone && (
@@ -5417,11 +5907,12 @@ export const Patients: React.FC = () => {
                           )}
                           <div className="text-slate-500 text-[11px]">{getPatCity(triagePatient)}</div>
                         </div>
+
                         <div className="space-y-0.5">
                           <div className="text-[10px] font-bold uppercase text-amber-600 dark:text-amber-400">
                             {tr('Family Representative', 'Wakiilka Qoyska', 'ممثل الأسرة', 'የቤተሰብ ተወካይ')}
                           </div>
-                          <div className="font-bold text-slate-900 dark:text-white mt-0.5 truncate">
+                          <div className="font-bold text-slate-900 dark:text-white truncate">
                             {triagePatient.emergencyContactName || '—'}
                           </div>
                           <div>
@@ -5445,227 +5936,19 @@ export const Patients: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                  </div>
-
-                  {/* RIGHT COLUMN (7/12): Specialist Allocation, Interpreter Matching & Hospital Routing */}
-                  <div className="lg:col-span-7 space-y-5">
-                    {/* Step 1: Priority & Stage */}
-                    <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-4">
-                      <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-2">
-                        <Activity size={16} className="text-blue-600 dark:text-blue-400" />
-                        <span>{tr('1. Triage Priority & Workflow Status', '1. Mudnaanta Caafimaadka & Heerka Kiiska', '1. الأولوية السريرية ومرحلة الملف', '1. የህክምና ቅድሚያ እና የሂደት ደረጃ')}</span>
-                      </h3>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-[11px] font-bold uppercase text-slate-500 mb-2">
-                            {tr('Clinical Urgency Priority', 'Mudnaanta Caafimaadka', 'درجة الأولوية', 'የአስቸኳይነት ደረጃ')}
-                          </label>
-                          <div className="grid grid-cols-3 gap-2">
-                            {(['Routine', 'Urgent', 'Emergency'] as TriagePriority[]).map(prio => {
-                              const active = assignPriority === prio;
-                              const activeStyle =
-                                prio === 'Emergency'
-                                  ? 'bg-rose-600 border-rose-600 text-white shadow-sm'
-                                  : prio === 'Urgent'
-                                  ? 'bg-amber-500 border-amber-500 text-white shadow-sm'
-                                  : 'bg-emerald-600 border-emerald-600 text-white shadow-sm';
-                              return (
-                                <button
-                                  key={prio}
-                                  type="button"
-                                  onClick={() => setAssignPriority(prio)}
-                                  className={`py-2.5 px-2 rounded-xl border text-xs font-black transition-all cursor-pointer ${
-                                    active
-                                      ? activeStyle
-                                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-                                  }`}
-                                >
-                                  {prio}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-[11px] font-bold uppercase text-slate-500 mb-2">
-                            {tr('Case Workflow Status', 'Marxaladda Kiiska', 'حالة مسار الملف', 'የሪፈራል ሂደት ሁኔታ')}
-                          </label>
-                          <select
-                            value={assignStatus}
-                            onChange={e => setAssignStatus(e.target.value as CaseStatus)}
-                            className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold"
-                          >
-                            {CASE_STATUSES.map(st => (
-                              <option key={st} value={st}>{st}</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Step 2: Primary Specialist Doctor Matching */}
-                    <div className="p-5 rounded-2xl bg-blue-50/40 dark:bg-blue-950/15 border border-blue-200/80 dark:border-blue-900/40 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-xs font-black uppercase tracking-wider text-blue-700 dark:text-blue-400 flex items-center gap-2">
-                          <Stethoscope size={16} />
-                          <span>{tr('2. Specialist Doctor Assignment', '2. U-qoondeynta Dhakhtarka Takhasuska Ah', '2. تعيين الطبيب الاستشاري', '2. የስፔሻሊስት ሐኪም ምደባ')}</span>
-                        </h3>
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300">
-                          {tr('Required:', 'Baahida:', 'المطلوب:', 'የሚፈለግ:')} {requiredSpec}
-                        </span>
-                      </div>
-
-                      <select
-                        value={assignDoctorId}
-                        onChange={e => {
-                          const docId = e.target.value;
-                          setAssignDoctorId(docId);
-                          const matched = doctors.find(d => d.id === docId);
-                          if (matched?.hospitalAffiliation) {
-                            setAssignHospital(`${matched.hospitalAffiliation}${matched.country ? `, ${matched.country}` : ''}`);
-                          }
-                        }}
-                        className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-blue-200 dark:border-blue-900/60 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold"
-                      >
-                        <option value="">{isSo ? '-- Dooro Dhakhtar Takhasus Ah --' : '-- Select Primary Specialist Doctor --'}</option>
-                        {sortedDoctors.map(doc => {
-                          const matches = (doc.specialty || '').toLowerCase() === requiredSpec.toLowerCase();
-                          return (
-                            <option key={doc.id} value={doc.id}>
-                              {matches ? '★ ' : ''}{getDocName(doc)} — {doc.specialty} ({doc.hospitalAffiliation})
-                            </option>
-                          );
-                        })}
-                      </select>
-
-                      {chosenDoctor && (
-                        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-blue-200/70 dark:border-blue-800/50 flex flex-wrap items-center justify-between gap-3 text-xs">
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-                              <span>{getDocName(chosenDoctor)}</span>
-                              {isDoctorSpecialtyMatch && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
-                                  <CheckCircle2 size={11} />
-                                  <span>{tr('Specialty Match', 'Takhasus Ku Habboon', 'تطابق التخصص', 'ተስማሚ ስፔሻሊቲ')}</span>
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-slate-500 dark:text-slate-400">
-                              {chosenDoctor.specialty} • {chosenDoctor.hospitalAffiliation} ({chosenDoctor.country})
-                            </div>
-                          </div>
-                          <div className="font-mono text-[11px] text-slate-500 shrink-0">
-                            {isSo ? 'Rukhsadda:' : 'Lic:'} {chosenDoctor.licenseNumber}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Step 3: Certified Medical Interpreter Matching */}
-                    <div className="p-5 rounded-2xl bg-purple-50/40 dark:bg-purple-950/15 border border-purple-200/80 dark:border-purple-900/40 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-xs font-black uppercase tracking-wider text-purple-700 dark:text-purple-400 flex items-center gap-2">
-                          <Languages size={16} />
-                          <span>{tr('3. Certified Medical Interpreter Assignment', '3. U-qoondeynta Turjubaanka Caafimaadka', '3. تعيين المترجم الطبي المعتمد', '3. የህክምና ተርጓሚ ምደባ')}</span>
-                        </h3>
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300">
-                          {tr('Pair:', 'Luuqadda:', 'زوج اللغة:', 'የቋንቋ ጥንድ:')} {requiredLangPair}
-                        </span>
-                      </div>
-
-                      <select
-                        value={assignTranslatorId}
-                        onChange={e => setAssignTranslatorId(e.target.value)}
-                        className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-purple-200 dark:border-purple-900/60 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold"
-                      >
-                        <option value="">{isSo ? '-- Dooro Turjubaan Caafimaad --' : '-- Select Certified Medical Interpreter --'}</option>
-                        {sortedTranslators.map(trPerson => {
-                          const matches = (trPerson.languagePairs || []).some(
-                            lp => lp.toLowerCase() === requiredLangPair.toLowerCase()
-                          );
-                          return (
-                            <option key={trPerson.id} value={trPerson.id}>
-                              {matches ? '★ ' : ''}{getTransName(trPerson)} ({trPerson.languagePairs.join(', ')})
-                            </option>
-                          );
-                        })}
-                      </select>
-
-                      {chosenTranslator && (
-                        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-purple-200/70 dark:border-purple-800/50 flex flex-wrap items-center justify-between gap-3 text-xs">
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-                              <span>{getTransName(chosenTranslator)}</span>
-                              {isTranslatorLangMatch && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
-                                  <CheckCircle2 size={11} />
-                                  <span>{tr('Language Match', 'Luuqad Ku Habboon', 'تطابق اللغة', 'ተስማሚ ቋንቋ')}</span>
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-slate-500 dark:text-slate-400">
-                              {chosenTranslator.languagePairs.join(', ')} • {chosenTranslator.certificationLevel || 'Certified CMI'}
-                            </div>
-                          </div>
-                          <div className="font-mono text-[11px] text-slate-500 shrink-0">
-                            {chosenTranslator.phone}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Step 4: Destination Hospital & Triage Coordinator Notes */}
-                    <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-4">
-                      <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-2">
-                        <Building2 size={16} className="text-indigo-600 dark:text-indigo-400" />
-                        <span>{tr('4. Destination Referral Hospital & Handoff Notes', '4. Cisbitaalka Loo Dirayo & Qoraalka Kala-soocidda', '4. المستشفى المحال إليه وملاحظات الفرز', '4. የሪፈራል ሆስፒታል እና ማስታወሻ')}</span>
-                      </h3>
-
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1.5">
-                          {tr('Destination Referral Hospital / Country', 'Cisbitaalka & Dalka Loo Dirayo', 'المستشفى المحال إليه', 'የሪፈራል ሆስፒታል / ሀገር')}
-                        </label>
-                        <input
-                          type="text"
-                          value={assignHospital}
-                          onChange={e => setAssignHospital(e.target.value)}
-                          placeholder="e.g., Acibadem Maslak Hospital, Istanbul"
-                          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-medium"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1.5">
-                          {tr('Triage Coordinator Instructions (Optional)', 'Tilmaamaha Saraakiisha Kala-soocidda (Ikhtiyaari)', 'ملاحظات منسق الفرز الطبي', 'የልየታ አስተባባሪ መመሪያ (አማራጭ)')}
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={triageNotes}
-                          onChange={e => setTriageNotes(e.target.value)}
-                          placeholder={
-                            isSo
-                              ? 'Ku qor tilmaamo gaar ah oo ku saabsan turjumaadda, diyaarinta safarka, ama mudnaanta dhakhtarka...'
-                              : 'Add special handoff notes for the specialist doctor or medical interpreter...'
-                          }
-                          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                        />
-                      </div>
-                    </div>
-                  </div>
+                  </aside>
                 </div>
 
-                {/* Page Footer Action Bar */}
-                <div className="pt-5 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                {/* Clean Responsive Footer Bar */}
+                <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <ShieldCheck size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>
                       {tr(
-                        'All assignments are logged in the immutable clinical audit trail.',
-                        'Dhammaan qoondeynta waxaa si toos ah loogu diiwaan-geliyaa nidaamka dabagalka (Audit Trail).',
-                        'يتم توثيق كافة التعيينات في سجل التدقيق الطبي.',
-                        'ሁሉም ምደባዎች በክሊኒካዊ ኦዲት መዝገብ ይመዘገባሉ።'
+                        'Changes are recorded automatically in the clinical audit trail.',
+                        'Isbeddelada waxaa si toos ah loogu kaydiyaa diiwaanka dabagalka.',
+                        'يتم توثيق التغييرات تلقائياً في سجل التدقيق.',
+                        'ለውጦች በክሊኒካዊ ኦዲት መዝገብ ይመዘገባሉ።'
                       )}
                     </span>
                   </div>
@@ -5674,16 +5957,16 @@ export const Patients: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setTriagePatient(null)}
-                      className="px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                      className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                     >
                       {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
                     </button>
                     <button
                       type="submit"
-                      className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all cursor-pointer"
+                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <CheckCircle2 size={15} />
-                      <span>{tr('Confirm Assignment & Save Stage', 'Xaqiiji Qoondeynta & Kaydi', 'تأكيد التعيين وحفظ المرحلة', 'ምደባን አረጋግጥ እና አስቀምጥ')}</span>
+                      <span>{tr('Confirm & Save Assignment', 'Xaqiiji & Kaydi Qoondeynta', 'تأكيد وحفظ التعيين', 'ምደባን አረጋግጥ እና አስቀምጥ')}</span>
                     </button>
                   </div>
                 </div>
