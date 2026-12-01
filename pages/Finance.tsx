@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useData } from '../services/dataService';
 import { HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
@@ -126,6 +126,8 @@ export const Finance = () => {
   const [activeView, setActiveView] = useState<FinanceTab>(allowedTabs[0] || 'Overview');
   
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const categoryDropdownRef = useRef<HTMLDivElement>(null);
   const [viewingTransaction, setViewingTransaction] = useState<Transaction | null>(null);
   const [copiedTxId, setCopiedTxId] = useState<string | null>(null);
   const [txFormError, setTxFormError] = useState<string | null>(null);
@@ -238,15 +240,29 @@ export const Finance = () => {
   const [formData, setFormData] = useState<Partial<Transaction>>(initialFormData);
 
   const closePaymentModal = () => {
+    setIsCategoryDropdownOpen(false);
     setIsModalOpen(false);
     setTxFormError(null);
   };
 
   useEffect(() => {
+    if (!isCategoryDropdownOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (categoryDropdownRef.current && !categoryDropdownRef.current.contains(e.target as Node)) {
+        setIsCategoryDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isCategoryDropdownOpen]);
+
+  useEffect(() => {
     if (!isModalOpen && !viewingTransaction && !isClosingModalOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (viewingTransaction) {
+        if (isCategoryDropdownOpen) {
+          setIsCategoryDropdownOpen(false);
+        } else if (viewingTransaction) {
           setViewingTransaction(null);
         } else if (isModalOpen) {
           closePaymentModal();
@@ -257,7 +273,7 @@ export const Finance = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isModalOpen, viewingTransaction, isClosingModalOpen]);
+  }, [isModalOpen, isCategoryDropdownOpen, viewingTransaction, isClosingModalOpen]);
 
   // Auto-Update Category when Type changes (only if current category doesn't belong to the new type)
   useEffect(() => {
@@ -3652,6 +3668,7 @@ export const Finance = () => {
                               type="button"
                               onClick={() => {
                                 setTxFormError(null);
+                                setIsCategoryDropdownOpen(false);
                                 if (typeKey === 'Income') {
                                   const firstCat = activeIncomeCategories[0];
                                   const catAmt = firstCat ? Math.max(0, Number(firstCat.defaultAmount) || 0) : 0;
@@ -3682,7 +3699,7 @@ export const Finance = () => {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div>
+                      <div ref={categoryDropdownRef} className="relative">
                         <div className="flex items-center justify-between gap-2 mb-1.5">
                           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
                             {t('categoryLabel')} *
@@ -3713,10 +3730,11 @@ export const Finance = () => {
                             </div>
                           )}
                         </div>
-                        <select
-                          value={formData.category || ''}
-                          onChange={e => {
-                            const newCategory = e.target.value;
+
+                        {(() => {
+                          const sym = financeSettings.currencySymbol || '$';
+                          const symPrefix = sym.length > 1 ? `${sym} ` : sym;
+                          const handleSelectCategory = (newCategory: string) => {
                             if (txType === 'Income') {
                               const matchedCat =
                                 activeIncomeCategories.find(c => c.name === newCategory) ||
@@ -3742,33 +3760,137 @@ export const Finance = () => {
                             } else {
                               setFormData(prev => ({ ...prev, category: newCategory }));
                             }
-                          }}
-                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        >
-                          {txType === 'Income' ? (
+                            setIsCategoryDropdownOpen(false);
+                          };
+
+                          const dropdownOptions =
+                            txType === 'Income'
+                              ? [
+                                  ...activeIncomeCategories.map(cat => ({
+                                    id: cat.id,
+                                    value: cat.name,
+                                    label: getCategoryLabel(cat.name),
+                                    defaultAmount: Number(cat.defaultAmount) || 0
+                                  })),
+                                  ...(formData.category && !activeIncomeCategories.some(c => c.name === formData.category)
+                                    ? [{
+                                        id: 'cat-current-fallback',
+                                        value: formData.category,
+                                        label: getCategoryLabel(formData.category),
+                                        defaultAmount: 0
+                                      }]
+                                    : [])
+                                ]
+                              : (CATEGORY_MAP[txType] || []).map(cat => ({
+                                  id: cat.value,
+                                  value: cat.value,
+                                  label: getCategoryLabel(cat.value),
+                                  defaultAmount: 0
+                                }));
+
+                          const selectedOption = dropdownOptions.find(opt => opt.value === formData.category);
+
+                          return (
                             <>
-                              {activeIncomeCategories.map(cat => {
-                                const sym = financeSettings.currencySymbol || '$';
-                                const formattedAmt = `${sym.length > 1 ? `${sym} ` : sym}${Number(cat.defaultAmount).toLocaleString()}`;
-                                return (
-                                  <option key={cat.id} value={cat.name}>
-                                    {getCategoryLabel(cat.name)}
-                                    {Number(cat.defaultAmount) > 0 ? ` — ${formattedAmt}` : ''}
-                                  </option>
-                                );
-                              })}
-                              {formData.category && !activeIncomeCategories.some(c => c.name === formData.category) && (
-                                <option value={formData.category}>{getCategoryLabel(formData.category)}</option>
+                              <button
+                                type="button"
+                                aria-haspopup="listbox"
+                                aria-expanded={isCategoryDropdownOpen}
+                                onClick={() => setIsCategoryDropdownOpen(prev => !prev)}
+                                className={`w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                                  isCategoryDropdownOpen
+                                    ? 'border-indigo-500 ring-2 ring-indigo-500/20 bg-white dark:bg-slate-800 text-slate-900 dark:text-white'
+                                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white hover:border-slate-300 dark:hover:border-slate-600'
+                                }`}
+                              >
+                                <span className="truncate font-medium">
+                                  {selectedOption
+                                    ? selectedOption.label
+                                    : getCategoryLabel(formData.category || '') || tr('Select category...', 'Dooro qaybta...', 'اختر الفئة...', 'ምድብ ይምረጡ...')}
+                                </span>
+                                <span className="flex items-center gap-2 shrink-0">
+                                  {txType === 'Income' && selectedOption && selectedOption.defaultAmount > 0 && (
+                                    <span dir="ltr" className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-mono font-bold tabular-nums">
+                                      {symPrefix}{selectedOption.defaultAmount.toLocaleString()}
+                                    </span>
+                                  )}
+                                  <ChevronDown
+                                    size={16}
+                                    className={`text-slate-400 transition-transform duration-200 ${isCategoryDropdownOpen ? 'rotate-180 text-indigo-500' : ''}`}
+                                  />
+                                </span>
+                              </button>
+
+                              {isCategoryDropdownOpen && (
+                                <div
+                                  role="listbox"
+                                  className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150"
+                                >
+                                  <div className="px-3.5 py-2 bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    <span>
+                                      {txType === 'Income'
+                                        ? tr('Select Income Category', 'Dooro Nooca Dakhliga', 'اختر فئة الدخل', 'የገቢ ምድብ ይምረጡ')
+                                        : tr('Select Category', 'Dooro Qaybta', 'اختر الفئة', 'ምድብ ይምረጡ')}
+                                    </span>
+                                    <span className="font-mono">{dropdownOptions.length}</span>
+                                  </div>
+
+                                  <div className="max-h-60 overflow-y-auto p-1.5 space-y-1">
+                                    {dropdownOptions.map(opt => {
+                                      const isSelected = opt.value === formData.category;
+                                      return (
+                                        <button
+                                          key={opt.id}
+                                          type="button"
+                                          role="option"
+                                          aria-selected={isSelected}
+                                          onClick={() => handleSelectCategory(opt.value)}
+                                          className={`w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-2.5 transition-all cursor-pointer ${
+                                            isRTL ? 'text-right' : 'text-left'
+                                          } ${
+                                            isSelected
+                                              ? 'bg-indigo-600 text-white shadow-xs'
+                                              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                          }`}
+                                        >
+                                          <div className="flex items-center gap-2.5 min-w-0">
+                                            <span
+                                              className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${
+                                                isSelected
+                                                  ? 'bg-white/20 text-white'
+                                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+                                              }`}
+                                            >
+                                              {isSelected ? <Check size={12} /> : <Tag size={11} />}
+                                            </span>
+                                            <span className="text-xs font-semibold truncate">{opt.label}</span>
+                                          </div>
+
+                                          {txType === 'Income' && (
+                                            <span
+                                              dir="ltr"
+                                              className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold tabular-nums shrink-0 ${
+                                                isSelected
+                                                  ? 'bg-white/20 text-white'
+                                                  : opt.defaultAmount > 0
+                                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/50'
+                                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+                                              }`}
+                                            >
+                                              {opt.defaultAmount > 0
+                                                ? `${symPrefix}${opt.defaultAmount.toLocaleString()}`
+                                                : tr('Open', 'Furan', 'مفتوح', 'ክፍት')}
+                                            </span>
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
                               )}
                             </>
-                          ) : (
-                            CATEGORY_MAP[txType]?.map(cat => (
-                              <option key={cat.value} value={cat.value}>
-                                {getCategoryLabel(cat.value)}
-                              </option>
-                            ))
-                          )}
-                        </select>
+                          );
+                        })()}
                       </div>
 
                       <div>
