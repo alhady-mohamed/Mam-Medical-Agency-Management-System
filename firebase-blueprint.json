@@ -114,7 +114,9 @@
       "description": "HR personnel directory record including role, compensation, legal credentials, and uploaded documents",
       "type": "object",
       "properties": {
+        "title": { "type": "string", "maxLength": 40 },
         "firstName": { "type": "string", "maxLength": 100 },
+        "middleName": { "type": "string", "maxLength": 100 },
         "lastName": { "type": "string", "maxLength": 100 },
         "email": { "type": "string", "maxLength": 150 },
         "subject": { "type": "string", "maxLength": 150 },

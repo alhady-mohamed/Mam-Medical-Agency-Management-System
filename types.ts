@@ -578,7 +578,9 @@ export interface EmployeeDocument {
 
 export interface Instructor {
   id: string;
+  title?: string;
   firstName: string;
+  middleName?: string;
   lastName: string;
   email: string;
   subject: string;

@@ -243,12 +243,15 @@ export const HR = () => {
     }
   };
 
-  const getEmployeeDisplayName = (emp?: { firstName: string; lastName: string } | null) => {
+  const STAFF_TITLE_OPTIONS = ['Dr.', 'Prof.', 'Mr.', 'Mrs.', 'Ms.', 'Eng.', 'Nurse'];
+
+  const getEmployeeDisplayName = (emp?: { title?: string; firstName?: string; middleName?: string; lastName?: string } | null) => {
     if (!emp) return '';
-    const cleanFirst = (emp.firstName || '').replace(/^(Dr\.?|Prof\.?|أ\.د\.?|د\.?)\s*/i, '').trim();
+    const cleanTitle = (emp.title || '').trim();
+    const cleanFirst = (emp.firstName || '').trim();
+    const cleanMiddle = (emp.middleName || '').trim();
     const cleanLast = (emp.lastName || '').trim();
-    const prefix = isRTL ? 'د. ' : 'Dr. ';
-    return `${prefix}${cleanFirst} ${cleanLast}`.trim();
+    return [cleanTitle, cleanFirst, cleanMiddle, cleanLast].filter(Boolean).join(' ');
   };
   
   // Employee Filter State
@@ -340,7 +343,9 @@ export const HR = () => {
   const staffAvatarInputRef = useRef<HTMLInputElement | null>(null);
   const staffDocInputRef = useRef<HTMLInputElement | null>(null);
   const [staffFormData, setStaffFormData] = useState<Partial<Instructor>>({
+    title: '',
     firstName: '',
+    middleName: '',
     lastName: '',
     email: '',
     faculty: '',
@@ -451,7 +456,7 @@ export const HR = () => {
     return instructors.filter(i => {
       const matchesSelected = selectedEmployeeId === 'All' || i.id === selectedEmployeeId;
       const term = searchTerm.toLowerCase().trim();
-      const name = `${i.firstName} ${i.lastName}`.toLowerCase();
+      const name = [i.title, i.firstName, i.middleName, i.lastName].filter(Boolean).join(' ').toLowerCase();
       const email = (i.email || '').toLowerCase();
       const subject = (i.subject || '').toLowerCase();
       const phone = (i.phone || '').toLowerCase();
@@ -888,7 +893,9 @@ export const HR = () => {
     setStaffAvatarUploadError(null);
     resetStaffDocDraft();
     setStaffFormData({
+      title: '',
       firstName: '',
+      middleName: '',
       lastName: '',
       email: '',
       faculty: '',
@@ -918,6 +925,8 @@ export const HR = () => {
     resetStaffDocDraft();
     setStaffFormData({
       ...inst,
+      title: inst.title || '',
+      middleName: inst.middleName || '',
       joinDate: inst.joinDate || new Date().toISOString().split('T')[0],
       avatarUrl: inst.avatarUrl || '',
       nationalIdOrPassport: inst.nationalIdOrPassport || '',
@@ -939,6 +948,10 @@ export const HR = () => {
     const cleanedDocs = staffFormData.documents || [];
     const payload: Partial<Instructor> = {
       ...staffFormData,
+      title: (staffFormData.title || '').trim(),
+      firstName: (staffFormData.firstName || '').trim(),
+      middleName: (staffFormData.middleName || '').trim(),
+      lastName: (staffFormData.lastName || '').trim(),
       avatarUrl: cleanedAvatarUrl,
       joinDate: staffFormData.joinDate || new Date().toISOString().split('T')[0],
       salary: Number(staffFormData.salary) || 0,
@@ -1003,7 +1016,9 @@ export const HR = () => {
     setStaffAvatarUploadError(null);
     resetStaffDocDraft();
     setStaffFormData({
+      title: '',
       firstName: '',
+      middleName: '',
       lastName: '',
       email: '',
       faculty: '',
@@ -1244,8 +1259,8 @@ export const HR = () => {
     let rows: any[][] = [];
     
     if (activeTab === 'Employees') {
-        headers = ['First Name', 'Last Name', 'Email', 'Role / Position', 'Salary', 'Status'];
-        rows = instructors.map(i => [i.firstName, i.lastName, i.email, i.subject, i.salary, i.status]);
+        headers = ['Title', 'First Name', 'Middle Name', 'Last Name', 'Email', 'Role / Position', 'Salary', 'Status'];
+        rows = instructors.map(i => [i.title || '', i.firstName, i.middleName || '', i.lastName, i.email, i.subject, i.salary, i.status]);
     } else if (activeTab === 'Attendance') {
         headers = ['Staff Name', 'Role', 'Date', 'Shift', 'Check-In', 'Check-Out', 'Duration', 'Status', 'Notes'];
         rows = filteredStaffAttendance.map(a => [
@@ -1298,7 +1313,7 @@ export const HR = () => {
 
     if (activeTab === 'Employees') {
         head = [[t('firstNameLabel') + ' & ' + t('lastNameLabel'), t('institutionalEmailLabel'), t('rolePositionLabel'), t('monthlySalaryLabel'), t('statusLabel')]];
-        body = instructors.map(i => [`${i.firstName} ${i.lastName}`, i.email, i.subject, `${currSym}${i.salary}`, getStatusLabel(i.status)]);
+        body = instructors.map(i => [getEmployeeDisplayName(i), i.email, i.subject, `${currSym}${i.salary}`, getStatusLabel(i.status)]);
     } else if (activeTab === 'Attendance') {
         head = [[tr('Staff Member', 'Shaqaalaha', 'الموظف', 'ሰራተኛ'), tr('Role', 'Xilka', 'الدور الوظيفي', 'የስራ ድርሻ'), t('colDate'), tr('Shift', 'Shift-ka', 'الوردية', 'ፈረቃ'), tr('Check-In', 'Soo-gelitaan', 'الحضور', 'መግቢያ'), tr('Check-Out', 'Bixitaan', 'الانصراف', 'መውጫ'), tr('Duration', 'Muddada', 'المدة', 'ቆይታ'), t('statusLabel')]];
         body = filteredStaffAttendance.map(a => [
@@ -4572,7 +4587,7 @@ export const HR = () => {
 
       {/* Add / Edit Employee Registry Modal (Portaled over Header & Sidebar) */}
       {isStaffModalOpen && typeof document !== 'undefined' && createPortal((() => {
-        const previewFullName = `${staffFormData.firstName || ''} ${staffFormData.lastName || ''}`.trim() || tr('New Employee', 'Shaqaale Cusub', 'موظف جديد', 'አዲስ ሰራተኛ');
+        const previewFullName = [staffFormData.title, staffFormData.firstName, staffFormData.middleName, staffFormData.lastName].filter(Boolean).join(' ').trim() || tr('New Employee', 'Shaqaale Cusub', 'موظف جديد', 'አዲስ ሰራተኛ');
         const previewAvatar = (staffFormData.avatarUrl || '').trim() || getInitialsAvatar(previewFullName);
         const roleLabel = staffFormData.subject?.trim() || tr('Clinical Role Pending', 'Xilka Lama Qorin', 'الدور الوظيفي قيد التحديد', 'የስራ ድርሻ አልተገለጸም');
 
@@ -4761,6 +4776,25 @@ export const HR = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Title (Optional)', 'Title (Ikhtiyaari)', 'اللقب (اختياري)', 'ማዕረግ (አማራጭ)')}
+                        </label>
+                        <select
+                          value={staffFormData.title || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, title: e.target.value }))}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                          <option value="">{tr('No Title (None)', 'Bila Title (Midna ha dooran)', 'بدون لقب', 'ያለ ማዕረግ')}</option>
+                          {STAFF_TITLE_OPTIONS.map(titleOpt => (
+                            <option key={titleOpt} value={titleOpt}>{titleOpt}</option>
+                          ))}
+                          {staffFormData.title && !STAFF_TITLE_OPTIONS.includes(staffFormData.title) && (
+                            <option value={staffFormData.title}>{staffFormData.title}</option>
+                          )}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
                           {t('firstNameLabel')} *
                         </label>
                         <input
@@ -4769,6 +4803,19 @@ export const HR = () => {
                           value={staffFormData.firstName || ''}
                           onChange={e => setStaffFormData(prev => ({ ...prev, firstName: e.target.value }))}
                           placeholder={tr('e.g., Amina', 'Tusaale: Amina', 'مثال: أمينة', 'ለምሳሌ፡ አሚና')}
+                          className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                          {tr('Middle Name (Optional)', 'Magaca Labaad (Ikhtiyaari)', 'الاسم الأوسط (اختياري)', 'የአባት ስም (አማራጭ)')}
+                        </label>
+                        <input
+                          type="text"
+                          value={staffFormData.middleName || ''}
+                          onChange={e => setStaffFormData(prev => ({ ...prev, middleName: e.target.value }))}
+                          placeholder={tr('e.g., Ali', 'Tusaale: Cali', 'مثال: علي', 'ለምሳሌ፡ አሊ')}
                           className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         />
                       </div>
@@ -5397,7 +5444,7 @@ export const HR = () => {
                       </span>
                     </div>
                     <h3 id="employee-dossier-modal-title" className="text-lg sm:text-xl font-bold text-white tracking-tight truncate mt-0.5">
-                      {viewingStaff.firstName} {viewingStaff.lastName}
+                      {getEmployeeDisplayName(viewingStaff)}
                     </h3>
                     <p className="text-xs text-slate-400 truncate mt-0.5">
                       {viewingStaff.subject}
@@ -5779,7 +5826,7 @@ export const HR = () => {
       {/* Leave Request Modal */}
       <Modal isOpen={isLeaveModalOpen} onClose={() => setIsLeaveModalOpen(false)} title={editingLeaveId ? t('updateLeaveRequestTitle') : t('newLeaveRequestTitle')}>
          <form onSubmit={handleLeaveSubmit} dir={isRTL ? 'rtl' : 'ltr'} className={`space-y-4 p-2 ${isRTL ? 'text-right' : 'text-left'}`}>
-            <Select label={t('colEmployee')} required value={leaveFormData.employeeId} onChange={e => setLeaveFormData({...leaveFormData, employeeId: e.target.value})} options={[{value:'', label: t('selectEmployeePrompt')}, ...instructors.map(i => ({value: i.id, label: `${i.firstName} ${i.lastName}`}))]} />
+            <Select label={t('colEmployee')} required value={leaveFormData.employeeId} onChange={e => setLeaveFormData({...leaveFormData, employeeId: e.target.value})} options={[{value:'', label: t('selectEmployeePrompt')}, ...instructors.map(i => ({value: i.id, label: getEmployeeDisplayName(i)}))]} />
             <div className="grid grid-cols-2 gap-4">
                <Select label={t('leaveTypeLabel')} value={leaveFormData.type} onChange={e => setLeaveFormData({...leaveFormData, type: e.target.value as any})} options={['Annual', 'Sick', 'Casual', 'Maternity', 'Study', 'Unpaid'].map(t => ({value: t, label: getLeaveTypeLabel(t)}))} />
                <Input label={t('colStatus')} disabled value={getStatusLabel('Pending')} />
