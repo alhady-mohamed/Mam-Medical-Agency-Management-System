@@ -4674,8 +4674,12 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     [rawDoctors]
   );
   useEffect(() => {
-    if (!doctorsLoaded) return;
     const legacyIds = new Set(['doc-1', 'doc-2', 'doc-3', 'doc-4']);
+    const cached = readExistingLocalCacheArray<MedicalDoctor>('doctors');
+    if (cached && cached.some(d => legacyIds.has(d.id))) {
+      setCachedData('doctors', cached.filter(d => !legacyIds.has(d.id)));
+    }
+    if (!doctorsLoaded) return;
     rawDoctors.forEach(d => {
       if (legacyIds.has(d.id) && !purgedLegacyDoctorsRef.current.has(d.id)) {
         purgedLegacyDoctorsRef.current.add(d.id);
@@ -4685,7 +4689,26 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [doctorsLoaded, rawDoctors]);
   const { data: hospitals, add: addhospitalsDb, update: updatehospitalsDb, remove: removehospitalsDb, isLoaded: hospitalsLoaded } = useFirestoreSync<Hospital>('hospitals', INITIAL_HOSPITALS, true);
   const { data: translators, add: addtranslatorsDb, update: updatetranslatorsDb, remove: removetranslatorsDb, isLoaded: translatorsLoaded } = useFirestoreSync<MedicalTranslator>('translators', INITIAL_TRANSLATORS, true);
-  const { data: appointments, add: addappointmentsDb, update: updateappointmentsDb, remove: removeappointmentsDb, isLoaded: appointmentsLoaded } = useFirestoreSync<Appointment>('appointments', INITIAL_APPOINTMENTS, true);
+  const { data: rawAppointments, add: addappointmentsDb, update: updateappointmentsDb, remove: removeappointmentsDb, isLoaded: appointmentsLoaded } = useFirestoreSync<Appointment>('appointments', INITIAL_APPOINTMENTS, true);
+  const purgedLegacyAppointmentsRef = useRef<Set<string>>(new Set());
+  const appointments = useMemo(
+    () => rawAppointments.filter(a => a.id !== 'apt-1' && a.id !== 'apt-2' && a.id !== 'apt-3'),
+    [rawAppointments]
+  );
+  useEffect(() => {
+    const legacyIds = new Set(['apt-1', 'apt-2', 'apt-3']);
+    const cached = readExistingLocalCacheArray<Appointment>('appointments');
+    if (cached && cached.some(a => legacyIds.has(a.id))) {
+      setCachedData('appointments', cached.filter(a => !legacyIds.has(a.id)));
+    }
+    if (!appointmentsLoaded) return;
+    rawAppointments.forEach(a => {
+      if (legacyIds.has(a.id) && !purgedLegacyAppointmentsRef.current.has(a.id)) {
+        purgedLegacyAppointmentsRef.current.add(a.id);
+        removeappointmentsDb(a.id);
+      }
+    });
+  }, [appointmentsLoaded, rawAppointments]);
   const { data: diagnosticReports, add: adddiagnosticReportsDb, update: updatediagnosticReportsDb, remove: removediagnosticReportsDb, isLoaded: diagnosticsLoaded } = useFirestoreSync<DiagnosticReport>('diagnosticReports', INITIAL_DIAGNOSTIC_REPORTS, true);
 
   const { data: students, add: addstudentsDb, update: updatestudentsDb, remove: removestudentsDb, setData: setStudents, isLoaded: studentsLoaded } = useFirestoreSync<Student>('students', INITIAL_STUDENTS, false, true);
