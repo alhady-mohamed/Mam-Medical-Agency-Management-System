@@ -24,7 +24,10 @@ import {
   Play,
   Square,
   Languages,
-  Lock
+  Lock,
+  Sun,
+  Moon,
+  Monitor
 } from 'lucide-react';
 import { DataProvider, useData } from './services/dataService';
 import { getInitialsAvatar } from './constants';
@@ -66,7 +69,7 @@ type View =
 const LayoutContent = () => {
   const { 
     userProfile, isAuthenticated, logout, canAccessPage, canAccessTab, canPerformAction,
-    notifications, currentUser, t, theme, isLandingPageEnabled, 
+    notifications, currentUser, t, theme, setThemeMode, isLandingPageEnabled, 
     universityInfo, addNotification, logAction,
     patients, hospitals, translators, appointments,
     transactions, accountingPeriods, instructors, leaveRequests, jobVacancies, staffAttendance,
@@ -1391,6 +1394,58 @@ const LayoutContent = () => {
                         </div>
                       );
                     })()}
+
+                    {/* Mobile-Only Quick Theme Switcher Line */}
+                    <div className="sm:hidden flex items-center justify-between gap-2 px-3 py-2 border-b border-gray-100 dark:border-slate-700/80 bg-white dark:bg-slate-800/95">
+                      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 truncate">
+                        {theme.language === 'so' ? 'Muuqaalka' : theme.language === 'ar' ? 'المظهر' : theme.language === 'am' ? 'ገጽታ' : 'Theme'}
+                      </span>
+                      <div
+                        role="group"
+                        aria-label={t('themeModeLabel') || 'Theme Mode'}
+                        className="inline-flex items-center p-0.5 gap-0.5 rounded-lg bg-slate-100 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/80 shrink-0"
+                      >
+                        {([
+                          {
+                            mode: 'light' as const,
+                            label: theme.language === 'so' ? 'Maalin' : theme.language === 'ar' ? 'نهار' : theme.language === 'am' ? 'ቀን' : 'Light',
+                            icon: Sun,
+                            activeIconClass: 'text-amber-500'
+                          },
+                          {
+                            mode: 'dark' as const,
+                            label: theme.language === 'so' ? 'Habeen' : theme.language === 'ar' ? 'ليل' : theme.language === 'am' ? 'ማታ' : 'Dark',
+                            icon: Moon,
+                            activeIconClass: 'text-indigo-400'
+                          },
+                          {
+                            mode: 'system' as const,
+                            label: theme.language === 'so' ? 'Auto' : theme.language === 'ar' ? 'تلقائي' : theme.language === 'am' ? 'ራስ' : 'Auto',
+                            icon: Monitor,
+                            activeIconClass: 'text-sky-500'
+                          }
+                        ]).map(opt => {
+                          const Icon = opt.icon;
+                          const isActive = (theme.mode || 'system') === opt.mode;
+                          return (
+                            <button
+                              key={opt.mode}
+                              type="button"
+                              onClick={() => setThemeMode(opt.mode)}
+                              aria-pressed={isActive}
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                                isActive
+                                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
+                                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                              }`}
+                            >
+                              <Icon size={11} className={isActive ? opt.activeIconClass : 'text-current'} />
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
                     {/* Navigation Quick Links */}
                     <div className="p-1.5 space-y-0.5">
