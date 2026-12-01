@@ -118,6 +118,8 @@ export const Hospitals: React.FC = () => {
     updateHospital,
     deletionRequests,
     addDoctor,
+    updateDoctor,
+    deleteDoctor,
     canAccessTab,
     getTabPermissions,
     theme,
@@ -193,6 +195,26 @@ export const Hospitals: React.FC = () => {
     languages: 'English, Somali',
     availability: 'Mon - Fri · 09:00 - 17:00',
     consultationFee: 160
+  });
+
+  // View / Edit / Delete Doctor inside Profile
+  type HospitalDoctorItem = HospitalDoctorRosterItem & { isGlobalRegistry?: boolean };
+  const [viewingHospitalDoctor, setViewingHospitalDoctor] = useState<HospitalDoctorItem | null>(null);
+  const [editingHospitalDoctor, setEditingHospitalDoctor] = useState<HospitalDoctorItem | null>(null);
+  const [deletingHospitalDoctor, setDeletingHospitalDoctor] = useState<HospitalDoctorItem | null>(null);
+  const [editDocForm, setEditDocForm] = useState({
+    title: '',
+    firstName: '',
+    lastName: '',
+    specialty: '',
+    department: '',
+    licenseNumber: '',
+    phone: '',
+    email: '',
+    languages: '',
+    availability: '',
+    consultationFee: 160,
+    status: 'Active' as 'Active' | 'In Surgery / Busy' | 'On Leave'
   });
 
   // Create / Edit Hospital Popup Modal State
@@ -310,10 +332,16 @@ export const Hospitals: React.FC = () => {
   );
 
   useEffect(() => {
-    if (!viewingHospitalId && !isHospitalFormOpen) return;
+    if (!viewingHospitalId && !isHospitalFormOpen && !viewingHospitalDoctor && !editingHospitalDoctor && !deletingHospitalDoctor) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isHospitalFormOpen) {
+        if (deletingHospitalDoctor) {
+          setDeletingHospitalDoctor(null);
+        } else if (editingHospitalDoctor) {
+          setEditingHospitalDoctor(null);
+        } else if (viewingHospitalDoctor) {
+          setViewingHospitalDoctor(null);
+        } else if (isHospitalFormOpen) {
           setIsHospitalFormOpen(false);
           setEditingHospital(null);
           setLogoUploadError(null);
@@ -324,7 +352,7 @@ export const Hospitals: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [viewingHospitalId, isHospitalFormOpen]);
+  }, [viewingHospitalId, isHospitalFormOpen, viewingHospitalDoctor, editingHospitalDoctor, deletingHospitalDoctor]);
 
   const uniqueCountries = useMemo(() => {
     const set = new Set(hospitals.map(h => h.country).filter(Boolean));
@@ -380,6 +408,9 @@ export const Hospitals: React.FC = () => {
     setProfileTab(initialProfileTab);
     setShowAddDeptForm(false);
     setShowAddDocForm(false);
+    setViewingHospitalDoctor(null);
+    setEditingHospitalDoctor(null);
+    setDeletingHospitalDoctor(null);
   };
 
   const closeHospitalFormModal = () => {
@@ -668,6 +699,153 @@ export const Hospitals: React.FC = () => {
       title: isSo ? 'Dhakhtar Waa Lagu Daray Cisbitaalka' : 'Specialist Assigned to Hospital',
       message: `${fullName} (${newDoctor.specialty}) added to ${viewingHospital.name}.`,
       type: 'success'
+    });
+  };
+
+  const openEditHospitalDoctor = (docItem: HospitalDoctorItem) => {
+    const existingGlobal = doctors.find(d => d.id === docItem.id);
+    if (existingGlobal) {
+      setEditDocForm({
+        title: existingGlobal.title || '',
+        firstName: existingGlobal.firstName || '',
+        lastName: existingGlobal.lastName || '',
+        specialty: existingGlobal.specialty || '',
+        department: existingGlobal.department || '',
+        licenseNumber: existingGlobal.licenseNumber || '',
+        phone: existingGlobal.phone || '',
+        email: existingGlobal.email || '',
+        languages: (existingGlobal.languages || []).join(', '),
+        availability: existingGlobal.availability || '',
+        consultationFee: Number(existingGlobal.consultationFee) || 0,
+        status: (existingGlobal.status === 'On Leave' || existingGlobal.status === 'In Surgery / Busy') ? existingGlobal.status : 'Active'
+      });
+    } else {
+      const trimmed = (docItem.fullName || '').trim();
+      const titleMatch = trimmed.match(/^(Prof\.?\s*Dr\.?|Dr\.?|Prof\.?|Mr\.?|Mrs\.?|Ms\.?|Eng\.?)\s+(.+)$/i);
+      const parsedTitle = titleMatch ? titleMatch[1].trim() : '';
+      const nameBody = titleMatch ? titleMatch[2].trim() : trimmed;
+      const parts = nameBody.split(/\s+/).filter(Boolean);
+      setEditDocForm({
+        title: parsedTitle,
+        firstName: parts[0] || '',
+        lastName: parts.slice(1).join(' '),
+        specialty: docItem.specialty || '',
+        department: docItem.department || '',
+        licenseNumber: docItem.licenseNumber || '',
+        phone: docItem.phone || '',
+        email: docItem.email || '',
+        languages: (docItem.languages || []).join(', '),
+        availability: docItem.availability || '',
+        consultationFee: Number(docItem.consultationFee) || 0,
+        status: (docItem.status === 'On Leave' || docItem.status === 'In Surgery / Busy') ? docItem.status : 'Active'
+      });
+    }
+    setEditingHospitalDoctor(docItem);
+  };
+
+  const handleSaveEditHospitalDoctor = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!viewingHospital || !editingHospitalDoctor || !editDocForm.firstName.trim() || !editDocForm.specialty.trim()) return;
+
+    const cleanTitle = editDocForm.title.trim();
+    const cleanFirst = editDocForm.firstName.trim();
+    const cleanLast = editDocForm.lastName.trim();
+    const fullName = [cleanTitle, cleanFirst, cleanLast].filter(Boolean).join(' ');
+    const languagesArr = editDocForm.languages.split(',').map(s => s.trim()).filter(Boolean);
+    const cleanSpec = editDocForm.specialty.trim();
+    const cleanDept = editDocForm.department.trim() || cleanSpec;
+    const cleanFee = Number(editDocForm.consultationFee) || 0;
+
+    const existingGlobal = doctors.find(d => d.id === editingHospitalDoctor.id);
+    if (existingGlobal) {
+      updateDoctor({
+        ...existingGlobal,
+        title: cleanTitle,
+        firstName: cleanFirst,
+        lastName: cleanLast,
+        fullName,
+        specialty: cleanSpec,
+        department: cleanDept,
+        licenseNumber: editDocForm.licenseNumber.trim(),
+        phone: editDocForm.phone.trim(),
+        email: editDocForm.email.trim(),
+        languages: languagesArr,
+        availability: editDocForm.availability.trim(),
+        consultationFee: cleanFee,
+        status: editDocForm.status
+      });
+    }
+
+    const updatedRosterItem: HospitalDoctorRosterItem = {
+      id: editingHospitalDoctor.id,
+      fullName,
+      specialty: cleanSpec,
+      department: cleanDept,
+      phone: editDocForm.phone.trim(),
+      email: editDocForm.email.trim(),
+      licenseNumber: editDocForm.licenseNumber.trim(),
+      languages: languagesArr,
+      availability: editDocForm.availability.trim(),
+      consultationFee: cleanFee,
+      status: editDocForm.status
+    };
+
+    const existingAffiliated = viewingHospital.affiliatedDoctors || [];
+    const hasEmbeddedMatch = existingAffiliated.some(
+      d => d.id === editingHospitalDoctor.id || d.fullName.toLowerCase() === editingHospitalDoctor.fullName.toLowerCase()
+    );
+    if (hasEmbeddedMatch || !existingGlobal) {
+      const nextAffiliated = hasEmbeddedMatch
+        ? existingAffiliated.map(d =>
+            d.id === editingHospitalDoctor.id || d.fullName.toLowerCase() === editingHospitalDoctor.fullName.toLowerCase()
+              ? updatedRosterItem
+              : d
+          )
+        : [...existingAffiliated, updatedRosterItem];
+      updateHospital({
+        ...viewingHospital,
+        affiliatedDoctors: nextAffiliated
+      });
+    }
+
+    if (viewingHospitalDoctor && viewingHospitalDoctor.id === editingHospitalDoctor.id) {
+      setViewingHospitalDoctor({ ...updatedRosterItem, isGlobalRegistry: editingHospitalDoctor.isGlobalRegistry });
+    }
+    setEditingHospitalDoctor(null);
+    addNotification({
+      title: tr('Doctor Updated', 'Xogta Dhakhtarka Waa La Cusboonaysiiyay', 'تم تحديث بيانات الطبيب', 'የሐኪሙ መረጃ ተዘምኗል'),
+      message: `${fullName} (${cleanSpec})`,
+      type: 'success'
+    });
+  };
+
+  const handleConfirmDeleteHospitalDoctor = () => {
+    if (!viewingHospital || !deletingHospitalDoctor) return;
+    const target = deletingHospitalDoctor;
+
+    if (target.isGlobalRegistry || doctors.some(d => d.id === target.id)) {
+      deleteDoctor(target.id);
+    }
+
+    const existingAffiliated = viewingHospital.affiliatedDoctors || [];
+    const filteredAffiliated = existingAffiliated.filter(
+      d => d.id !== target.id && d.fullName.toLowerCase() !== target.fullName.toLowerCase()
+    );
+    if (filteredAffiliated.length !== existingAffiliated.length) {
+      updateHospital({
+        ...viewingHospital,
+        affiliatedDoctors: filteredAffiliated
+      });
+    }
+
+    if (viewingHospitalDoctor && viewingHospitalDoctor.id === target.id) {
+      setViewingHospitalDoctor(null);
+    }
+    setDeletingHospitalDoctor(null);
+    addNotification({
+      title: tr('Doctor Removed', 'Dhakhtarka Waa La Saaray', 'تمت إزالة الطبيب', 'ሐኪሙ ተሰርዟል'),
+      message: `${target.fullName} — ${viewingHospital.name}`,
+      type: 'info'
     });
   };
 
@@ -2607,6 +2785,40 @@ export const Hospitals: React.FC = () => {
                                   </div>
                                 )}
                               </div>
+
+                              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingHospitalDoctor(doc)}
+                                  title={tr('View Doctor Details', 'Eeg Xogta Dhakhtarka', 'عرض تفاصيل الطبيب', 'የሐኪሙን ዝርዝር ይመልከቱ')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-600/10 text-sky-600 hover:bg-sky-600 hover:text-white dark:bg-sky-500/15 dark:text-sky-400 dark:hover:bg-sky-600 dark:hover:text-white transition-colors cursor-pointer"
+                                >
+                                  <Eye size={13} />
+                                  <span>{tr('View', 'Eeg', 'عرض', 'እይ')}</span>
+                                </button>
+                                {(perms.write || perms.update) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditHospitalDoctor(doc)}
+                                    title={tr('Edit Doctor', 'Wax ka beddel Dhakhtarka', 'تعديل الطبيب', 'ሐኪሙን አርትዕ')}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-indigo-600 hover:text-white dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-indigo-600 dark:hover:text-white transition-colors cursor-pointer"
+                                  >
+                                    <Edit3 size={13} />
+                                    <span>{tr('Edit', 'Beddel', 'تعديل', 'አርትዕ')}</span>
+                                  </button>
+                                )}
+                                {(perms.delete || perms.write || perms.update) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeletingHospitalDoctor(doc)}
+                                    title={tr('Delete Doctor', 'Tirtir Dhakhtarka', 'حذف الطبيب', 'ሐኪሙን ሰርዝ')}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white dark:bg-rose-950/50 dark:text-rose-400 dark:hover:bg-rose-600 dark:hover:text-white transition-colors cursor-pointer"
+                                  >
+                                    <Trash2 size={13} />
+                                    <span>{tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}</span>
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           );
                         })}
@@ -2680,6 +2892,383 @@ export const Hospitals: React.FC = () => {
           }
         }}
       />
+
+      {/* View Hospital Specialist Doctor Modal */}
+      {viewingHospitalDoctor && viewingHospital && typeof document !== 'undefined' && createPortal((() => {
+        const doc = viewingHospitalDoctor;
+        const initials = doc.fullName
+          .replace(/^(Prof\.|Dr\.)\s*/gi, '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map(w => w[0]?.toUpperCase())
+          .join('') || 'DR';
+        return (
+          <div
+            dir={isAr ? 'rtl' : 'ltr'}
+            role="dialog"
+            aria-modal="true"
+            aria-label={doc.fullName}
+            className="fixed inset-0 z-[110] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-150"
+            onClick={() => setViewingHospitalDoctor(null)}
+          >
+            <div
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full shadow-2xl overflow-hidden"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="bg-slate-900 dark:bg-slate-950 text-white px-5 py-4 border-b border-slate-800 flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/30 font-bold text-sm flex items-center justify-center shrink-0">
+                    {initials}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                        doc.status === 'On Leave'
+                          ? 'bg-amber-500/20 text-amber-300'
+                          : doc.status === 'In Surgery / Busy'
+                            ? 'bg-indigo-500/20 text-indigo-300'
+                            : 'bg-emerald-500/20 text-emerald-300'
+                      }`}>
+                        {doc.status || 'Active'}
+                      </span>
+                      {doc.consultationFee !== undefined && (
+                        <span className="font-mono text-xs font-bold text-sky-300 tabular-nums">
+                          {currSym}{doc.consultationFee}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-base sm:text-lg font-bold text-white mt-1 truncate">{doc.fullName}</h3>
+                    <p className="text-xs text-sky-300 font-medium truncate">{doc.specialty}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewingHospitalDoctor(null)}
+                  aria-label={tr('Close', 'Xidh', 'إغلاق', 'ዝጋ')}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-3 text-xs sm:text-sm">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                    <span className="text-[11px] font-semibold text-slate-400 block">{tr('Hospital', 'Cisbitaalka', 'المستشفى', 'ሆስፒታል')}</span>
+                    <span className="font-semibold text-slate-900 dark:text-white">{viewingHospital.name}</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                    <span className="text-[11px] font-semibold text-slate-400 block">{tr('Department', 'Qaybta', 'القسم', 'ክፍል')}</span>
+                    <span className="font-semibold text-slate-900 dark:text-white">{doc.department || doc.specialty}</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                    <span className="text-[11px] font-semibold text-slate-400 block">{tr('License Number', 'Shatiga', 'رقم الترخيص', 'የፈቃድ ቁጥር')}</span>
+                    <span className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums">{doc.licenseNumber || '—'}</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                    <span className="text-[11px] font-semibold text-slate-400 block">{tr('Schedule', 'Waqtiga Shaqada', 'جدول العمل', 'የስራ ሰዓት')}</span>
+                    <span className="font-medium text-slate-900 dark:text-white">{doc.availability || '—'}</span>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                  <span className="text-[11px] font-semibold text-slate-400 block">{tr('Languages Spoken', 'Luuqadaha', 'اللغات', 'ቋንቋዎች')}</span>
+                  <span className="font-medium text-slate-900 dark:text-white">
+                    {doc.languages && doc.languages.length > 0 ? doc.languages.join(' · ') : '—'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                    <span className="text-[11px] font-semibold text-slate-400 block">{tr('Phone', 'Telefoonka', 'الهاتف', 'ስልክ')}</span>
+                    {doc.phone ? (
+                      <a href={`tel:${doc.phone}`} className="font-mono font-semibold text-sky-600 dark:text-sky-400 hover:underline tabular-nums">
+                        {doc.phone}
+                      </a>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 min-w-0">
+                    <span className="text-[11px] font-semibold text-slate-400 block">{tr('Email', 'Email-ka', 'البريد الإلكتروني', 'ኢሜይል')}</span>
+                    {doc.email ? (
+                      <a href={`mailto:${doc.email}`} className="font-medium text-sky-600 dark:text-sky-400 hover:underline block truncate">
+                        {doc.email}
+                      </a>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2">
+                {(perms.delete || perms.write || perms.update) && (
+                  <button
+                    type="button"
+                    onClick={() => setDeletingHospitalDoctor(doc)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white dark:bg-rose-950/60 dark:text-rose-400 dark:hover:bg-rose-600 dark:hover:text-white transition-colors cursor-pointer"
+                  >
+                    <Trash2 size={14} />
+                    <span>{tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}</span>
+                  </button>
+                )}
+                {(perms.write || perms.update) && (
+                  <button
+                    type="button"
+                    onClick={() => openEditHospitalDoctor(doc)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer"
+                  >
+                    <Edit3 size={14} />
+                    <span>{tr('Edit Doctor', 'Wax ka beddel', 'تعديل الطبيب', 'ሐኪም አርትዕ')}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setViewingHospitalDoctor(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer"
+                >
+                  {tr('Close', 'Xidh', 'إغلاق', 'ዝጋ')}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })(), document.body)}
+
+      {/* Edit Hospital Specialist Doctor Modal */}
+      {editingHospitalDoctor && viewingHospital && typeof document !== 'undefined' && createPortal(
+        <div
+          dir={isAr ? 'rtl' : 'ltr'}
+          role="dialog"
+          aria-modal="true"
+          aria-label={tr('Edit Specialist Doctor', 'Wax ka beddel Dhakhtarka', 'تعديل الطبيب', 'ሐኪም አርትዕ')}
+          className="fixed inset-0 z-[115] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-150"
+          onClick={() => setEditingHospitalDoctor(null)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-2xl w-full max-h-[90vh] shadow-2xl flex flex-col overflow-hidden"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="bg-slate-900 dark:bg-slate-950 text-white px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base sm:text-lg font-bold">
+                  {tr('Edit Specialist Doctor', 'Wax ka beddel Xogta Dhakhtarka', 'تعديل بيانات الطبيب', 'የሐኪሙን መረጃ አርትዕ')}
+                </h3>
+                <p className="text-xs text-slate-400 truncate">{viewingHospital.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingHospitalDoctor(null)}
+                aria-label={tr('Close', 'Xidh', 'إغلاق', 'ዝጋ')}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditHospitalDoctor} className="overflow-y-auto p-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{tr('Title (Optional)', 'Darajada (Ikhtiyaari)', 'اللقب (اختياري)', 'ማዕረግ (አማራጭ)')}</label>
+                  <select
+                    value={editDocForm.title}
+                    onChange={e => setEditDocForm({ ...editDocForm, title: e.target.value })}
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  >
+                    <option value="">{tr('No Title (None)', 'Title La’aan', 'بدون لقب', 'ያለ ማዕረግ')}</option>
+                    <option value="Dr.">Dr.</option>
+                    <option value="Prof. Dr.">Prof. Dr.</option>
+                    <option value="Prof.">Prof.</option>
+                    <option value="Mr.">Mr.</option>
+                    <option value="Mrs.">Mrs.</option>
+                    <option value="Ms.">Ms.</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{tr('First Name *', 'Magaca Koowaad *', 'الاسم الأول *', 'የመጀመሪያ ስም *')}</label>
+                  <input
+                    type="text"
+                    required
+                    value={editDocForm.firstName}
+                    onChange={e => setEditDocForm({ ...editDocForm, firstName: e.target.value })}
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{tr('Last Name', 'Magaca Dambe', 'اسم العائلة', 'የአባት ስም')}</label>
+                  <input
+                    type="text"
+                    value={editDocForm.lastName}
+                    onChange={e => setEditDocForm({ ...editDocForm, lastName: e.target.value })}
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{tr('Medical Specialty *', 'Takhasuska *', 'التخصص الطبي *', 'የህክምና ስፔሻሊቲ *')}</label>
+                  <input
+                    type="text"
+                    required
+                    value={editDocForm.specialty}
+                    onChange={e => setEditDocForm({ ...editDocForm, specialty: e.target.value })}
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{tr('Department', 'Qaybta', 'القسم', 'ክፍል')}</label>
+                  <input
+                    type="text"
+                    value={editDocForm.department}
+                    onChange={e => setEditDocForm({ ...editDocForm, department: e.target.value })}
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{tr('Status', 'Xaaladda', 'الحالة', 'ሁኔታ')}</label>
+                  <select
+                    value={editDocForm.status}
+                    onChange={e => setEditDocForm({ ...editDocForm, status: e.target.value as 'Active' | 'In Surgery / Busy' | 'On Leave' })}
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  >
+                    <option value="Active">Active</option>
+                    <option value="In Surgery / Busy">In Surgery / Busy</option>
+                    <option value="On Leave">On Leave</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{tr(`Consult Fee (${currSym})`, `Khidmadda (${currSym})`, `رسوم الاستشارة (${currSym})`, `የምክክር ክፍያ (${currSym})`)}</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editDocForm.consultationFee}
+                    onChange={e => setEditDocForm({ ...editDocForm, consultationFee: Number(e.target.value) })}
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{tr('License Number', 'Shatiga', 'رقم الترخيص', 'የፈቃድ ቁጥር')}</label>
+                  <input
+                    type="text"
+                    value={editDocForm.licenseNumber}
+                    onChange={e => setEditDocForm({ ...editDocForm, licenseNumber: e.target.value })}
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{tr('Phone', 'Telefoonka', 'الهاتف', 'ስልክ')}</label>
+                  <input
+                    type="text"
+                    value={editDocForm.phone}
+                    onChange={e => setEditDocForm({ ...editDocForm, phone: e.target.value })}
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div className="sm:col-span-2 lg:col-span-1">
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{tr('Email', 'Email-ka', 'البريد الإلكتروني', 'ኢሜይል')}</label>
+                  <input
+                    type="email"
+                    value={editDocForm.email}
+                    onChange={e => setEditDocForm({ ...editDocForm, email: e.target.value })}
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{tr('Languages', 'Luuqadaha', 'اللغات', 'ቋንቋዎች')}</label>
+                  <input
+                    type="text"
+                    value={editDocForm.languages}
+                    onChange={e => setEditDocForm({ ...editDocForm, languages: e.target.value })}
+                    placeholder="English, Somali"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">{tr('Schedule', 'Waqtiga Shaqada', 'جدول العمل', 'የስራ ሰዓት')}</label>
+                  <input
+                    type="text"
+                    value={editDocForm.availability}
+                    onChange={e => setEditDocForm({ ...editDocForm, availability: e.target.value })}
+                    placeholder="Mon - Fri · 09:00 - 17:00"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingHospitalDoctor(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white cursor-pointer"
+                >
+                  {tr('Save Changes', 'Keydi Isbeddelka', 'حفظ التغييرات', 'ለውጦችን አስቀምጥ')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Delete Hospital Specialist Doctor Confirmation Modal */}
+      {deletingHospitalDoctor && viewingHospital && typeof document !== 'undefined' && createPortal(
+        <div
+          dir={isAr ? 'rtl' : 'ltr'}
+          role="dialog"
+          aria-modal="true"
+          aria-label={tr('Confirm Delete Doctor', 'Xaqiiji Tirtiridda Dhakhtarka', 'تأكيد حذف الطبيب', 'የሐኪም ስረዛ አረጋግጥ')}
+          className="fixed inset-0 z-[120] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-150"
+          onClick={() => setDeletingHospitalDoctor(null)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-rose-200 dark:border-rose-900/60 max-w-md w-full shadow-2xl overflow-hidden p-5 space-y-4"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 shrink-0">
+                <Trash2 size={20} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  {tr('Remove Specialist Doctor?', 'Ma Hubtaa Inaad Saarto Dhakhtarkan?', 'هل أنت متأكد من حذف الطبيب؟', 'ሐኪሙን ማስወገድ ይፈልጋሉ?')}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {tr(
+                    `${deletingHospitalDoctor.fullName} (${deletingHospitalDoctor.specialty}) will be removed from ${viewingHospital.name}.`,
+                    `${deletingHospitalDoctor.fullName} (${deletingHospitalDoctor.specialty}) waa laga saari doonaa ${viewingHospital.name}.`,
+                    `سيتم إزالة ${deletingHospitalDoctor.fullName} (${deletingHospitalDoctor.specialty}) من ${viewingHospital.name}.`,
+                    `${deletingHospitalDoctor.fullName} (${deletingHospitalDoctor.specialty}) ከ${viewingHospital.name} ይወገዳል።`
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setDeletingHospitalDoctor(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                {tr('Cancel', 'Jooji', 'إلغاء', 'ተወው')}
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteHospitalDoctor}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+              >
+                {tr('Delete Doctor', 'Haa, Tirtir', 'نعم، احذف', 'አዎ፣ ሰርዝ')}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 };
