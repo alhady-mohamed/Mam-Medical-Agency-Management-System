@@ -3747,12 +3747,16 @@ export const Finance = () => {
                         >
                           {txType === 'Income' ? (
                             <>
-                              {activeIncomeCategories.map(cat => (
-                                <option key={cat.id} value={cat.name}>
-                                  {getCategoryLabel(cat.name)}
-                                  {Number(cat.defaultAmount) > 0 ? ` — ${formatCurrency(Number(cat.defaultAmount))}` : ''}
-                                </option>
-                              ))}
+                              {activeIncomeCategories.map(cat => {
+                                const sym = financeSettings.currencySymbol || '$';
+                                const formattedAmt = `${sym.length > 1 ? `${sym} ` : sym}${Number(cat.defaultAmount).toLocaleString()}`;
+                                return (
+                                  <option key={cat.id} value={cat.name}>
+                                    {getCategoryLabel(cat.name)}
+                                    {Number(cat.defaultAmount) > 0 ? ` — ${formattedAmt}` : ''}
+                                  </option>
+                                );
+                              })}
                               {formData.category && !activeIncomeCategories.some(c => c.name === formData.category) && (
                                 <option value={formData.category}>{getCategoryLabel(formData.category)}</option>
                               )}
