@@ -131,6 +131,30 @@
         "documents": { "type": "array", "description": "Uploaded legal and compliance employee documents" }
       },
       "required": ["firstName", "lastName", "email", "status"]
+    },
+    "userNote": {
+      "title": "User Note & Reminder",
+      "description": "Personal or team workspace notes, follow-up reminders, and checklists",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 100 },
+        "authorName": { "type": "string", "maxLength": 150 },
+        "authorRole": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 8000 },
+        "type": { "type": "string", "enum": ["Note", "Reminder", "Follow-Up", "Checklist"] },
+        "priority": { "type": "string", "enum": ["Normal", "Important", "Urgent"] },
+        "visibility": { "type": "string", "enum": ["Private", "Team"] },
+        "reminderDate": { "type": "string", "maxLength": 30 },
+        "reminderTime": { "type": "string", "maxLength": 20 },
+        "checklistItems": { "type": "array", "description": "Checklist sub-items for checklist notes" },
+        "isPinned": { "type": "boolean" },
+        "isCompleted": { "type": "boolean" },
+        "completedAt": { "type": "string", "maxLength": 50 },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["userId", "authorName", "title", "type", "priority", "visibility", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -152,6 +176,7 @@
     "jobVacancies": { "schema": "any", "description": "Job vacancies" },
     "staffAttendance": { "schema": { "$ref": "#/entities/staffAttendance" }, "description": "Stores employee attendance logs and active shift sessions" },
     "instructors": { "schema": { "$ref": "#/entities/instructor" }, "description": "Stores HR personnel directory, compensation, and compliance documents" },
+    "notes": { "schema": { "$ref": "#/entities/userNote" }, "description": "Stores user notes, reminders, follow-ups, and checklists" },
     "financeSettings": { "schema": "any", "description": "Finance settings" },
     "settings": { "schema": "any", "description": "System settings" }
   }

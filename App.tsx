@@ -27,11 +27,13 @@ import {
   Lock,
   Sun,
   Moon,
-  Monitor
+  Monitor,
+  NotebookPen
 } from 'lucide-react';
 import { DataProvider, useData } from './services/dataService';
 import { getInitialsAvatar } from './constants';
 import { Dashboard } from './pages/Dashboard';
+import { Notes } from './pages/Notes';
 import { Patients } from './pages/Patients';
 import { Appointments } from './pages/Appointments';
 import { DoctorsTranslators } from './pages/DoctorsTranslators';
@@ -56,6 +58,7 @@ import { getUniversityDisplayName } from './types';
 
 type View =
   | 'dashboard'
+  | 'notes'
   | 'patients'
   | 'appointments'
   | 'doctors-translators'
@@ -71,7 +74,7 @@ const LayoutContent = () => {
     userProfile, isAuthenticated, logout, canAccessPage, canAccessTab, canPerformAction,
     notifications, currentUser, t, theme, setThemeMode, isLandingPageEnabled, 
     universityInfo, addNotification, logAction,
-    patients, hospitals, translators, appointments,
+    patients, hospitals, translators, appointments, notes,
     transactions, accountingPeriods, instructors, leaveRequests, jobVacancies, staffAttendance,
     systemUsers, roleDefinitions, auditLogs,
     activeUserShift, startUserShift, endUserShift
@@ -104,7 +107,7 @@ const LayoutContent = () => {
   const [activeTab, setActiveTab] = useState<View | null>(null);
   
   const [currentView, setCurrentView] = useState<View>(() => {
-    const defaultPages: View[] = ['dashboard', 'patients', 'appointments', 'doctors-translators', 'hospitals', 'finance', 'hr', 'management'];
+    const defaultPages: View[] = ['dashboard', 'notes', 'patients', 'appointments', 'doctors-translators', 'hospitals', 'finance', 'hr', 'management'];
     for (const page of defaultPages) {
       if (canAccessPage(page)) return page;
     }
@@ -117,7 +120,7 @@ const LayoutContent = () => {
   useEffect(() => {
     if (isAuthenticated && currentUser) {
       if (!canAccessPage(currentView) && currentView !== 'settings' && currentView !== 'notifications') {
-        const defaultPages: View[] = ['dashboard', 'patients', 'appointments', 'doctors-translators', 'hospitals', 'finance', 'hr', 'management'];
+        const defaultPages: View[] = ['dashboard', 'notes', 'patients', 'appointments', 'doctors-translators', 'hospitals', 'finance', 'hr', 'management'];
         const firstAllowed = defaultPages.find(p => canAccessPage(p)) || 'settings';
         setCurrentView(firstAllowed);
         setActiveTab(null);
@@ -183,6 +186,7 @@ const LayoutContent = () => {
 
   const navItems = [
     { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard, category: t('overview') },
+    { id: 'notes', label: t('notes'), icon: NotebookPen, category: t('overview') },
     { id: 'patients', label: t('patients'), icon: Users, category: t('academic') },
     { id: 'appointments', label: t('appointments'), icon: CalendarDays, category: t('academic') },
     { id: 'doctors-translators', label: t('doctors-translators'), icon: Languages, category: t('academic') },
@@ -227,6 +231,9 @@ const LayoutContent = () => {
     switch (displayedView) {
       case 'dashboard':
         allowed = canReadTab('dashboard', 'Summary');
+        break;
+      case 'notes':
+        allowed = canReadTab('notes', 'My Workspace');
         break;
       case 'patients':
         allowed = canReadTab('patients', 'Patient Registry');
@@ -284,6 +291,12 @@ const LayoutContent = () => {
         'Raadi qaybaha nidaamka...',
         'ابحث في الأقسام المصرح بها...',
         'የተፈቀዱ ክፍሎችን ይፈልጉ...'
+      ),
+      notes: trText(
+        'Search saved notes, reminders, or checklists...',
+        'Raadi xusuus-qorkaaga, xasuusinta, ama liiska...',
+        'ابحث في الملاحظات والتذكيرات...',
+        'ማስታወሻዎችን እና አስታዋሾችን ይፈልጉ...'
       ),
       patients: trText(
         'Search patients by name, ID, phone, or diagnosis...',
@@ -363,6 +376,33 @@ const LayoutContent = () => {
       view: View;
       icon: React.ElementType;
     }> = [];
+
+    if (displayedView === 'notes') {
+      if (canReadTab('notes', 'My Workspace')) {
+        const uid = currentUser?.id || currentUser?.username || 'current-user';
+        notes
+          .filter(
+            n =>
+              (n.userId === uid || n.visibility === 'Team') &&
+              ((n.title || '').toLowerCase().includes(q) ||
+                (n.content || '').toLowerCase().includes(q) ||
+                (n.type || '').toLowerCase().includes(q) ||
+                (n.authorName || '').toLowerCase().includes(q))
+          )
+          .slice(0, 10)
+          .forEach(n => {
+            results.push({
+              id: `note-${n.id}`,
+              title: n.title,
+              subtitle: `${n.type} • ${n.reminderDate || n.visibility}${n.isCompleted ? ' • Done' : ''}`,
+              badge: t('notes'),
+              view: 'notes',
+              icon: NotebookPen
+            });
+          });
+      }
+      return results;
+    }
 
     if (displayedView === 'patients') {
       if (canReadTab('patients', 'Patient Registry')) {
@@ -815,10 +855,13 @@ const LayoutContent = () => {
     roleDefinitions,
     auditLogs,
     notifications,
+    notes,
     navItems,
     canAccessPage,
     canAccessTab,
     canPerformAction,
+    currentUser?.id,
+    currentUser?.username,
     currentUser?.role,
     userProfile.name,
     universityInfo,
@@ -873,6 +916,7 @@ const LayoutContent = () => {
 
     switch (currentView) {
       case 'dashboard': return <Dashboard />;
+      case 'notes': return <Notes />;
       case 'patients': return <Patients />;
       case 'appointments': return <Appointments />;
       case 'doctors-translators': return <DoctorsTranslators />;

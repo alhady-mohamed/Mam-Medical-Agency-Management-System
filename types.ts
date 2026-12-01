@@ -878,3 +878,34 @@ export interface CertificateTemplate {
   createdAt: string;
   updatedAt?: string;
 }
+
+export type UserNoteType = 'Note' | 'Reminder' | 'Follow-Up' | 'Checklist';
+export type UserNotePriority = 'Normal' | 'Important' | 'Urgent';
+export type UserNoteVisibility = 'Private' | 'Team';
+
+export interface UserNoteChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface UserNote {
+  id: string;
+  userId: string;
+  authorName: string;
+  authorRole?: string;
+  title: string;
+  content: string;
+  type: UserNoteType;
+  priority: UserNotePriority;
+  visibility: UserNoteVisibility;
+  reminderDate?: string;
+  reminderTime?: string;
+  checklistItems?: UserNoteChecklistItem[];
+  isPinned?: boolean;
+  isCompleted?: boolean;
+  completedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+

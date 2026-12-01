@@ -13,6 +13,17 @@ export function initServiceWorker() {
   if (typeof window === 'undefined') return;
 
   if ('serviceWorker' in navigator) {
+    if (import.meta.env.DEV) {
+      navigator.serviceWorker.getRegistrations()
+        .then((regs) => {
+          regs.forEach((reg) => {
+            reg.unregister().catch(() => {});
+          });
+        })
+        .catch(() => {});
+      return;
+    }
+
     try {
       updateSWFn = registerSW({
         immediate: true,

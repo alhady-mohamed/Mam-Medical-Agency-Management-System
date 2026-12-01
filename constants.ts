@@ -25,6 +25,7 @@ export const getInitialsAvatar = (name?: string) => {
 
 export const SYSTEM_PAGES = [
   { id: 'dashboard', label: 'Dashboard', tabs: ['Summary'] },
+  { id: 'notes', label: 'Notes & Reminders (Xasuusin)', tabs: ['My Workspace'] },
   { id: 'patients', label: 'Patients (Bukaanka)', tabs: ['Patient Registry', 'New Patient Intake'] },
   { id: 'appointments', label: 'Appointments (Ballamaha)', tabs: ['Schedule & Queue'] },
   { id: 'doctors-translators', label: 'Medical Interpreters (Turjubaannada)', tabs: ['Medical Translators'] },
@@ -47,6 +48,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
     isLocked: true,
     capabilities: {
       'dashboard': ['Summary'],
+      'notes': ['My Workspace'],
       'patients': ['Patient Registry', 'New Patient Intake'],
       'appointments': ['Schedule & Queue'],
       'doctors-translators': ['Medical Translators'],
@@ -59,6 +61,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
     name: 'Triage Officer', 
     capabilities: {
       'dashboard': ['Summary'],
+      'notes': ['My Workspace'],
       'patients': ['Patient Registry', 'New Patient Intake'],
       'appointments': ['Schedule & Queue'],
       'doctors-translators': ['Medical Translators'],
@@ -70,6 +73,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
     name: 'Specialist Doctor', 
     capabilities: {
       'dashboard': ['Summary'],
+      'notes': ['My Workspace'],
       'patients': ['Patient Registry'],
       'appointments': ['Schedule & Queue'],
       'hospitals': ['Hospital Network']
@@ -80,6 +84,7 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
     name: 'Medical Interpreter', 
     capabilities: {
       'dashboard': ['Summary'],
+      'notes': ['My Workspace'],
       'patients': ['Patient Registry'],
       'appointments': ['Schedule & Queue'],
       'doctors-translators': ['Medical Translators'],
@@ -91,15 +96,17 @@ export const INITIAL_ROLE_DEFINITIONS: RoleDefinition[] = [
     name: 'Finance Officer', 
     capabilities: {
       'dashboard': ['Summary'],
+      'notes': ['My Workspace'],
       'finance': ['Money Summary', 'Current Payments', 'Closing the Month', 'Find Trans History', 'Settings'],
       'patients': ['Patient Registry']
     }
   },
-  {
+  { 
     id: 'role-hr-manager', 
     name: 'HR Manager', 
     capabilities: {
       'dashboard': ['Summary'],
+      'notes': ['My Workspace'],
       'hr': ['Dashboard', 'Employees', 'Attendance', 'Leave Management', 'Recruitment', 'Payroll'],
       'doctors-translators': ['Medical Translators'],
     }

@@ -409,13 +409,14 @@ function useFirestoreSingleton<T>(docPath: string, initialData: T) {
   return { data, update, isLoaded };
 }
 
-import { Patient, MedicalDoctor, MedicalTranslator, Appointment, DiagnosticReport, Hospital, Student, Instructor, Exam, AttendanceRecord, StaffAttendanceRecord, Transaction, AppTheme, UserProfile, Course, ExamResult, BehaviorRecord, Faculty, Room, Shift, Program, SchoolClass, SystemUser, AuditLog, RoleDefinition, Notification, DeletionRequest, AccountingPeriod, LeaveRequest, JobVacancy, FinanceSettings, IncomeCategoryConfig, UniversityInfo, Certificate, CertificateTemplate } from '../types';
+import { Patient, MedicalDoctor, MedicalTranslator, Appointment, DiagnosticReport, Hospital, Student, Instructor, Exam, AttendanceRecord, StaffAttendanceRecord, Transaction, AppTheme, UserProfile, Course, ExamResult, BehaviorRecord, Faculty, Room, Shift, Program, SchoolClass, SystemUser, AuditLog, RoleDefinition, Notification, DeletionRequest, AccountingPeriod, LeaveRequest, JobVacancy, FinanceSettings, IncomeCategoryConfig, UniversityInfo, Certificate, CertificateTemplate, UserNote } from '../types';
 import { INITIAL_PATIENTS, INITIAL_DOCTORS, INITIAL_TRANSLATORS, INITIAL_APPOINTMENTS, INITIAL_DIAGNOSTIC_REPORTS, INITIAL_HOSPITALS, INITIAL_STUDENTS, INITIAL_INSTRUCTORS, INITIAL_EXAMS, INITIAL_ATTENDANCE, INITIAL_STAFF_ATTENDANCE, INITIAL_TRANSACTIONS, INITIAL_COURSES, INITIAL_EXAM_RESULTS, INITIAL_BEHAVIOR_RECORDS, INITIAL_FACULTIES, INITIAL_ROOMS, INITIAL_SHIFTS, INITIAL_CLASSES, COLOR_PRESETS, INITIAL_SYSTEM_USERS, INITIAL_ROLE_DEFINITIONS, INITIAL_LEAVE_REQUESTS, INITIAL_JOB_VACANCIES, INITIAL_AUDIT_LOGS, INITIAL_CERTIFICATES, INITIAL_CERTIFICATE_TEMPLATES } from '../constants';
 
 // Translation Dictionary
 const TRANSLATIONS = {
   en: {
     dashboard: 'Clinical Dashboard',
+    notes: 'Notes & Reminders',
     patients: 'Patients & Triage',
     appointments: 'Appointments',
     'doctors-translators': 'Medical Interpreters',
@@ -1471,6 +1472,7 @@ const TRANSLATIONS = {
   // ... other languages (kept as is for brevity, HR logic doesn't depend heavily on them yet)
   so: {
     dashboard: 'Warbixinta Guud',
+    notes: 'Xusuus-qor & Xasuusin',
     patients: 'Bukaannada & Triage',
     appointments: 'Ballamaha (Appointments)',
     'doctors-translators': 'Turjubaannada Caafimaadka',
@@ -2525,6 +2527,7 @@ const TRANSLATIONS = {
   },
   ar: {
     dashboard: 'لوحة القيادة الطبية',
+    notes: 'الملاحظات والتذكيرات',
     patients: 'المرضى والفرز الطبي',
     appointments: 'المواعيد والاستشارات',
     'doctors-translators': 'المترجمون الطبيون',
@@ -3580,6 +3583,7 @@ const TRANSLATIONS = {
   },
   am: {
     dashboard: 'የህክምና ዳሽቦርድ',
+    notes: 'ማስታወሻዎች እና አስታዋሾች',
     patients: 'ታካሚዎች እና ልየታ',
     appointments: 'ቀጠሮዎች እና ምክክር',
     'doctors-translators': 'የህክምና ተርጓሚዎች',
@@ -4430,6 +4434,7 @@ interface DataContextType {
   activeUserShift: StaffAttendanceRecord | null;
   certificates: Certificate[];
   certificateTemplates: CertificateTemplate[];
+  notes: UserNote[];
   financeSettings: FinanceSettings;
   isLandingPageEnabled: boolean;
   setLandingPageEnabled: (enabled: boolean) => void;
@@ -4578,6 +4583,11 @@ interface DataContextType {
   addCertificateTemplate: (template: CertificateTemplate) => void;
   updateCertificateTemplate: (template: CertificateTemplate) => void;
   deleteCertificateTemplate: (id: string) => void;
+
+  // User Notes & Reminders Actions
+  addNote: (note: UserNote) => void;
+  updateNote: (note: UserNote) => void;
+  deleteNote: (id: string) => void;
 
   setThemeMode: (mode: 'light' | 'dark' | 'system') => void;
   setPrimaryColor: (color: string) => void;
@@ -4892,6 +4902,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const { data: deletionRequests, add: adddeletionRequestsDb, update: updatedeletionRequestsDb, remove: removedeletionRequestsDb, setData: setDeletionRequests } = useFirestoreSync<any>('deletionRequests', [], true);
   const { data: certificates, add: addCertificateDb, update: updateCertificateDb, remove: removeCertificateDb, setData: setCertificates } = useFirestoreSync<Certificate>('certificates', INITIAL_CERTIFICATES, false, true);
   const { data: certificateTemplates, add: addCertificateTemplateDb, update: updateCertificateTemplateDb, remove: removeCertificateTemplateDb, setData: setCertificateTemplates } = useFirestoreSync<CertificateTemplate>('certificateTemplates', INITIAL_CERTIFICATE_TEMPLATES, false, true);
+  const { data: notes, add: addnotesDb, update: updatenotesDb, remove: removenotesDb } = useFirestoreSync<UserNote>('notes', [], true);
 
   // User Profile is strictly scoped to the active session user (currentUser),
   // NEVER shared globally across different users via Firestore singleton!
@@ -5600,6 +5611,55 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const updateDiagnosticReport = (r: DiagnosticReport) => { updatediagnosticReportsDb(r); logAction('UPDATE', 'DiagnosticReport', `Updated diagnostic report ${r.reportCode} [${r.status}]`, 'Diagnostics -> Results'); };
   const deleteDiagnosticReport = (id: string) => { removediagnosticReportsDb(id); logAction('DELETE', 'DiagnosticReport', `Removed diagnostic report ID: ${id}`, 'Diagnostics -> Results'); };
 
+  const normalizeNotePayload = (n: UserNote): UserNote => {
+    const cleanItems = Array.isArray(n.checklistItems)
+      ? n.checklistItems.slice(0, 50).map(item => ({
+          id: String(item.id || `chk-${Date.now()}`).slice(0, 64),
+          text: String(item.text || '').trim().slice(0, 300),
+          done: Boolean(item.done)
+        })).filter(item => item.text.length > 0)
+      : [];
+
+    const normalized: UserNote = {
+      id: String(n.id).slice(0, 128),
+      userId: String(n.userId || currentUser?.id || 'system').slice(0, 100),
+      authorName: String(n.authorName || currentUser?.fullName || 'Staff User').slice(0, 150),
+      authorRole: String(n.authorRole || currentUser?.role || '').slice(0, 100),
+      title: String(n.title || 'Untitled Note').trim().slice(0, 200),
+      content: String(n.content || '').slice(0, 8000),
+      type: n.type || 'Note',
+      priority: n.priority || 'Normal',
+      visibility: n.visibility || 'Private',
+      reminderDate: String(n.reminderDate || '').slice(0, 30),
+      reminderTime: String(n.reminderTime || '').slice(0, 20),
+      checklistItems: cleanItems,
+      isPinned: Boolean(n.isPinned),
+      isCompleted: Boolean(n.isCompleted),
+      completedAt: String(n.completedAt || '').slice(0, 50),
+      createdAt: String(n.createdAt || new Date().toISOString()).slice(0, 50),
+      updatedAt: String(n.updatedAt || new Date().toISOString()).slice(0, 50),
+    };
+    return normalized;
+  };
+
+  const addNote = (note: UserNote) => {
+    const clean = normalizeNotePayload(note);
+    addnotesDb(clean);
+    logAction('CREATE', 'UserNote', `Created ${clean.type.toLowerCase()} "${clean.title}" (${clean.visibility})`, 'Notes & Reminders');
+  };
+
+  const updateNote = (note: UserNote) => {
+    const clean = normalizeNotePayload(note);
+    updatenotesDb(clean);
+    logAction('UPDATE', 'UserNote', `Updated ${clean.type.toLowerCase()} "${clean.title}"`, 'Notes & Reminders');
+  };
+
+  const deleteNote = (id: string) => {
+    const target = notes.find(n => n.id === id);
+    removenotesDb(id);
+    logAction('DELETE', 'UserNote', `Deleted note "${target?.title || id}"`, 'Notes & Reminders');
+  };
+
   // --- Legacy CRUD Actions ---
   const addStudent = (s: Student) => { addstudentsDb(s); logAction('CREATE', 'Student', `Added ${s.firstName}`, 'Students -> Registry'); };
   const updateStudent = (s: Student) => { updatestudentsDb(s); logAction('UPDATE', 'Student', `Updated ${s.firstName}`, 'Students -> Registry'); };
@@ -6163,6 +6223,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       addStaffAttendance, updateStaffAttendance, deleteStaffAttendance, startUserShift, endUserShift,
       addCertificate, updateCertificate, deleteCertificate, revokeCertificate,
       certificateTemplates, addCertificateTemplate, updateCertificateTemplate, deleteCertificateTemplate,
+      notes, addNote, updateNote, deleteNote,
       setThemeMode, setPrimaryColor, setSystemLanguage, updateUserProfile
     }}>
       {children}

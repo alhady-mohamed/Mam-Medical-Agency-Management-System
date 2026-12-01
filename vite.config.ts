@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
       server: {
         port: 3000,
         host: '0.0.0.0',
+        hmr: false,
       },
       plugins: [
         react(),
@@ -81,24 +82,9 @@ export default defineConfig(({ mode }) => {
             ],
           },
           devOptions: {
-            enabled: true,
-            type: 'module',
+            enabled: false,
           },
         }),
-        {
-          name: 'pwa-no-hmr-dev-sw-fix',
-          apply: 'serve',
-          enforce: 'post',
-          transformIndexHtml: {
-            order: 'post',
-            handler(html: string) {
-              return html.replace(
-                /<script id="vite-plugin-pwa:register-dev-sw"[\s\S]*?<\/script>\s*/i,
-                ''
-              );
-            },
-          },
-        },
       ],
       define: {
         'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),

@@ -13,6 +13,33 @@ service cloud.firestore {
       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidUserNote(data) {
+      return data.keys().hasAll(['id', 'userId', 'authorName', 'title', 'type', 'priority', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'userId', 'authorName', 'authorRole', 'title', 'content',
+          'type', 'priority', 'visibility', 'reminderDate', 'reminderTime',
+          'checklistItems', 'isPinned', 'isCompleted', 'completedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.userId is string && data.userId.size() > 0 && data.userId.size() <= 100
+        && data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 150
+        && (!('authorRole' in data) || (data.authorRole is string && data.authorRole.size() <= 100))
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && (!('content' in data) || (data.content is string && data.content.size() <= 8000))
+        && data.type in ['Note', 'Reminder', 'Follow-Up', 'Checklist']
+        && data.priority in ['Normal', 'Important', 'Urgent']
+        && data.visibility in ['Private', 'Team']
+        && (!('reminderDate' in data) || (data.reminderDate is string && data.reminderDate.size() <= 30))
+        && (!('reminderTime' in data) || (data.reminderTime is string && data.reminderTime.size() <= 20))
+        && (!('checklistItems' in data) || (data.checklistItems is list && data.checklistItems.size() <= 50))
+        && (!('isPinned' in data) || data.isPinned is bool)
+        && (!('isCompleted' in data) || data.isCompleted is bool)
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 50))
+        && data.createdAt is string && data.createdAt.size() <= 50
+        && data.updatedAt is string && data.updatedAt.size() <= 50;
+    }
+
     match /test/{docId} {
       allow read, write: if true;
     }
@@ -96,6 +123,15 @@ service cloud.firestore {
     match /settings/{settingId} {
       allow read: if isSignedIn();
       allow create, update, delete: if isSignedIn() && isValidId(settingId);
+    }
+    match /notes/{noteId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(noteId) && isValidUserNote(request.resource.data);
+      allow update: if isSignedIn() && isValidId(noteId) && isValidUserNote(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isSignedIn() && isValidId(noteId);
     }
   }
 }
