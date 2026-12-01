@@ -4936,6 +4936,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           freshUser.avatarUrl !== currentUser.avatarUrl ||
           freshUser.status !== currentUser.status ||
           freshUser.assignedFacultyId !== currentUser.assignedFacultyId ||
+          freshUser.assignedTranslatorId !== currentUser.assignedTranslatorId ||
           JSON.stringify(freshUser.preferences) !== JSON.stringify(currentUser.preferences)
         ) {
           setCurrentUser(freshUser);

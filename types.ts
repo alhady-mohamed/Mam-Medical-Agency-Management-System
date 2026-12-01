@@ -92,6 +92,7 @@ export interface SystemUser {
   status: 'Active' | 'Locked' | 'Disabled';
   avatarUrl?: string;
   assignedFacultyId?: string;
+  assignedTranslatorId?: string;
   preferences?: {
     mode?: 'light' | 'dark' | 'system';
     primaryColor?: string;

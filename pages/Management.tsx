@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useData, resolveDeviceMacForLog } from '../services/dataService';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { HeaderTabBar } from '../components/HeaderTabBar';
-import { SystemUser, AuditLog, RoleDefinition, TabAction, TabActionPermissions, Instructor } from '../types';
+import { SystemUser, AuditLog, RoleDefinition, TabAction, TabActionPermissions, Instructor, MedicalTranslator } from '../types';
 import { Button, Input, Modal, Select } from '../components/ui';
 import { SYSTEM_PAGES, getInitialsAvatar } from '../constants';
 import { 
@@ -13,12 +13,16 @@ import {
   Activity, ListPlus, Terminal,
   Ban, UserCheck, Monitor,
   ShieldCheck as VerifiedIcon, Copy as CloneIcon, Copy,
-  Mail, User as UserIcon, Building2,
+  Mail, User as UserIcon, Building2, Languages,
   CheckCircle2, XCircle, AlertTriangle, Download, Filter,
   RotateCcw, Calendar, Laptop, Smartphone, Clock, FileDown, PlusCircle,
   ArrowUpDown, ExternalLink, UploadCloud,
   Camera, Upload, EyeOff, Save, Loader2, X, Image as ImageIcon
 } from 'lucide-react';
+
+const isInterpreterRole = (role?: string): boolean => /(interpreter|translator)/i.test(role || '');
+const getTranslatorDisplayName = (t?: Partial<MedicalTranslator> | null): string =>
+  t ? (t.fullName || `${t.firstName || ''} ${t.lastName || ''}`.trim() || 'Interpreter') : '';
 
 // Helper to resize and optimize personnel profile pictures for fast database storage
 const resizePersonnelPhoto = (file: File, maxDim = 320): Promise<string> => {
@@ -61,7 +65,7 @@ const resizePersonnelPhoto = (file: File, maxDim = 320): Promise<string> => {
 
 export const Management = () => {
   const { 
-    systemUsers, instructors, auditLogs, roleDefinitions, faculties,
+    systemUsers, instructors, translators, auditLogs, roleDefinitions, faculties,
     addSystemUser, updateSystemUser, deleteSystemUser, 
     addRoleDefinition, updateRoleDefinition, deleteRoleDefinition, cloneRoleDefinition,
     currentUser, logAction, t, theme, canAccessTab, canPerformAction
@@ -143,7 +147,7 @@ export const Management = () => {
   const [editingRole, setEditingRole] = useState<RoleDefinition | null>(null);
 
   const [formData, setFormData] = useState<Partial<SystemUser>>({
-    username: '', fullName: '', email: '', password: '', role: 'Triage Officer', status: 'Active', assignedFacultyId: '', avatarUrl: ''
+    username: '', fullName: '', email: '', password: '', role: 'Triage Officer', status: 'Active', assignedFacultyId: '', assignedTranslatorId: '', avatarUrl: ''
   });
   const [selectedHrEmployeeId, setSelectedHrEmployeeId] = useState<string>('');
   const [showPassword, setShowPassword] = useState(false);
@@ -159,6 +163,20 @@ export const Management = () => {
       return `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`);
     });
   }, [instructors]);
+
+  const sortedTranslators = useMemo(() => {
+    return [...(translators || [])].sort((a, b) => {
+      const aAvail = a.status === 'Available' ? 0 : 1;
+      const bAvail = b.status === 'Available' ? 0 : 1;
+      if (aAvail !== bAvail) return aAvail - bAvail;
+      return getTranslatorDisplayName(a).localeCompare(getTranslatorDisplayName(b));
+    });
+  }, [translators]);
+
+  const selectedLinkedTranslator = useMemo(
+    () => sortedTranslators.find(trItem => trItem.id === formData.assignedTranslatorId) || null,
+    [sortedTranslators, formData.assignedTranslatorId]
+  );
 
   const selectedHrEmployee = useMemo(
     () => sortedHrEmployees.find(emp => emp.id === selectedHrEmployeeId) || null,
@@ -216,17 +234,31 @@ export const Management = () => {
         (f.id === emp.faculty || f.name.toLowerCase().includes(emp.faculty.toLowerCase()))
     );
 
+    const empEmailLower = (emp.email || '').trim().toLowerCase();
+    const empNameLower = empFullName.toLowerCase();
+    const matchedTranslator = sortedTranslators.find(trItem =>
+      trItem.hrEmployeeId === emp.id ||
+      (empEmailLower && (trItem.email || '').trim().toLowerCase() === empEmailLower) ||
+      (empNameLower && getTranslatorDisplayName(trItem).toLowerCase() === empNameLower)
+    );
+
     setPhotoError(null);
-    setFormData(prev => ({
-      ...prev,
-      fullName: empFullName || prev.fullName,
-      email: emp.email || prev.email,
-      username: editingUser ? prev.username : (generatedUsername || prev.username),
-      avatarUrl: emp.avatarUrl || prev.avatarUrl,
-      status: emp.status === 'Active' ? 'Active' : 'Locked',
-      role: inferredRole || prev.role,
-      assignedFacultyId: matchedFaculty?.id || prev.assignedFacultyId
-    }));
+    setFormData(prev => {
+      const targetRole = inferredRole || prev.role;
+      return {
+        ...prev,
+        fullName: empFullName || prev.fullName,
+        email: emp.email || prev.email,
+        username: editingUser ? prev.username : (generatedUsername || prev.username),
+        avatarUrl: emp.avatarUrl || prev.avatarUrl,
+        status: emp.status === 'Active' ? 'Active' : 'Locked',
+        role: targetRole,
+        assignedFacultyId: matchedFaculty?.id || prev.assignedFacultyId,
+        assignedTranslatorId: isInterpreterRole(targetRole)
+          ? (matchedTranslator?.id || prev.assignedTranslatorId || '')
+          : ''
+      };
+    });
   };
 
   const closeUserModal = () => {
@@ -562,7 +594,7 @@ export const Management = () => {
     setEditingUser(null);
     setSelectedHrEmployeeId('');
     const defaultRole = roleDefinitions[1] || roleDefinitions[0];
-    setFormData({ username: '', fullName: '', email: '', password: '', role: defaultRole.name, status: 'Active', assignedFacultyId: '', avatarUrl: '' });
+    setFormData({ username: '', fullName: '', email: '', password: '', role: defaultRole.name, status: 'Active', assignedFacultyId: '', assignedTranslatorId: '', avatarUrl: '' });
     setShowPassword(false);
     setPhotoError(null);
     setIsModalOpen(true);
@@ -576,7 +608,11 @@ export const Management = () => {
       (`${emp.firstName} ${emp.lastName}`.trim().toLowerCase() === (user.fullName || '').trim().toLowerCase())
     );
     setSelectedHrEmployeeId(matchedHr?.id || '');
-    setFormData({ ...user, avatarUrl: user.avatarUrl || '' });
+    setFormData({
+      ...user,
+      avatarUrl: user.avatarUrl || '',
+      assignedTranslatorId: user.assignedTranslatorId || ''
+    });
     setShowPassword(false);
     setPhotoError(null);
     setIsModalOpen(true);
@@ -609,13 +645,18 @@ export const Management = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const interpreterRoleActive = isInterpreterRole(formData.role);
+    if (interpreterRoleActive && sortedTranslators.length > 0 && !(formData.assignedTranslatorId || '').trim()) {
+      return;
+    }
     const cleanedPayload: Partial<SystemUser> = {
       ...formData,
       avatarUrl: (formData.avatarUrl || '').trim(),
       username: (formData.username || '').trim(),
       fullName: (formData.fullName || '').trim(),
       email: (formData.email || '').trim(),
-      assignedFacultyId: formData.assignedFacultyId || ''
+      assignedFacultyId: formData.assignedFacultyId || '',
+      assignedTranslatorId: interpreterRoleActive ? (formData.assignedTranslatorId || '') : ''
     };
     if (editingUser) {
       updateSystemUser({ ...editingUser, ...cleanedPayload } as SystemUser);
@@ -1005,6 +1046,15 @@ export const Management = () => {
                                             {faculties.find(f => f.id === user.assignedFacultyId)?.name}
                                         </span>
                                     )}
+                                    {user.assignedTranslatorId && (() => {
+                                      const linkedTr = translators.find(trItem => trItem.id === user.assignedTranslatorId);
+                                      return linkedTr ? (
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-600 dark:text-teal-400 px-1">
+                                          <Languages size={11} className="shrink-0" />
+                                          <span>{getTranslatorDisplayName(linkedTr)} ({linkedTr.translatorCode})</span>
+                                        </span>
+                                      ) : null;
+                                    })()}
                                 </div>
                              </td>
                              <td className="px-6 py-5 text-center">
@@ -2117,7 +2167,28 @@ export const Management = () => {
                         </label>
                         <select
                           value={formData.role || ''}
-                          onChange={e => setFormData(prev => ({ ...prev, role: e.target.value as SystemUser['role'], assignedFacultyId: '' }))}
+                          onChange={e => {
+                            const nextRole = e.target.value as SystemUser['role'];
+                            setFormData(prev => {
+                              let autoMatchedTranslatorId = prev.assignedTranslatorId || '';
+                              if (isInterpreterRole(nextRole) && !autoMatchedTranslatorId) {
+                                const emailLower = (prev.email || '').trim().toLowerCase();
+                                const nameLower = (prev.fullName || '').trim().toLowerCase();
+                                const match = sortedTranslators.find(trItem =>
+                                  (selectedHrEmployeeId && trItem.hrEmployeeId === selectedHrEmployeeId) ||
+                                  (emailLower && (trItem.email || '').trim().toLowerCase() === emailLower) ||
+                                  (nameLower && getTranslatorDisplayName(trItem).toLowerCase() === nameLower)
+                                );
+                                if (match) autoMatchedTranslatorId = match.id;
+                              }
+                              return {
+                                ...prev,
+                                role: nextRole,
+                                assignedFacultyId: '',
+                                assignedTranslatorId: isInterpreterRole(nextRole) ? autoMatchedTranslatorId : ''
+                              };
+                            });
+                          }}
                           className="w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                         >
                           {roleDefinitions.map(r => (
@@ -2161,6 +2232,111 @@ export const Management = () => {
                         </select>
                       </div>
                     </div>
+
+                    {isInterpreterRole(formData.role) && (
+                      <div className="rounded-xl border border-teal-200 dark:border-teal-800/70 bg-teal-50/70 dark:bg-teal-950/30 p-3.5 sm:p-4 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+                              <Languages size={15} />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-slate-900 dark:text-white">
+                                {tr(
+                                  'Assign Registered Interpreter *',
+                                  'Dooro Turjubaanka Ku Diiwaangashan *',
+                                  'اختر المترجم الطبي المسجل *',
+                                  'የተመዘገበ አስተርጓሚ ይምረጡ *'
+                                )}
+                              </label>
+                              <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                                {tr(
+                                  'On the Patients page, this user will ONLY see patients assigned to the selected interpreter.',
+                                  'Bogga Bukaannada (Patients), user-kan wuxuu arki karaa KALIYA bukaannada lagu assign gareeyay turjubaanka la doortay.',
+                                  'في صفحة المرضى، سيتمكن هذا المستخدم فقط من رؤية المرضى المخصصين للمترجم المحدد.',
+                                  'በታካሚዎች ገጽ ላይ ይህ ተጠቃሚ ለተመረጠው አስተርጓሚ የተመደቡ ታካሚዎችን ብቻ ማየት ይችላል።'
+                                )}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        {sortedTranslators.length > 0 ? (
+                          <select
+                            required={sortedTranslators.length > 0}
+                            value={formData.assignedTranslatorId || ''}
+                            onChange={e => {
+                              const selectedId = e.target.value;
+                              const chosenTranslator = sortedTranslators.find(trItem => trItem.id === selectedId);
+                              setFormData(prev => ({
+                                ...prev,
+                                assignedTranslatorId: selectedId,
+                                fullName: prev.fullName?.trim() ? prev.fullName : (chosenTranslator ? getTranslatorDisplayName(chosenTranslator) : prev.fullName),
+                                email: prev.email?.trim() ? prev.email : (chosenTranslator?.email || prev.email),
+                                avatarUrl: prev.avatarUrl?.trim() ? prev.avatarUrl : (chosenTranslator?.avatarUrl || prev.avatarUrl)
+                              }));
+                            }}
+                            aria-label={tr(
+                              'Assign Registered Interpreter',
+                              'Dooro Turjubaanka Ku Diiwaangashan',
+                              'اختر المترجم الطبي المسجل',
+                              'የተመዘገበ አስተርጓሚ ይምረጡ'
+                            )}
+                            className="w-full min-h-[42px] px-3.5 py-2 text-sm font-medium rounded-xl border border-teal-300 dark:border-teal-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer"
+                          >
+                            <option value="">
+                              {tr(
+                                '-- Select Registered Interpreter --',
+                                '-- Dooro Turjubaanka la rabo --',
+                                '-- اختر المترجم المسجل --',
+                                '-- የተመዘገበ አስተርጓሚ ይምረጡ --'
+                              )}
+                            </option>
+                            {sortedTranslators.map(trItem => (
+                              <option key={trItem.id} value={trItem.id}>
+                                {trItem.translatorCode} · {getTranslatorDisplayName(trItem)} ({(trItem.languagePairs || []).join(', ') || 'Multi-language'}) — {trItem.status}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <div className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-200 flex items-center gap-2">
+                            <AlertTriangle size={14} className="shrink-0" />
+                            <span>
+                              {tr(
+                                'No interpreters are registered yet. Register an interpreter under Medical Interpreters first.',
+                                'Weli turjubaan lagama diiwaangelin qaybta Medical Interpreters.',
+                                'لا يوجد مترجمون مسجلون بعد. يرجى تسجيل مترجم أولاً.',
+                                'እስካሁን የተመዘገበ አስተርጓሚ የለም። በመጀመሪያ አስተርጓሚ ይመዝግቡ።'
+                              )}
+                            </span>
+                          </div>
+                        )}
+
+                        {selectedLinkedTranslator && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white dark:bg-slate-900 border border-teal-200/80 dark:border-teal-800/60 px-3 py-2 text-xs">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <img
+                                src={selectedLinkedTranslator.avatarUrl || getInitialsAvatar(getTranslatorDisplayName(selectedLinkedTranslator))}
+                                alt={getTranslatorDisplayName(selectedLinkedTranslator)}
+                                className="w-7 h-7 rounded-lg object-cover border border-teal-200 dark:border-teal-800 shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <p className="font-bold text-slate-900 dark:text-white truncate">
+                                  {getTranslatorDisplayName(selectedLinkedTranslator)} · <span className="font-mono text-teal-600 dark:text-teal-400">{selectedLinkedTranslator.translatorCode}</span>
+                                </p>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                  {(selectedLinkedTranslator.languagePairs || []).join(' • ') || 'Certified Interpreter'}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 dark:text-teal-300">
+                              <Check size={13} />
+                              <span>{tr('Interpreter Linked', 'Turjubaan Waa La Xiray', 'تم ربط المترجم', 'አስተርጓሚው ተገናኝቷል')}</span>
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400">
                       <ShieldCheck size={16} className="text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
@@ -2209,6 +2385,9 @@ export const Management = () => {
         const userAuditLogs = auditLogs.filter(log => log.userId === viewingUser.id || log.username === viewingUser.username);
         const userRoleDef = roleDefinitions.find(r => r.name === viewingUser.role);
         const userFaculty = faculties.find(f => f.id === viewingUser.assignedFacultyId);
+        const userTranslator = viewingUser.assignedTranslatorId
+          ? translators.find(trItem => trItem.id === viewingUser.assignedTranslatorId)
+          : null;
         const avatarSrc = viewingUser.avatarUrl && !viewingUser.avatarUrl.includes('picsum.photos')
           ? viewingUser.avatarUrl
           : getInitialsAvatar(viewingUser.fullName);
@@ -2352,6 +2531,17 @@ export const Management = () => {
                         {formatRoleName(viewingUser.role)}
                       </span>
                     </div>
+
+                    {userTranslator && (
+                      <div>
+                        <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                          {tr('Linked Interpreter', 'Turjubaanka Ku Xiran', 'المترجم المرتبط', 'የተገናኘ አስተርጓሚ')}
+                        </span>
+                        <span className="text-sm font-bold text-teal-600 dark:text-teal-400 block truncate">
+                          {getTranslatorDisplayName(userTranslator)} ({userTranslator.translatorCode})
+                        </span>
+                      </div>
+                    )}
 
                     <div>
                       <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">

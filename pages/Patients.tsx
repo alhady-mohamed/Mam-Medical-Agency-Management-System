@@ -198,6 +198,7 @@ const LANGUAGE_PAIRS = [
   'Amharic <-> English'
 ];
 
+const isInterpreterRole = (role?: string): boolean => /(interpreter|translator)/i.test(role || '');
 const getPatName = (p: Patient) => p.fullName || `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Patient';
 const getDocName = (d?: { fullName?: string; title?: string; firstName?: string; lastName?: string } | null) =>
   d ? (d.fullName || `${d.title || ''} ${d.firstName || ''} ${d.lastName || ''}`.trim() || 'Specialist Doctor') : '';
@@ -319,9 +320,45 @@ export const Patients: React.FC = () => {
   const interpreterFileInputRef = React.useRef<HTMLInputElement | null>(null);
   const editCaseFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
+  const isInterpreterUser = useMemo(() => isInterpreterRole(currentUser?.role), [currentUser?.role]);
+
+  const linkedInterpreter = useMemo(() => {
+    if (!isInterpreterUser) return null;
+    if (currentUser?.assignedTranslatorId) {
+      const direct = translators.find(item => item.id === currentUser.assignedTranslatorId);
+      if (direct) return direct;
+    }
+    const userEmail = (currentUser?.email || '').trim().toLowerCase();
+    const userName = (currentUser?.fullName || '').trim().toLowerCase();
+    return (
+      translators.find(item =>
+        (userEmail && (item.email || '').trim().toLowerCase() === userEmail) ||
+        (userName && getTransName(item).trim().toLowerCase() === userName)
+      ) || null
+    );
+  }, [isInterpreterUser, currentUser?.assignedTranslatorId, currentUser?.email, currentUser?.fullName, translators]);
+
+  const effectiveTranslatorId = currentUser?.assignedTranslatorId || linkedInterpreter?.id || '';
+
+  const scopedPatients = useMemo(() => {
+    if (!isInterpreterUser) return patients;
+    if (!effectiveTranslatorId) return [];
+    return patients.filter(p => p.assignedTranslatorId === effectiveTranslatorId);
+  }, [isInterpreterUser, effectiveTranslatorId, patients]);
+
+  useEffect(() => {
+    if (!isInterpreterUser) return;
+    if (selectedPatient && !scopedPatients.some(p => p.id === selectedPatient.id)) {
+      setSelectedPatient(null);
+    }
+    if (triagePatient && !scopedPatients.some(p => p.id === triagePatient.id)) {
+      setTriagePatient(null);
+    }
+  }, [isInterpreterUser, scopedPatients, selectedPatient, triagePatient]);
+
   const liveSelectedPatient = useMemo(
-    () => (selectedPatient ? patients.find(p => p.id === selectedPatient.id) || selectedPatient : null),
-    [patients, selectedPatient]
+    () => (selectedPatient ? scopedPatients.find(p => p.id === selectedPatient.id) || null : null),
+    [scopedPatients, selectedPatient]
   );
 
   const getConsultStateLabel = (state?: InterpreterConsultState) => {
@@ -1106,7 +1143,7 @@ export const Patients: React.FC = () => {
   };
 
   const filteredPatients = useMemo(() => {
-    return patients.filter(p => {
+    return scopedPatients.filter(p => {
       const q = searchQuery.toLowerCase();
       const name = getPatName(p).toLowerCase();
       const complaint = getPatComplaint(p).toLowerCase();
@@ -1128,7 +1165,7 @@ export const Patients: React.FC = () => {
       const matchesPriority = priorityFilter === 'All' || prio === priorityFilter || (priorityFilter === 'Emergency' && prio === 'Critical / Emergency');
       return matchesSearch && matchesStatus && matchesSpecialty && matchesPriority;
     });
-  }, [patients, searchQuery, statusFilter, specialtyFilter, priorityFilter]);
+  }, [scopedPatients, searchQuery, statusFilter, specialtyFilter, priorityFilter]);
 
   const getPriorityBadge = (priority?: TriagePriority) => {
     switch (priority) {
@@ -1338,13 +1375,13 @@ export const Patients: React.FC = () => {
   const perms = getTabPermissions('patients', 'Patient Registry');
 
   // KPI summary counts
-  const emergencyCount = patients.filter(p => {
+  const emergencyCount = scopedPatients.filter(p => {
     const pr = getPatPriority(p);
     return pr === 'Emergency' || pr === 'Critical / Emergency' || pr === 'Urgent';
   }).length;
-  const pendingTriageCount = patients.filter(p => p.caseStatus === 'Pending Triage' || p.caseStatus === 'In Translation').length;
-  const underReviewCount = patients.filter(p => p.caseStatus === 'Under Medical Review' || p.caseStatus === 'Consultation Scheduled').length;
-  const completedCount = patients.filter(p => p.caseStatus === 'Completed').length;
+  const pendingTriageCount = scopedPatients.filter(p => p.caseStatus === 'Pending Triage' || p.caseStatus === 'In Translation').length;
+  const underReviewCount = scopedPatients.filter(p => p.caseStatus === 'Under Medical Review' || p.caseStatus === 'Consultation Scheduled').length;
+  const completedCount = scopedPatients.filter(p => p.caseStatus === 'Completed').length;
 
   const listViewVisible = !selectedPatient && !triagePatient;
 
@@ -1393,17 +1430,82 @@ export const Patients: React.FC = () => {
         </div>
       </div>
 
+      {/* Assigned Interpreter Scope Banner */}
+      {isInterpreterUser && canViewRegistry && (
+        <div className={`rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
+          effectiveTranslatorId
+            ? 'bg-teal-50/80 dark:bg-teal-950/30 border-teal-200 dark:border-teal-800/70 text-teal-900 dark:text-teal-100'
+            : 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-100'
+        }`}>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+              effectiveTranslatorId
+                ? 'bg-teal-500/15 text-teal-600 dark:text-teal-400'
+                : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+            }`}>
+              <Languages size={16} />
+            </div>
+            <div className="min-w-0">
+              {effectiveTranslatorId ? (
+                <>
+                  <p className="font-bold truncate">
+                    {tr(
+                      `Assigned Interpreter View: ${linkedInterpreter ? getTransName(linkedInterpreter) : currentUser?.fullName}${linkedInterpreter?.translatorCode ? ` (${linkedInterpreter.translatorCode})` : ''}`,
+                      `Muqaalka Turjubaanka: ${linkedInterpreter ? getTransName(linkedInterpreter) : currentUser?.fullName}${linkedInterpreter?.translatorCode ? ` (${linkedInterpreter.translatorCode})` : ''}`,
+                      `عرض المترجم المخصص: ${linkedInterpreter ? getTransName(linkedInterpreter) : currentUser?.fullName}`,
+                      `የተመደበ አስተርጓሚ እይታ: ${linkedInterpreter ? getTransName(linkedInterpreter) : currentUser?.fullName}`
+                    )}
+                  </p>
+                  <p className="text-[11px] opacity-80">
+                    {tr(
+                      'Showing only patients specifically assigned to your interpreter profile.',
+                      'Waxaad arkaysaa kaliya bukaannada adiga lagugu assign gareeyay.',
+                      'يتم عرض المرضى المخصصين لملفك كمترجم فقط.',
+                      'ለአንተ የተመደቡ ታካሚዎችን ብቻ እየታየ ነው።'
+                    )}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-bold">
+                    {tr(
+                      'No registered interpreter profile is linked to this user account yet.',
+                      'Weli akoonkan laguma xirin turjubaan ka diiwaangashan System Management.',
+                      'لم يتم ربط هذا الحساب بملف مترجم مسجل في إدارة النظام بعد.',
+                      'ይህ የተጠቃሚ መለያ እስካሁን ከተመዘገበ አስተርጓሚ ጋር አልተገናኘም።'
+                    )}
+                  </p>
+                  <p className="text-[11px] opacity-80">
+                    {tr(
+                      'Ask a System Administrator to select your Interpreter profile under System Management -> Users.',
+                      'Ka codso Admin-ka inuu ka doorto turjubaankaaga qaybta System Management -> Users.',
+                      'اطلب من مسؤول النظام ربط ملف المترجم الخاص بك من إدارة النظام.',
+                      'የሲስተም አስተዳዳሪው በSystem Management -> Users ውስጥ አስተርጓሚዎን እንዲመርጥ ይጠይቁ።'
+                    )}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-current/15 font-bold tabular-nums shrink-0">
+            {scopedPatients.length} {tr('Assigned', 'Loo Xiray', 'مخصص', 'የተመደቡ')}
+          </span>
+        </div>
+      )}
+
       {/* Single-Elevation 4-Metric KPI Summary Strip */}
       {canViewRegistry && (
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
         <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x rtl:sm:divide-x-reverse divide-slate-200 dark:divide-slate-800">
           <div className="p-4 sm:p-5">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
-              {tr('Total Patients', 'Wadarta Bukaannada', 'إجمالي المرضى', 'ጠቅላላ ታካሚዎች')}
+              {isInterpreterUser
+                ? tr('Assigned Patients', 'Bukaannada Laguu Xiray', 'المرضى المخصصون', 'የተመደቡ ታካሚዎች')
+                : tr('Total Patients', 'Wadarta Bukaannada', 'إجمالي المرضى', 'ጠቅላላ ታካሚዎች')}
             </div>
             <div className="mt-1.5 flex items-baseline justify-between gap-2">
               <span className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
-                {patients.length}
+                {scopedPatients.length}
               </span>
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
                 {tr('Active dossiers', 'Galal firfircoon', 'ملفات نشطة', 'ንቁ መዝገቦች')}
@@ -1555,10 +1657,10 @@ export const Patients: React.FC = () => {
               <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap shrink-0">
                 <span>
                   {tr(
-                    `Showing ${filteredPatients.length} of ${patients.length} patients`,
-                    `Waxaa muuqda ${filteredPatients.length} / ${patients.length} bukaan`,
-                    `عرض ${filteredPatients.length} من أصل ${patients.length} مريض`,
-                    `${filteredPatients.length} / ${patients.length} ታካሚዎች`
+                    `Showing ${filteredPatients.length} of ${scopedPatients.length} patients`,
+                    `Waxaa muuqda ${filteredPatients.length} / ${scopedPatients.length} bukaan`,
+                    `عرض ${filteredPatients.length} من أصل ${scopedPatients.length} مريض`,
+                    `${filteredPatients.length} / ${scopedPatients.length} ታካሚዎች`
                   )}
                 </span>
                 {(searchQuery.trim() !== '' || statusFilter !== 'All' || specialtyFilter !== 'All' || priorityFilter !== 'All') && (
@@ -1741,7 +1843,19 @@ export const Patients: React.FC = () => {
                 {filteredPatients.length === 0 && (
                   <tr>
                     <td colSpan={6} className="py-12 text-center text-slate-400">
-                      {isSo ? 'Ma jiro bukaan u dhigma raadintaada.' : 'No patient records match your filter criteria.'}
+                      {isInterpreterUser && scopedPatients.length === 0
+                        ? tr(
+                            'No patients have been assigned to you yet.',
+                            'Weli bukaan laguguma assign gareynin.',
+                            'لم يتم تخصيص أي مرضى لك حتى الآن.',
+                            'እስካሁን የተመደቡልዎ ታካሚዎች የሉም።'
+                          )
+                        : tr(
+                            'No patient records match your filter criteria.',
+                            'Ma jiro bukaan u dhigma raadintaada.',
+                            'لا توجد سجلات مرضى مطابقة لمعايير البحث.',
+                            'ከፍለጋዎ ጋር የሚዛመድ ታካሚ አልተገኘም።'
+                          )}
                     </td>
                   </tr>
                 )}
