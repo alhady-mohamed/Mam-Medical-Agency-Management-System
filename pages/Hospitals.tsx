@@ -34,6 +34,7 @@ import {
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { useData } from '../services/dataService';
 import { Hospital, HospitalDepartment, HospitalDoctorRosterItem, MedicalDoctor } from '../types';
+import { DeletionAuditModal, DeletionAuditTarget } from '../components/DeletionAuditModal';
 
 const getDocDisplayName = (d: MedicalDoctor) =>
   d.fullName || `${d.title ? `${d.title} ` : ''}${d.firstName || ''} ${d.lastName || ''}`.trim() || 'Specialist Doctor';
@@ -115,7 +116,7 @@ export const Hospitals: React.FC = () => {
     patients,
     addHospital,
     updateHospital,
-    deleteHospital,
+    deletionRequests,
     addDoctor,
     canAccessTab,
     getTabPermissions,
@@ -145,6 +146,26 @@ export const Hospitals: React.FC = () => {
 
   // Hospital Profile Window State
   const [viewingHospitalId, setViewingHospitalId] = useState<string | null>(null);
+  const [deleteAuditTarget, setDeleteAuditTarget] = useState<DeletionAuditTarget | null>(null);
+
+  const pendingHospitalDeleteIds = useMemo(() => {
+    const ids = new Set<string>();
+    (deletionRequests || []).forEach(req => {
+      if (req.status === 'Pending' && req.entityType === 'Hospital') {
+        ids.add(req.entityId);
+      }
+    });
+    return ids;
+  }, [deletionRequests]);
+
+  const openHospitalDeletionAudit = (hosp: Hospital) => {
+    setDeleteAuditTarget({
+      entityType: 'Hospital',
+      entityId: hosp.id,
+      entityName: hosp.name,
+      subtitle: `${hosp.hospitalCode} · ${hosp.city}, ${hosp.country} · ${hosp.type}`
+    });
+  };
   const [profileTab, setProfileTab] = useState<'overview' | 'departments' | 'doctors' | 'referrals'>('overview');
   const [copiedValue, setCopiedValue] = useState<string | null>(null);
 
@@ -931,6 +952,7 @@ export const Hospitals: React.FC = () => {
               {filteredHospitals.map(hosp => {
                 const hospDoctors = getHospitalDoctors(hosp);
                 const hospPatients = getHospitalPatients(hosp);
+                const isPendingDelete = pendingHospitalDeleteIds.has(hosp.id);
                 return (
                   <div
                     key={hosp.id}
@@ -959,16 +981,23 @@ export const Hospitals: React.FC = () => {
                           </div>
                         </div>
 
-                        <span className={`inline-flex items-center gap-1 text-[10px] font-semibold shrink-0 pt-0.5 ${
-                          hosp.status === 'Verified Partner'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : hosp.status === 'Active'
-                              ? 'text-sky-600 dark:text-sky-400'
-                              : 'text-amber-600 dark:text-amber-400'
-                        }`}>
-                          <CheckCircle2 size={12} />
-                          <span>{hosp.status === 'Verified Partner' ? (isSo ? 'La Xaqiijiyay' : 'Verified') : hosp.status}</span>
-                        </span>
+                        <div className="flex flex-col items-end gap-1 shrink-0 pt-0.5">
+                          <span className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
+                            hosp.status === 'Verified Partner'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : hosp.status === 'Active'
+                                ? 'text-sky-600 dark:text-sky-400'
+                                : 'text-amber-600 dark:text-amber-400'
+                          }`}>
+                            <CheckCircle2 size={12} />
+                            <span>{hosp.status === 'Verified Partner' ? (isSo ? 'La Xaqiijiyay' : 'Verified') : hosp.status}</span>
+                          </span>
+                          {isPendingDelete && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 whitespace-nowrap">
+                              {tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'ስረዛ በመጠባበቅ ላይ')}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       {/* Compact Contact, Address & Departments */}
@@ -1052,9 +1081,17 @@ export const Hospitals: React.FC = () => {
                           {perms.write && (
                             <button
                               type="button"
-                              onClick={() => deleteHospital(hosp.id)}
-                              title={isSo ? 'Tirtir' : 'Delete Hospital'}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                              onClick={() => openHospitalDeletionAudit(hosp)}
+                              title={
+                                isPendingDelete
+                                  ? tr('Pending Deletion Audit Approval', 'Codsiga Tirtiridda Wuu Sugayaa Admin-ka', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')
+                                  : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                              }
+                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                isPendingDelete
+                                  ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400'
+                                  : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800'
+                              }`}
                             >
                               <Trash2 size={14} />
                             </button>
@@ -1084,6 +1121,7 @@ export const Hospitals: React.FC = () => {
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                     {filteredHospitals.map(hosp => {
                       const hospDoctors = getHospitalDoctors(hosp);
+                      const isPendingDelete = pendingHospitalDeleteIds.has(hosp.id);
                       return (
                         <tr
                           key={hosp.id}
@@ -1097,13 +1135,18 @@ export const Hospitals: React.FC = () => {
                                 <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm truncate max-w-[220px] sm:max-w-[280px] group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
                                   {hosp.shortName || hosp.name}
                                 </div>
-                                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                                   <span className="font-mono font-semibold text-sky-600 dark:text-sky-400 tabular-nums">{hosp.hospitalCode}</span>
                                   <span aria-hidden="true">·</span>
                                   <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                                     <span>{hosp.status}</span>
                                   </span>
+                                  {isPendingDelete && (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60">
+                                      {tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'ስረዛ በመጠባበቅ ላይ')}
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -1147,9 +1190,17 @@ export const Hospitals: React.FC = () => {
                               {perms.write && (
                                 <button
                                   type="button"
-                                  onClick={() => deleteHospital(hosp.id)}
-                                  title={isSo ? 'Tirtir' : 'Delete Hospital'}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                                  onClick={() => openHospitalDeletionAudit(hosp)}
+                                  title={
+                                    isPendingDelete
+                                      ? tr('Pending Deletion Audit Approval', 'Codsiga Tirtiridda Wuu Sugayaa Admin-ka', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')
+                                      : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                                  }
+                                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                    isPendingDelete
+                                      ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400'
+                                      : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800'
+                                  }`}
                                 >
                                   <Trash2 size={14} />
                                 </button>
@@ -1942,6 +1993,17 @@ export const Hospitals: React.FC = () => {
 
                   {/* Single Primary Action Cluster (No Duplicate Buttons) */}
                   <div className="flex items-center gap-2 shrink-0 self-end sm:self-start">
+                    {perms.write && (
+                      <button
+                        type="button"
+                        onClick={() => openHospitalDeletionAudit(viewingHospital)}
+                        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        title={tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')}
+                      >
+                        <Trash2 size={14} />
+                        <span className="hidden sm:inline">{tr('Request Delete', 'Codso Tirtir', 'طلب الحذف', 'መሰረዝ ጠይቅ')}</span>
+                      </button>
+                    )}
                     {perms.update && (
                       <button
                         type="button"
@@ -2608,6 +2670,16 @@ export const Hospitals: React.FC = () => {
           </div>
         );
       })(), document.body)}
+
+      <DeletionAuditModal
+        target={deleteAuditTarget}
+        onClose={() => setDeleteAuditTarget(null)}
+        onSubmitted={submitted => {
+          if (viewingHospitalId && viewingHospitalId === submitted.entityId) {
+            setViewingHospitalId(null);
+          }
+        }}
+      />
     </div>
   );
 };

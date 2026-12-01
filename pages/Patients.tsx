@@ -16,6 +16,7 @@ import {
   MapPin,
   HeartPulse,
   ShieldCheck,
+  ShieldAlert,
   Edit3,
   Trash2,
   Eye,
@@ -64,7 +65,6 @@ import { getInitialsAvatar } from '../constants';
 import {
   processPatientUploadFile,
   resolveAttachmentDataUrl,
-  deleteLocalAttachmentBlob,
   formatFileSize
 } from '../services/patientFileStorage';
 
@@ -221,7 +221,8 @@ export const Patients: React.FC = () => {
     diagnosticReports,
     addPatient,
     updatePatient,
-    deletePatient,
+    deletionRequests,
+    requestDeletion,
     canAccessTab,
     getTabPermissions,
     currentUser,
@@ -305,12 +306,39 @@ export const Patients: React.FC = () => {
   } | null>(null);
   const [stagedEditFiles, setStagedEditFiles] = useState<File[]>([]);
   const [isSavingCaseEdit, setIsSavingCaseEdit] = useState(false);
-  const [deleteConfirmCaseGroup, setDeleteConfirmCaseGroup] = useState<{
-    groupKey: string;
-    title: string;
-    attachments: PatientMedicalAttachment[];
+  const [deleteAuditTarget, setDeleteAuditTarget] = useState<{
+    entityType: 'Patient' | 'PatientCaseGroup' | 'PatientAttachment';
+    entityId: string;
+    entityName: string;
+    subtitle?: string;
+    parentEntityId?: string;
+    attachmentIds?: string[];
+    fileCount?: number;
   } | null>(null);
-  const [isDeletingCaseGroup, setIsDeletingCaseGroup] = useState(false);
+  const [deleteAuditReason, setDeleteAuditReason] = useState('');
+  const [deleteAuditError, setDeleteAuditError] = useState<string | null>(null);
+  const [isSubmittingDeleteAudit, setIsSubmittingDeleteAudit] = useState(false);
+
+  const pendingPatientDeletionIds = useMemo(() => {
+    const ids = new Set<string>();
+    (deletionRequests || []).forEach(req => {
+      if (req.status === 'Pending' && req.entityType === 'Patient') {
+        ids.add(req.entityId);
+      }
+    });
+    return ids;
+  }, [deletionRequests]);
+
+  const pendingAttachmentDeletionIds = useMemo(() => {
+    const ids = new Set<string>();
+    (deletionRequests || []).forEach(req => {
+      if (req.status === 'Pending' && (req.entityType === 'PatientCaseGroup' || req.entityType === 'PatientAttachment')) {
+        ids.add(req.entityId);
+        (req.attachmentIds || []).forEach(attId => ids.add(attId));
+      }
+    });
+    return ids;
+  }, [deletionRequests]);
   const [uploadFeedback, setUploadFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [previewAttachment, setPreviewAttachment] = useState<{
     attachment: PatientMedicalAttachment;
@@ -460,7 +488,7 @@ export const Patients: React.FC = () => {
     setActiveCaseGroupKey(null);
     setEditingCaseGroup(null);
     setStagedEditFiles([]);
-    setDeleteConfirmCaseGroup(null);
+    setDeleteAuditTarget(null);
     setUploadFeedback(null);
     setPreviewAttachment(null);
     setDossierPreviewAtt(null);
@@ -477,7 +505,7 @@ export const Patients: React.FC = () => {
     setActiveCaseGroupKey(null);
     setEditingCaseGroup(null);
     setStagedEditFiles([]);
-    setDeleteConfirmCaseGroup(null);
+    setDeleteAuditTarget(null);
     setPreviewAttachment(null);
     setDossierPreviewAtt(null);
     setUploadFeedback(null);
@@ -788,24 +816,48 @@ export const Patients: React.FC = () => {
     }
   };
 
-  const handleDeleteAttachment = async (att: PatientMedicalAttachment) => {
+  const openPatientDeleteAuditModal = (patient: Patient) => {
+    setDeleteAuditReason('');
+    setDeleteAuditError(null);
+    setDeleteAuditTarget({
+      entityType: 'Patient',
+      entityId: patient.id,
+      entityName: `${getPatName(patient)} (${patient.patientCode})`,
+      subtitle: `${getPatSpecialty(patient)} · ${getPatCity(patient)}`
+    });
+  };
+
+  const openCaseGroupDeleteAuditModal = (group: {
+    groupKey: string;
+    title: string;
+    attachments: PatientMedicalAttachment[];
+  }) => {
     if (!liveSelectedPatient) return;
-    if (att.localBlobKey) {
-      await deleteLocalAttachmentBlob(att.localBlobKey);
-    }
-    const remaining = (liveSelectedPatient.medicalAttachments || []).filter(item => item.id !== att.id);
-    const updatedPatient: Patient = {
-      ...liveSelectedPatient,
-      medicalAttachments: remaining
-    };
-    updatePatient(updatedPatient);
-    setSelectedPatient(updatedPatient);
-    if (previewAttachment?.attachment.id === att.id) {
-      setPreviewAttachment(null);
-    }
-    setUploadFeedback({
-      type: 'success',
-      message: isSo ? `Faylka "${att.fileName}" waa la tirtiray.` : `Removed "${att.fileName}".`
+    setDeleteAuditReason('');
+    setDeleteAuditError(null);
+    setDeleteAuditTarget({
+      entityType: 'PatientCaseGroup',
+      entityId: group.groupKey,
+      entityName: `${group.title} (${getPatName(liveSelectedPatient)})`,
+      subtitle: `${liveSelectedPatient.patientCode} · ${group.attachments.length} file(s)`,
+      parentEntityId: liveSelectedPatient.id,
+      attachmentIds: group.attachments.map(a => a.id),
+      fileCount: group.attachments.length
+    });
+  };
+
+  const handleDeleteAttachment = (att: PatientMedicalAttachment) => {
+    if (!liveSelectedPatient) return;
+    setDeleteAuditReason('');
+    setDeleteAuditError(null);
+    setDeleteAuditTarget({
+      entityType: 'PatientAttachment',
+      entityId: att.id,
+      entityName: `${att.fileName} (${getPatName(liveSelectedPatient)})`,
+      subtitle: `${liveSelectedPatient.patientCode} · ${att.category}`,
+      parentEntityId: liveSelectedPatient.id,
+      attachmentIds: [att.id],
+      fileCount: 1
     });
   };
 
@@ -927,44 +979,81 @@ export const Patients: React.FC = () => {
     }
   };
 
-  const handleConfirmDeleteCaseGroup = async () => {
-    if (!liveSelectedPatient || !deleteConfirmCaseGroup) return;
-    setIsDeletingCaseGroup(true);
-    try {
-      const idsToDelete = new Set(deleteConfirmCaseGroup.attachments.map(a => a.id));
-      for (const att of deleteConfirmCaseGroup.attachments) {
-        if (att.localBlobKey) {
-          await deleteLocalAttachmentBlob(att.localBlobKey);
-        }
-      }
-      const remaining = (liveSelectedPatient.medicalAttachments || []).filter(item => !idsToDelete.has(item.id));
-      const updatedPatient: Patient = {
-        ...liveSelectedPatient,
-        medicalAttachments: remaining
-      };
-      updatePatient(updatedPatient);
-      setSelectedPatient(updatedPatient);
+  const handleSubmitDeletionAudit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteAuditTarget) return;
 
-      if (activeCaseGroupKey === deleteConfirmCaseGroup.groupKey) {
-        setActiveCaseGroupKey(null);
-      }
-      if (previewAttachment && idsToDelete.has(previewAttachment.attachment.id)) {
-        setPreviewAttachment(null);
-      }
-
-      const deletedTitle = deleteConfirmCaseGroup.title;
-      setDeleteConfirmCaseGroup(null);
-      setUploadFeedback({
-        type: 'success',
-        message: tr(
-          `Deleted case "${deletedTitle}" and its files.`,
-          `Kiiska "${deletedTitle}" iyo faylashiisii waa la tirtiray.`,
-          `تم حذف الحالة "${deletedTitle}" وملفاتها.`,
-          `ጉዳዩ "${deletedTitle}" እና ፋይሎቹ ተሰርዘዋል።`
+    const alreadyPending = (deletionRequests || []).some(
+      req =>
+        req.status === 'Pending' &&
+        req.entityType === deleteAuditTarget.entityType &&
+        req.entityId === deleteAuditTarget.entityId
+    );
+    if (alreadyPending) {
+      setDeleteAuditError(
+        tr(
+          'A deletion request for this record is already pending Admin approval in Notifications → Deletion Audit.',
+          'Codsi tirtir ah oo xogtan ku saabsan ayaa horey ugu jira Notifications → Deletion Audit oo sugaya oggolaanshaha Admin-ka.',
+          'يوجد طلب حذف معلق بالفعل لهذا السجل في الإشعارات بانتظار موافقة المشرف.',
+          'የዚህ መዝገብ የመሰረዝ ጥያቄ ቀድሞውኑ የአስተዳዳሪ ማረጋገጫ በመጠባበቅ ላይ ነው።'
         )
+      );
+      return;
+    }
+
+    const cleanReason = deleteAuditReason.trim();
+    if (cleanReason.length < 3) {
+      setDeleteAuditError(
+        tr(
+          'Please enter a clear reason (at least 3 characters) before submitting.',
+          'Fadlan geli sababta aad u tirtirayso (ugu yaraan 3 xaraf) ka hor intaadan dirin.',
+          'يرجى إدخال سبب واضح للحذف (3 أحرف على الأقل) قبل الإرسال.',
+          'ከማስገባትዎ በፊት እባክዎ ግልጽ ምክንያት ያስገቡ (ቢያንስ 3 ቁምፊዎች)።'
+        )
+      );
+      return;
+    }
+
+    setIsSubmittingDeleteAudit(true);
+    try {
+      requestDeletion({
+        entityType: deleteAuditTarget.entityType,
+        entityId: deleteAuditTarget.entityId,
+        entityName: deleteAuditTarget.entityName,
+        reason: cleanReason,
+        ...(deleteAuditTarget.parentEntityId ? { parentEntityId: deleteAuditTarget.parentEntityId } : {}),
+        ...(deleteAuditTarget.attachmentIds ? { attachmentIds: deleteAuditTarget.attachmentIds } : {})
       });
+
+      const targetName = deleteAuditTarget.entityName;
+      addNotification({
+        title: tr('Sent to Deletion Audit', 'Waxaa Loo Diray Deletion Audit', 'تم الإرسال إلى تدقيق الحذف', 'ወደ ስረዛ ኦዲት ተልኳል'),
+        message: tr(
+          `Deletion request for "${targetName}" is waiting for Admin approval in Notifications → Deletion Audit.`,
+          `Codsiga tirtiridda "${targetName}" wuxuu ku jiraa Notifications → Deletion Audit isagoo sugaya oggolaanshaha Admin-ka.`,
+          `طلب حذف "${targetName}" بانتظار موافقة المشرف في تبويب تدقيق الحذف بالإشعارات.`,
+          `የ"${targetName}" የመሰረዝ ጥያቄ በማሳወቂያዎች → የመሰረዝ ኦዲት ውስጥ የአስተዳዳሪ ማረጋገጫ በመጠባበቅ ላይ ነው።`
+        ),
+        type: 'warning'
+      });
+
+      if (deleteAuditTarget.entityType !== 'Patient') {
+        setUploadFeedback({
+          type: 'success',
+          message: tr(
+            `Deletion request for "${targetName}" sent to Notifications → Deletion Audit for Admin approval.`,
+            `Codsiga tirtiridda "${targetName}" waxaa loo diray Notifications → Deletion Audit si Admin-ku u oggolaado.`,
+            `تم إرسال طلب حذف "${targetName}" إلى تدقيق الحذف لموافقة المشرف.`,
+            `የ"${targetName}" የመሰረዝ ጥያቄ ለአስተዳዳሪ ማረጋገጫ ተልኳል።`
+          )
+        });
+      }
+
+      setDeleteAuditTarget(null);
+      setDeleteAuditReason('');
+      setDeleteAuditError(null);
     } finally {
-      setIsDeletingCaseGroup(false);
+      setIsSubmittingDeleteAudit(false);
     }
   };
 
@@ -1722,6 +1811,12 @@ export const Patients: React.FC = () => {
                                   <span>{isSo ? 'Offline Draft' : 'Offline Draft'}</span>
                                 </span>
                               )}
+                              {pendingPatientDeletionIds.has(patient.id) && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-300/80 dark:border-rose-700/60">
+                                  <ShieldAlert size={10} className="shrink-0" />
+                                  <span>{tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')}</span>
+                                </span>
+                              )}
                             </div>
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                               {patient.patientCode}
@@ -1828,9 +1923,18 @@ export const Patients: React.FC = () => {
                           )}
                           {perms.write && (
                             <button
-                              onClick={() => deletePatient(patient.id)}
-                              title={isSo ? 'Tirtir' : 'Delete Record'}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
+                              type="button"
+                              onClick={() => openPatientDeleteAuditModal(patient)}
+                              title={
+                                pendingPatientDeletionIds.has(patient.id)
+                                  ? tr('Deletion request pending Admin approval', 'Codsiga tirtiridda wuxuu sugayaa Admin-ka', 'طلب الحذف بانتظار موافقة المشرف', 'የመሰረዝ ጥያቄ በመጠባበቅ ላይ ነው')
+                                  : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                              }
+                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                pendingPatientDeletionIds.has(patient.id)
+                                  ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400'
+                                  : 'text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:text-slate-400 dark:hover:bg-slate-800'
+                              }`}
                             >
                               <Trash2 size={15} />
                             </button>
@@ -3629,17 +3733,17 @@ export const Patients: React.FC = () => {
                                       type="button"
                                       onClick={e => {
                                         e.stopPropagation();
-                                        setDeleteConfirmCaseGroup({
+                                        openCaseGroupDeleteAuditModal({
                                           groupKey: group.groupKey,
                                           title: group.title,
                                           attachments: group.attachments
                                         });
                                       }}
-                                      title={tr('Delete Case', 'Tirtir Kiiska', 'حذف الحالة', 'ጉዳዩን ሰርዝ')}
+                                      title={tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب حذف الحالة', 'መሰረዝ ጠይቅ')}
                                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer"
                                     >
                                       <Trash2 size={12} />
-                                      <span className="hidden sm:inline">{tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}</span>
+                                      <span className="hidden sm:inline">{pendingAttachmentDeletionIds.has(group.groupKey) ? tr('Pending', 'Sugaya', 'معلق', 'በመጠባበቅ') : tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}</span>
                                     </button>
                                   </div>
                                 </div>
@@ -4433,7 +4537,7 @@ export const Patients: React.FC = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            setDeleteConfirmCaseGroup({
+                            openCaseGroupDeleteAuditModal({
                               groupKey: activeCaseGroup.groupKey,
                               title: activeCaseGroup.title,
                               attachments: activeCaseGroup.attachments
@@ -4442,7 +4546,7 @@ export const Patients: React.FC = () => {
                           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-colors cursor-pointer whitespace-nowrap"
                         >
                           <Trash2 size={14} />
-                          <span className="hidden sm:inline">{tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}</span>
+                          <span className="hidden sm:inline">{pendingAttachmentDeletionIds.has(activeCaseGroup.groupKey) ? tr('Pending', 'Sugaya', 'معلق', 'በመጠባበቅ') : tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}</span>
                         </button>
                         <button
                           type="button"
@@ -4833,63 +4937,6 @@ export const Patients: React.FC = () => {
                     </button>
                   </div>
                 </form>
-              </div>,
-              document.body
-            )}
-
-            {/* POP-UP MODAL: CONFIRM DELETE CASE RECORD */}
-            {deleteConfirmCaseGroup && typeof document !== 'undefined' && createPortal(
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="delete-case-confirm-title"
-                dir={isAr ? 'rtl' : 'ltr'}
-                onClick={e => {
-                  if (e.target === e.currentTarget && !isDeletingCaseGroup) {
-                    setDeleteConfirmCaseGroup(null);
-                  }
-                }}
-                className="fixed inset-0 z-[10001] flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200"
-              >
-                <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
-                  <div className="p-6 space-y-4">
-                    <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-                      <Trash2 size={22} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <h3 id="delete-case-confirm-title" className="text-base font-black text-slate-900 dark:text-white">
-                        {tr('Delete Case Record?', 'Ma Hubtaa Inaad Tirtirto Kiiskan?', 'هل تريد حذف سجل الحالة؟', 'የጉዳዩን መዝገብ መሰረዝ ይፈልጋሉ?')}
-                      </h3>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        {tr(
-                          `This will permanently delete "${deleteConfirmCaseGroup.title}" along with all ${deleteConfirmCaseGroup.attachments.length} attached file(s).`,
-                          `Tani waxay si joogto ah u tirtiraysaa "${deleteConfirmCaseGroup.title}" iyo dhammaan ${deleteConfirmCaseGroup.attachments.length} fayl ee ku jira.`,
-                          `سيتم حذف "${deleteConfirmCaseGroup.title}" وجميع الملفات المرفقة (${deleteConfirmCaseGroup.attachments.length}) نهائياً.`,
-                          `"${deleteConfirmCaseGroup.title}" እና ሁሉንም (${deleteConfirmCaseGroup.attachments.length}) ፋይሎች በቋሚነት ይሰርዛል።`
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
-                    <button
-                      type="button"
-                      disabled={isDeletingCaseGroup}
-                      onClick={() => setDeleteConfirmCaseGroup(null)}
-                      className="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-50"
-                    >
-                      {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isDeletingCaseGroup}
-                      onClick={handleConfirmDeleteCaseGroup}
-                      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white shadow-sm transition-colors cursor-pointer"
-                    >
-                      {isDeletingCaseGroup ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={14} />}
-                      <span>{tr('Confirm Delete', 'Haa, Tirtir', 'تأكيد الحذف', 'አረጋግጥና ሰርዝ')}</span>
-                    </button>
-                  </div>
-                </div>
               </div>,
               document.body
             )}
@@ -5810,6 +5857,164 @@ export const Patients: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* UNIFIED DELETION AUDIT REASON MODAL (Portaled above all views) */}
+      {deleteAuditTarget && typeof document !== 'undefined' && createPortal((() => {
+        const alreadyPending = (deletionRequests || []).some(
+          req =>
+            req.status === 'Pending' &&
+            req.entityType === deleteAuditTarget.entityType &&
+            req.entityId === deleteAuditTarget.entityId
+        );
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="patient-deletion-audit-title"
+            dir={isAr ? 'rtl' : 'ltr'}
+            onClick={e => {
+              if (e.target === e.currentTarget && !isSubmittingDeleteAudit) {
+                setDeleteAuditTarget(null);
+              }
+            }}
+            className="fixed inset-0 z-[10050] flex items-center justify-center p-4 sm:p-6 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200"
+          >
+            <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+              {/* Header */}
+              <div className="px-6 py-5 bg-slate-900 text-white flex items-center justify-between gap-4 border-b border-slate-800">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0 border border-rose-500/30">
+                    <ShieldAlert size={22} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-rose-300">
+                      {tr('Protected Deletion Audit', 'Nidaamka Baaritaanka Tirtiridda', 'نظام تدقيق الحذف المحمي', 'የተጠበቀ የመሰረዝ ኦዲት')}
+                    </div>
+                    <h3 id="patient-deletion-audit-title" className="text-base font-black text-white truncate">
+                      {tr('Request Record Deletion', 'Codso Tirtiridda Xogta', 'طلب حذف السجل', 'የመዝገብ ስረዛ ጥያቄ')}
+                    </h3>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={isSubmittingDeleteAudit}
+                  onClick={() => setDeleteAuditTarget(null)}
+                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                  aria-label="Close deletion audit modal"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmitDeletionAudit}>
+                <div className="p-6 space-y-4">
+                  {/* Target Info Card */}
+                  <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-4 space-y-1">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      {deleteAuditTarget.entityType === 'Patient'
+                        ? tr('Target Patient Record', 'Bukaanka La Tirtirayo', 'سجل المريض المستهدف', 'የታካሚ መዝገብ')
+                        : deleteAuditTarget.entityType === 'PatientCaseGroup'
+                          ? tr('Target Case Submission', 'Kiiska La Tirtirayo', 'ملف الحالة المستهدف', 'የጉዳይ ፋይሎች')
+                          : tr('Target Clinical Document', 'Faylka La Tirtirayo', 'المستند المستهدف', 'የህክምና ሰነድ')}
+                    </div>
+                    <div className="text-sm font-black text-slate-900 dark:text-white break-words">
+                      {deleteAuditTarget.entityName}
+                    </div>
+                    {deleteAuditTarget.subtitle && (
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                        {deleteAuditTarget.subtitle}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Governance Rule Notice */}
+                  <div className="rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-3.5 py-3 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+                    <AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <p className="leading-relaxed">
+                      {tr(
+                        'Records cannot be deleted directly. Your request will be logged in Notifications → Deletion Audit and remain preserved until an Admin explicitly approves it.',
+                        'Xogtan si toos ah looma tirtiri karo. Codsigaagu wuxuu tegayaa Notifications → Deletion Audit wuxuuna sugayaa oggolaanshaha Admin-ka; haddii la diido ama aan la taaban xogtu way sii jiraysaa.',
+                        'لا يمكن حذف السجلات مباشرة. سيتم إرسال طلبك إلى الإشعارات ← تدقيق الحذف ولن يُحذف السجل إلا بعد موافقة المشرف.',
+                        'መዝገቦችን በቀጥታ መሰረዝ አይቻልም። ጥያቄዎ ወደ ማሳወቂያዎች → የመሰረዝ ኦዲት ይላካል እና አስተዳዳሪ እስካላጸደቀው ድረስ አይሰረዝም።'
+                      )}
+                    </p>
+                  </div>
+
+                  {alreadyPending ? (
+                    <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 p-4 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-start gap-2.5">
+                      <ShieldCheck size={16} className="shrink-0 mt-0.5" />
+                      <span>
+                        {tr(
+                          'A deletion request for this item is already pending Admin approval in Notifications → Deletion Audit.',
+                          'Codsi tirtir ah oo xogtan ku saabsan ayaa haddaba ku jira Notifications → Deletion Audit oo sugaya oggolaanshaha Admin-ka.',
+                          'يوجد طلب حذف معلق بالفعل لهذا العنصر في الإشعارات ← تدقيق الحذف.',
+                          'የዚህ ንጥል የመሰረዝ ጥያቄ ቀድሞውኑ የአስተዳዳሪ ማረጋገጫ በመጠባበቅ ላይ ነው።'
+                        )}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <label htmlFor="deletion-audit-reason-input" className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                        {tr(
+                          'Reason for Deletion *',
+                          'Sababta Aad U Tirtirayso (Reason) *',
+                          'سبب الحذف *',
+                          'የመሰረዝ ምክንያት *'
+                        )}
+                      </label>
+                      <textarea
+                        id="deletion-audit-reason-input"
+                        rows={3}
+                        required
+                        autoFocus
+                        value={deleteAuditReason}
+                        onChange={e => {
+                          setDeleteAuditReason(e.target.value);
+                          if (deleteAuditError) setDeleteAuditError(null);
+                        }}
+                        placeholder={tr(
+                          'Explain clearly why this record should be deleted (e.g. duplicate intake, wrong patient file)...',
+                          'Ku qor sababta cad ee loo tirtirayo xogtan (tusaale: labo jeer baa la diiwaangeliyay, fayl khaldan)...',
+                          'اكتب السبب الواضح لطلب الحذف (مثال: سجل مكرر، ملف خاطئ)...',
+                          'ይህ መዝገብ ለምን መሰረዝ እንዳለበት በግልጽ ይጻፉ...'
+                        )}
+                        className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500 resize-y min-h-[88px]"
+                      />
+                      {deleteAuditError && (
+                        <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                          {deleteAuditError}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Sticky Footer */}
+                <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    disabled={isSubmittingDeleteAudit}
+                    onClick={() => setDeleteAuditTarget(null)}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer disabled:opacity-50"
+                  >
+                    {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
+                  </button>
+                  {!alreadyPending && (
+                    <button
+                      type="submit"
+                      disabled={isSubmittingDeleteAudit}
+                      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white shadow-sm transition-colors cursor-pointer"
+                    >
+                      <ShieldAlert size={14} />
+                      <span>{tr('Confirm & Send to Audit', 'Xaqiiji & U Dir Deletion Audit', 'تأكيد وإرسال للتدقيق', 'አረጋግጥና ወደ ኦዲት ላክ')}</span>
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })(), document.body)}
     </div>
   );
 };

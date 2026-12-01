@@ -32,6 +32,7 @@ import {
 import { useData } from '../services/dataService';
 import { MedicalTranslator, DiagnosticReport, Patient, Instructor } from '../types';
 import { getInitialsAvatar } from '../constants';
+import { DeletionAuditModal, DeletionAuditTarget } from '../components/DeletionAuditModal';
 
 const toTelHref = (raw?: string): string | null => {
   const cleaned = (raw || '').trim().replace(/[^\d+]/g, '');
@@ -98,7 +99,7 @@ export const DoctorsTranslators: React.FC = () => {
     diagnosticReports,
     addTranslator,
     updateTranslator,
-    deleteTranslator,
+    deletionRequests,
     canAccessTab,
     getTabPermissions,
     theme,
@@ -124,7 +125,26 @@ export const DoctorsTranslators: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'Available' | 'In Live Consult' | 'Translating Dossier' | 'On Leave'>('all');
   const [languagePairFilter, setLanguagePairFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleteAuditTarget, setDeleteAuditTarget] = useState<DeletionAuditTarget | null>(null);
+
+  const pendingTranslatorDeleteIds = useMemo(() => {
+    const ids = new Set<string>();
+    (deletionRequests || []).forEach(req => {
+      if (req.status === 'Pending' && req.entityType === 'Translator') {
+        ids.add(req.entityId);
+      }
+    });
+    return ids;
+  }, [deletionRequests]);
+
+  const openTranslatorDeletionAudit = (trItem: MedicalTranslator) => {
+    setDeleteAuditTarget({
+      entityType: 'Translator',
+      entityId: trItem.id,
+      entityName: getTransName(trItem),
+      subtitle: `${trItem.translatorCode} · ${getTransCert(trItem)}${trItem.languagePairs?.length ? ` · ${trItem.languagePairs.join(', ')}` : ''}`
+    });
+  };
 
   // Modal states for Interpreter (Add / Edit / View)
   const [showTranslatorFormModal, setShowTranslatorFormModal] = useState(false);
@@ -435,19 +455,6 @@ export const DoctorsTranslators: React.FC = () => {
       title: tr('Availability Updated', 'Xaaladda Waa La Beddelay', 'تم تحديث الحالة', 'ሁኔታ ታድሷል'),
       message: `${getTransName(trItem)} → ${nextStatus}`,
       type: 'info'
-    });
-  };
-
-  const handleConfirmDelete = (trItem: MedicalTranslator) => {
-    deleteTranslator(trItem.id);
-    setConfirmDeleteId(null);
-    if (viewingTranslator?.id === trItem.id) {
-      setViewingTranslator(null);
-    }
-    addNotification({
-      title: tr('Interpreter Removed', 'Turjubaanka Waa La Saaray', 'تمت إزالة المترجم', 'ተርጓሚ ተሰርዟል'),
-      message: `${getTransName(trItem)} (${trItem.translatorCode})`,
-      type: 'warning'
     });
   };
 
@@ -855,7 +862,7 @@ export const DoctorsTranslators: React.FC = () => {
             const trCert = getTransCert(trItem);
             const statusStyle = getStatusStyle(trItem.status);
             const { trPatients, trAppointments, trReports, resolvedCases } = getTranslatorRecords(trItem);
-            const isConfirmingDelete = confirmDeleteId === trItem.id;
+            const isPendingDelete = pendingTranslatorDeleteIds.has(trItem.id);
 
             return (
               <div
@@ -886,10 +893,17 @@ export const DoctorsTranslators: React.FC = () => {
                       </div>
                     </div>
 
-                    <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold shrink-0 whitespace-nowrap ${statusStyle.text}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
-                      <span>{formatStatusLabel(trItem.status)}</span>
-                    </span>
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold shrink-0 whitespace-nowrap ${statusStyle.text}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
+                        <span>{formatStatusLabel(trItem.status)}</span>
+                      </span>
+                      {isPendingDelete && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 whitespace-nowrap">
+                          {tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'ስረዛ በመጠባበቅ ላይ')}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Language Pairs */}
@@ -950,56 +964,42 @@ export const DoctorsTranslators: React.FC = () => {
                   </span>
 
                   <div className="flex items-center gap-1.5">
-                    {isConfirmingDelete ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleConfirmDelete(trItem)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-rose-600 text-white hover:bg-rose-700 transition-colors cursor-pointer"
-                        >
-                          <Check size={12} />
-                          <span>{tr('Confirm', 'Xaqiiji', 'تأكيد', 'አረጋግጥ')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
-                        >
-                          {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setViewingTranslator(trItem)}
-                          title={tr('View Interpreter Profile & Assignments', 'Eeg Xogta Turjubaanka', 'عرض ملف المترجم', 'የተርጓሚ መገለጫ ይመልከቱ')}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-600/10 text-purple-600 hover:bg-purple-600 hover:text-white dark:bg-purple-500/15 dark:text-purple-400 dark:hover:bg-purple-600 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          <Eye size={14} />
-                          <span>{tr('View', 'Eeg', 'عرض', 'እይ')}</span>
-                        </button>
-                        {perms.update && (
-                          <button
-                            type="button"
-                            onClick={() => openEditTranslatorModal(trItem)}
-                            title={tr('Edit Medical Interpreter', 'Wax ka beddel', 'تعديل', 'አርትዕ')}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                          >
-                            <Edit3 size={14} />
-                          </button>
-                        )}
-                        {perms.write && (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(trItem.id)}
-                            title={tr('Remove Interpreter', 'Tirtir', 'حذف', 'ሰርዝ')}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                      </>
+                    <button
+                      type="button"
+                      onClick={() => setViewingTranslator(trItem)}
+                      title={tr('View Interpreter Profile & Assignments', 'Eeg Xogta Turjubaanka', 'عرض ملف المترجم', 'የተርጓሚ መገለጫ ይመልከቱ')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-600/10 text-purple-600 hover:bg-purple-600 hover:text-white dark:bg-purple-500/15 dark:text-purple-400 dark:hover:bg-purple-600 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Eye size={14} />
+                      <span>{tr('View', 'Eeg', 'عرض', 'እይ')}</span>
+                    </button>
+                    {perms.update && (
+                      <button
+                        type="button"
+                        onClick={() => openEditTranslatorModal(trItem)}
+                        title={tr('Edit Medical Interpreter', 'Wax ka beddel', 'تعديل', 'አርትዕ')}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                      >
+                        <Edit3 size={14} />
+                      </button>
+                    )}
+                    {perms.write && (
+                      <button
+                        type="button"
+                        onClick={() => openTranslatorDeletionAudit(trItem)}
+                        title={
+                          isPendingDelete
+                            ? tr('Pending Deletion Audit Approval', 'Codsiga Tirtiridda Wuu Sugayaa Admin-ka', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')
+                            : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                        }
+                        className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                          isPendingDelete
+                            ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400'
+                            : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     )}
                   </div>
                 </div>
@@ -1028,7 +1028,7 @@ export const DoctorsTranslators: React.FC = () => {
                   const trCert = getTransCert(trItem);
                   const statusStyle = getStatusStyle(trItem.status);
                   const { trPatients, resolvedCases } = getTranslatorRecords(trItem);
-                  const isConfirmingDelete = confirmDeleteId === trItem.id;
+                  const isPendingDelete = pendingTranslatorDeleteIds.has(trItem.id);
 
                   return (
                     <tr
@@ -1073,10 +1073,17 @@ export const DoctorsTranslators: React.FC = () => {
                         </div>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1.5 font-semibold ${statusStyle.text}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
-                          <span>{formatStatusLabel(trItem.status)}</span>
-                        </span>
+                        <div className="flex flex-col items-start gap-1">
+                          <span className={`inline-flex items-center gap-1.5 font-semibold ${statusStyle.text}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
+                            <span>{formatStatusLabel(trItem.status)}</span>
+                          </span>
+                          {isPendingDelete && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60">
+                              {tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'ስረዛ በመጠባበቅ ላይ')}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap tabular-nums">
                         <div className="font-bold text-slate-900 dark:text-white">
@@ -1088,54 +1095,41 @@ export const DoctorsTranslators: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
                         <div className="inline-flex items-center justify-end gap-1.5">
-                          {isConfirmingDelete ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleConfirmDelete(trItem)}
-                                className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
-                              >
-                                {tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteId(null)}
-                                className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
-                              >
-                                {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => setViewingTranslator(trItem)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-purple-600/10 text-purple-600 dark:text-purple-400 hover:bg-purple-600 hover:text-white transition-colors cursor-pointer"
-                              >
-                                <Eye size={13} />
-                                <span>{tr('View', 'Eeg', 'عرض', 'እይ')}</span>
-                              </button>
-                              {perms.update && (
-                                <button
-                                  type="button"
-                                  onClick={() => openEditTranslatorModal(trItem)}
-                                  className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 cursor-pointer"
-                                  title={tr('Edit', 'Wax ka beddel', 'تعديل', 'አርትዕ')}
-                                >
-                                  <Edit3 size={14} />
-                                </button>
-                              )}
-                              {perms.write && (
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteId(trItem.id)}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer"
-                                  title={tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}
-                                >
-                                  <Trash2 size={14} />
-                                </button>
-                              )}
-                            </>
+                          <button
+                            type="button"
+                            onClick={() => setViewingTranslator(trItem)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-purple-600/10 text-purple-600 dark:text-purple-400 hover:bg-purple-600 hover:text-white transition-colors cursor-pointer"
+                          >
+                            <Eye size={13} />
+                            <span>{tr('View', 'Eeg', 'عرض', 'እይ')}</span>
+                          </button>
+                          {perms.update && (
+                            <button
+                              type="button"
+                              onClick={() => openEditTranslatorModal(trItem)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800 cursor-pointer"
+                              title={tr('Edit', 'Wax ka beddel', 'تعديل', 'አርትዕ')}
+                            >
+                              <Edit3 size={14} />
+                            </button>
+                          )}
+                          {perms.write && (
+                            <button
+                              type="button"
+                              onClick={() => openTranslatorDeletionAudit(trItem)}
+                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                isPendingDelete
+                                  ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400'
+                                  : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800'
+                              }`}
+                              title={
+                                isPendingDelete
+                                  ? tr('Pending Deletion Audit Approval', 'Codsiga Tirtiridda Wuu Sugayaa Admin-ka', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')
+                                  : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                              }
+                            >
+                              <Trash2 size={14} />
+                            </button>
                           )}
                         </div>
                       </td>
@@ -1590,6 +1584,16 @@ export const DoctorsTranslators: React.FC = () => {
                   {viewingTranslator.translatorCode} · {trCert}
                 </div>
                 <div className="flex items-center justify-end gap-2">
+                  {perms.write && (
+                    <button
+                      type="button"
+                      onClick={() => openTranslatorDeletionAudit(viewingTranslator)}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-800/60 transition-colors cursor-pointer flex-1 sm:flex-none"
+                    >
+                      <Trash2 size={14} />
+                      <span>{tr('Request Delete', 'Codso Tirtir', 'طلب الحذف', 'መሰረዝ ጠይቅ')}</span>
+                    </button>
+                  )}
                   {perms.update && (
                     <button
                       type="button"
@@ -2081,6 +2085,16 @@ export const DoctorsTranslators: React.FC = () => {
           </div>
         );
       })(), document.body)}
+
+      <DeletionAuditModal
+        target={deleteAuditTarget}
+        onClose={() => setDeleteAuditTarget(null)}
+        onSubmitted={submitted => {
+          if (viewingTranslator && viewingTranslator.id === submitted.entityId) {
+            setViewingTranslator(null);
+          }
+        }}
+      />
     </div>
   );
 };

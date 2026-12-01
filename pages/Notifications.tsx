@@ -31,7 +31,11 @@ import {
   Radio,
   Save,
   CheckCircle,
-  Moon
+  Moon,
+  FileText,
+  HeartPulse,
+  Languages,
+  Building2
 } from 'lucide-react';
 
 type MainTab = 'alerts' | 'audit' | 'preferences';
@@ -60,6 +64,8 @@ export const Notifications: React.FC = () => {
     deletionRequests,
     approveDeletionRequest,
     rejectDeletionRequest,
+    currentUser,
+    roleDefinitions,
     hasPower,
     theme,
     t
@@ -121,7 +127,13 @@ export const Notifications: React.FC = () => {
   });
 
   const [isPrefsSaved, setIsPrefsSaved] = useState(false);
-  const canAccessAudit = hasPower('MANAGEMENT');
+  const isAdminApprover = useMemo(() => {
+    if (!currentUser) return false;
+    if (['Admin', 'System Administrator', 'Super Admin'].includes(currentUser.role)) return true;
+    const roleDef = roleDefinitions.find(r => r.name === currentUser.role);
+    return Array.isArray(roleDef?.capabilities?.management) && roleDef.capabilities.management.length > 0;
+  }, [currentUser, roleDefinitions]);
+  const canAccessAudit = Boolean(currentUser);
 
   const getTimestampMs = (createdAt?: number, timestamp?: string): number => {
     if (typeof createdAt === 'number' && Number.isFinite(createdAt)) return createdAt;
@@ -268,9 +280,18 @@ export const Notifications: React.FC = () => {
 
   const getEntityIcon = (type: string) => {
     switch (type) {
-      case 'Student':
       case 'Patient':
+        return <HeartPulse size={14} className="text-rose-500 shrink-0" />;
+      case 'PatientCaseGroup':
+      case 'PatientAttachment':
+        return <FileText size={14} className="text-purple-500 shrink-0" />;
+      case 'Doctor':
+      case 'Student':
         return <UserCheck size={14} className="text-blue-500 shrink-0" />;
+      case 'Translator':
+        return <Languages size={14} className="text-teal-500 shrink-0" />;
+      case 'Hospital':
+        return <Building2 size={14} className="text-indigo-500 shrink-0" />;
       case 'Finance':
         return <Zap size={14} className="text-emerald-500 shrink-0" />;
       case 'Course':
@@ -282,6 +303,22 @@ export const Notifications: React.FC = () => {
 
   const getEntityTypeName = (type: string) => {
     switch (type) {
+      case 'Patient':
+        return tr('Patient Record', 'Diiwaanka Bukaanka', 'سجل المريض', 'የታካሚ መዝገብ');
+      case 'PatientCaseGroup':
+        return tr('Patient Case Files', 'Faylasha Kiiska Bukaanka', 'ملفات حالة المريض', 'የታካሚ ጉዳይ ፋይሎች');
+      case 'PatientAttachment':
+        return tr('Clinical Document', 'Dukumeentiga Bukaanka', 'مستند سريري', 'የህክምና ሰነድ');
+      case 'Doctor':
+        return tr('Medical Doctor', 'Dhakhtar', 'طبيب', 'ሐኪም');
+      case 'Translator':
+        return tr('Medical Interpreter', 'Turjubaan Caafimaad', 'مترجم طبي', 'የህክምና አስተርጓሚ');
+      case 'Hospital':
+        return tr('Hospital Record', 'Cisbitaal', 'مستشفى', 'ሆስፒታል');
+      case 'Appointment':
+        return tr('Appointment', 'Ballan', 'موعد', 'ቀጠሮ');
+      case 'DiagnosticReport':
+        return tr('Diagnostic Report', 'Warbixinta Baadhitaanka', 'تقرير تشخيصي', 'የምርመራ ሪፖርት');
       case 'Student':
         return t('auditEntityTypeStudent');
       case 'Instructor':
@@ -773,31 +810,65 @@ export const Notifications: React.FC = () => {
                             <FileSearch size={13} className="text-slate-400 shrink-0" />
                             <span className="font-mono text-indigo-600 dark:text-indigo-400">{req.entityId}</span>
                           </span>
+                          {req.reviewedBy && (
+                            <span className="inline-flex items-center gap-1.5">
+                              <ShieldCheck size={13} className="text-slate-400 shrink-0" />
+                              <span>
+                                {req.status === 'Approved'
+                                  ? tr('Approved by', 'Waxaa oggolaaday', 'وافق عليه', 'ያጸደቀው')
+                                  : tr('Rejected by', 'Waxaa diiday', 'رفضه', 'የከለከለው')}: <strong className="text-slate-800 dark:text-slate-200">{req.reviewedBy}</strong>
+                                {req.reviewedAt ? ` · ${req.reviewedAt}` : ''}
+                              </span>
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
 
                     {req.status === 'Pending' && (
-                      <div className="flex items-center justify-end gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => approveDeletionRequest(req.id)}
-                          className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer"
-                          title={t('authorizeDeletionBtn')}
-                        >
-                          <Check size={15} />
-                          <span>{tr('Approve', 'Oggolow', 'موافقة', 'ፍቀድ')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => rejectDeletionRequest(req.id)}
-                          className="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer"
-                          title={t('blockDeletionBtn')}
-                        >
-                          <X size={15} />
-                          <span>{tr('Reject', 'Diid', 'رفض', 'ከልክል')}</span>
-                        </button>
-                      </div>
+                      isAdminApprover ? (
+                        <div className="flex items-center justify-end gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              approveDeletionRequest(req.id);
+                              showToast(tr(
+                                `Approved & permanently deleted: ${req.entityName}`,
+                                `Waa la oggolaaday waana la tirtiray: ${req.entityName}`,
+                                `تمت الموافقة والحذف نهائياً: ${req.entityName}`,
+                                `ጸድቆ ተሰርዟል: ${req.entityName}`
+                              ));
+                            }}
+                            className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer"
+                            title={t('authorizeDeletionBtn')}
+                          >
+                            <Check size={15} />
+                            <span>{tr('Approve', 'Oggolow', 'موافقة', 'ፍቀድ')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              rejectDeletionRequest(req.id);
+                              showToast(tr(
+                                `Rejected deletion — record preserved: ${req.entityName}`,
+                                `Tirtiridda waa la diiday — xogta waa la daayay: ${req.entityName}`,
+                                `تم رفض الحذف — السجل محفوظ: ${req.entityName}`,
+                                `መሰረዝ ተከልክሏል — መዝገቡ ተጠብቋል: ${req.entityName}`
+                              ));
+                            }}
+                            className="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer"
+                            title={t('blockDeletionBtn')}
+                          >
+                            <X size={15} />
+                            <span>{tr('Reject', 'Diid', 'رفض', 'ከልክል')}</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-[11px] font-bold text-amber-700 dark:text-amber-300 shrink-0">
+                          <Lock size={13} className="shrink-0" />
+                          <span>{tr('Waiting for Admin Approval', 'Sugaya Oggolaanshaha Admin-ka', 'بانتظار موافقة المشرف', 'የአስተዳዳሪ ማረጋገጫ በመጠባበቅ ላይ')}</span>
+                        </div>
+                      )
                     )}
                   </div>
                 ))}

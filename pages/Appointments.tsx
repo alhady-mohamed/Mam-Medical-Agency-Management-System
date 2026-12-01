@@ -28,6 +28,7 @@ import {
 import { useData } from '../services/dataService';
 import { Appointment, Patient, MedicalDoctor, MedicalTranslator } from '../types';
 import { getInitialsAvatar } from '../constants';
+import { DeletionAuditModal, DeletionAuditTarget } from '../components/DeletionAuditModal';
 
 const getPatName = (p: Patient) =>
   p.fullName || `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Patient';
@@ -47,7 +48,7 @@ export const Appointments: React.FC = () => {
     translators,
     addAppointment,
     updateAppointment,
-    deleteAppointment,
+    deletionRequests,
     canAccessTab,
     getTabPermissions,
     theme,
@@ -78,6 +79,26 @@ export const Appointments: React.FC = () => {
   const [viewingAppointment, setViewingAppointment] = useState<Appointment | null>(null);
   const [showFormModal, setShowFormModal] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
+  const [deleteAuditTarget, setDeleteAuditTarget] = useState<DeletionAuditTarget | null>(null);
+
+  const pendingAppointmentDeleteIds = useMemo(() => {
+    const ids = new Set<string>();
+    (deletionRequests || []).forEach(req => {
+      if (req.status === 'Pending' && req.entityType === 'Appointment') {
+        ids.add(req.entityId);
+      }
+    });
+    return ids;
+  }, [deletionRequests]);
+
+  const openAppointmentDeletionAudit = (apt: Appointment) => {
+    setDeleteAuditTarget({
+      entityType: 'Appointment',
+      entityId: apt.id,
+      entityName: `${apt.patientName} — ${apt.specialty}`,
+      subtitle: `${apt.appointmentCode} · ${apt.date} ${apt.time}${apt.hospitalName ? ` · ${apt.hospitalName}` : ''}`
+    });
+  };
 
   const [avatarUploadError, setAvatarUploadError] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
@@ -689,6 +710,7 @@ export const Appointments: React.FC = () => {
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
               {filteredAppointments.map(apt => {
                 const matchedPat = patients.find(p => p.id === apt.patientId || getPatName(p) === apt.patientName);
+                const isPendingDelete = pendingAppointmentDeleteIds.has(apt.id);
                 return (
                   <tr
                     key={apt.id}
@@ -749,9 +771,16 @@ export const Appointments: React.FC = () => {
                     </td>
 
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className={`text-xs font-bold ${getStatusClass(apt.status)}`}>
-                        {apt.status}
-                      </span>
+                      <div className="flex flex-col items-start gap-1">
+                        <span className={`text-xs font-bold ${getStatusClass(apt.status)}`}>
+                          {apt.status}
+                        </span>
+                        {isPendingDelete && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60">
+                            {tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'ስረዛ በመጠባበቅ ላይ')}
+                          </span>
+                        )}
+                      </div>
                     </td>
 
                     <td className="py-3.5 px-4 text-end whitespace-nowrap" onClick={e => e.stopPropagation()}>
@@ -778,9 +807,17 @@ export const Appointments: React.FC = () => {
                         {perms.write && (
                           <button
                             type="button"
-                            onClick={() => deleteAppointment(apt.id)}
-                            title={tr('Delete Appointment', 'Tirtir Ballanta', 'حذف الموعد', 'ቀጠሮ ሰርዝ')}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                            onClick={() => openAppointmentDeletionAudit(apt)}
+                            title={
+                              isPendingDelete
+                                ? tr('Pending Deletion Audit Approval', 'Codsiga Tirtiridda Wuu Sugayaa Admin-ka', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')
+                                : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                            }
+                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                              isPendingDelete
+                                ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400'
+                                : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800'
+                            }`}
                           >
                             <Trash2 size={15} />
                           </button>
@@ -1109,6 +1146,16 @@ export const Appointments: React.FC = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {perms.write && (
+                    <button
+                      type="button"
+                      onClick={() => openAppointmentDeletionAudit(viewingAppointment)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                      <span>{tr('Request Delete', 'Codso Tirtir', 'طلب الحذف', 'መሰረዝ ጠይቅ')}</span>
+                    </button>
+                  )}
                   {perms.write && (
                     <button
                       type="button"
@@ -1651,6 +1698,16 @@ export const Appointments: React.FC = () => {
           </div>
         );
       })(), document.body)}
+
+      <DeletionAuditModal
+        target={deleteAuditTarget}
+        onClose={() => setDeleteAuditTarget(null)}
+        onSubmitted={submitted => {
+          if (viewingAppointment && viewingAppointment.id === submitted.entityId) {
+            setViewingAppointment(null);
+          }
+        }}
+      />
     </div>
   );
 };

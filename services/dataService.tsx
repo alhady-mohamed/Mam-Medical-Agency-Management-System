@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useCa
 import { collection, doc, getDoc, setDoc, deleteDoc, onSnapshot, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { enqueuePatientAction } from './offlineSyncService';
+import { deleteLocalAttachmentBlob } from './patientFileStorage';
 
 const LOCAL_CACHE_PREFIX = 'edubahsane_cache_';
 const LOCAL_SEEDED_PREFIX = 'edubahsane_seeded_';
@@ -5632,11 +5633,79 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const deleteNotification = (id: string) => { removenotificationsDb(id); };
   const clearAllNotifications = () => { notifications.forEach(n => removenotificationsDb(n.id)); };
 
-  const requestDeletion = (req: any) => { adddeletionRequestsDb({ ...req, id: crypto.randomUUID(), timestamp: new Date().toLocaleString(), createdAt: Date.now(), status: 'Pending', requestedBy: currentUser?.fullName || 'System' }); };
+  const isAdminDeletionApprover = useCallback((): boolean => {
+    if (!currentUser) return false;
+    if (['Admin', 'System Administrator', 'Super Admin'].includes(currentUser.role)) return true;
+    const roleDef = roleDefinitions.find(r => r.name === currentUser.role);
+    return Array.isArray(roleDef?.capabilities?.management) && roleDef.capabilities.management.length > 0;
+  }, [currentUser, roleDefinitions]);
+
+  const requestDeletion = (req: Omit<DeletionRequest, 'id' | 'timestamp' | 'status' | 'requestedBy'>) => {
+    const requesterLabel = currentUser?.fullName
+      ? `${currentUser.fullName}${currentUser.username ? ` (@${currentUser.username})` : ''}`
+      : (currentUser?.username || 'System User');
+    const cleanReq = sanitizeForFirestore({
+      ...req,
+      id: crypto.randomUUID(),
+      timestamp: new Date().toLocaleString(),
+      createdAt: Date.now(),
+      status: 'Pending',
+      requestedBy: requesterLabel
+    });
+    adddeletionRequestsDb(cleanReq);
+    logAction('UPDATE', req.entityType, `DELETION AUDIT REQUEST: ${req.entityName} | Reason: ${req.reason}`, 'Audit -> Deletion Request');
+    addnotificationsDb({
+      id: crypto.randomUUID(),
+      title: `Deletion Approval Requested: ${req.entityName}`,
+      message: `${requesterLabel} requested to delete ${req.entityName}. Reason: "${req.reason}" — Waiting for Admin approval in Deletion Audit.`,
+      type: 'warning',
+      timestamp: new Date().toLocaleString(),
+      createdAt: Date.now(),
+      isRead: false
+    });
+  };
+
   const approveDeletionRequest = (id: string) => {
+    if (!isAdminDeletionApprover()) return;
     const req = deletionRequests.find(r => r.id === id);
-    if (!req) return;
-    updatedeletionRequestsDb({ ...req, status: 'Approved' });
+    if (!req || req.status !== 'Pending') return;
+
+    const reviewerLabel = currentUser?.fullName
+      ? `${currentUser.fullName}${currentUser.username ? ` (@${currentUser.username})` : ''}`
+      : (currentUser?.username || 'Admin');
+
+    updatedeletionRequestsDb(sanitizeForFirestore({
+      ...req,
+      status: 'Approved',
+      reviewedBy: reviewerLabel,
+      reviewedAt: new Date().toLocaleString()
+    }));
+
+    if (req.entityType === 'Patient') deletePatient(req.entityId);
+    if (req.entityType === 'PatientCaseGroup' || req.entityType === 'PatientAttachment') {
+      const targetPatient = patients.find(p => p.id === req.parentEntityId);
+      if (targetPatient) {
+        const idsToRemove = new Set(
+          Array.isArray(req.attachmentIds) && req.attachmentIds.length > 0
+            ? req.attachmentIds
+            : [req.entityId]
+        );
+        const toDelete = (targetPatient.medicalAttachments || []).filter(att => idsToRemove.has(att.id));
+        toDelete.forEach(att => {
+          if (att.localBlobKey) {
+            deleteLocalAttachmentBlob(att.localBlobKey).catch(console.warn);
+          }
+        });
+        const remaining = (targetPatient.medicalAttachments || []).filter(att => !idsToRemove.has(att.id));
+        updatepatientsDb({ ...targetPatient, medicalAttachments: remaining });
+      }
+      logAction('DELETE', req.entityType, `APPROVED: ${req.entityName}`, 'Audit -> Approvals');
+    }
+    if (req.entityType === 'Doctor') deleteDoctor(req.entityId);
+    if (req.entityType === 'Translator') deleteTranslator(req.entityId);
+    if (req.entityType === 'Hospital') deleteHospital(req.entityId);
+    if (req.entityType === 'Appointment') deleteAppointment(req.entityId);
+    if (req.entityType === 'DiagnosticReport') deleteDiagnosticReport(req.entityId);
     if (req.entityType === 'Student') deleteStudent(req.entityId);
     if (req.entityType === 'Instructor') deleteInstructor(req.entityId);
     if (req.entityType === 'Finance') deleteTransaction(req.entityId);
@@ -5654,9 +5723,49 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (req.entityType === 'SystemUser') deleteSystemUser(req.entityId);
     if (req.entityType === 'RoleDefinition') deleteRoleDefinition(req.entityId);
     if (req.entityType === 'Certificate') deleteCertificate(req.entityId);
-    logAction('DELETE', req.entityType, `APPROVED: ${req.entityName}`, 'Audit -> Approvals');
+
+    if (req.entityType !== 'PatientCaseGroup' && req.entityType !== 'PatientAttachment') {
+      logAction('DELETE', req.entityType, `APPROVED: ${req.entityName}`, 'Audit -> Approvals');
+    }
+
+    addnotificationsDb({
+      id: crypto.randomUUID(),
+      title: `Deletion Approved: ${req.entityName}`,
+      message: `${reviewerLabel} approved deletion of ${req.entityName}. Record permanently removed from system.`,
+      type: 'info',
+      timestamp: new Date().toLocaleString(),
+      createdAt: Date.now(),
+      isRead: false
+    });
   };
-  const rejectDeletionRequest = (id: string) => { const req = deletionRequests.find(r => r.id === id); if (req) updatedeletionRequestsDb({ ...req, status: 'Rejected' });; };
+
+  const rejectDeletionRequest = (id: string) => {
+    if (!isAdminDeletionApprover()) return;
+    const req = deletionRequests.find(r => r.id === id);
+    if (!req || req.status !== 'Pending') return;
+
+    const reviewerLabel = currentUser?.fullName
+      ? `${currentUser.fullName}${currentUser.username ? ` (@${currentUser.username})` : ''}`
+      : (currentUser?.username || 'Admin');
+
+    updatedeletionRequestsDb(sanitizeForFirestore({
+      ...req,
+      status: 'Rejected',
+      reviewedBy: reviewerLabel,
+      reviewedAt: new Date().toLocaleString()
+    }));
+
+    logAction('UPDATE', req.entityType, `REJECTED DELETION: ${req.entityName} (Record Preserved)`, 'Audit -> Approvals');
+    addnotificationsDb({
+      id: crypto.randomUUID(),
+      title: `Deletion Rejected: ${req.entityName}`,
+      message: `${reviewerLabel} rejected the deletion request for ${req.entityName}. Record remains preserved.`,
+      type: 'info',
+      timestamp: new Date().toLocaleString(),
+      createdAt: Date.now(),
+      isRead: false
+    });
+  };
 
   // HR Module Actions
   const addLeaveRequest = (lr: LeaveRequest) => { addleaveRequestsDb(lr); logAction('CREATE', 'LeaveRequest', `Added leave for Emp ID: ${lr.employeeId}`, 'HR -> Leave'); };
