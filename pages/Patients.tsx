@@ -226,6 +226,7 @@ export const Patients: React.FC = () => {
     canAccessTab,
     getTabPermissions,
     currentUser,
+    roleDefinitions,
     theme,
     addNotification,
     financeSettings
@@ -349,6 +350,14 @@ export const Patients: React.FC = () => {
   const editCaseFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const isInterpreterUser = useMemo(() => isInterpreterRole(currentUser?.role), [currentUser?.role]);
+
+  const isAdminUser = useMemo(() => {
+    if (!currentUser) return false;
+    const normalizedRole = (currentUser.role || '').trim().toLowerCase();
+    if (['admin', 'system administrator', 'super admin'].includes(normalizedRole)) return true;
+    const roleDef = (roleDefinitions || []).find(r => (r.name || '').trim().toLowerCase() === normalizedRole);
+    return Array.isArray(roleDef?.capabilities?.management) && roleDef.capabilities.management.length > 0;
+  }, [currentUser, roleDefinitions]);
 
   const linkedInterpreter = useMemo(() => {
     if (!isInterpreterUser) return null;
@@ -1244,9 +1253,9 @@ export const Patients: React.FC = () => {
         p.patientCode.toLowerCase().includes(q) ||
         p.phone.toLowerCase().includes(q) ||
         (p.extraPhone || '').toLowerCase().includes(q) ||
-        (p.whatsappNumber || '').toLowerCase().includes(q) ||
+        (isAdminUser && (p.whatsappNumber || '').toLowerCase().includes(q)) ||
         (p.emergencyContactPhone || '').toLowerCase().includes(q) ||
-        (p.emergencyContactWhatsapp || '').toLowerCase().includes(q) ||
+        (isAdminUser && (p.emergencyContactWhatsapp || '').toLowerCase().includes(q)) ||
         complaint.includes(q) ||
         (p.passportNumber || '').toLowerCase().includes(q);
       const matchesStatus = statusFilter === 'All' || p.caseStatus === statusFilter;
@@ -1254,7 +1263,7 @@ export const Patients: React.FC = () => {
       const matchesPriority = priorityFilter === 'All' || prio === priorityFilter || (priorityFilter === 'Emergency' && prio === 'Critical / Emergency');
       return matchesSearch && matchesStatus && matchesSpecialty && matchesPriority;
     });
-  }, [scopedPatients, searchQuery, statusFilter, specialtyFilter, priorityFilter]);
+  }, [scopedPatients, searchQuery, statusFilter, specialtyFilter, priorityFilter, isAdminUser]);
 
   const getPriorityBadge = (priority?: TriagePriority) => {
     switch (priority) {
@@ -1856,7 +1865,7 @@ export const Patients: React.FC = () => {
                               <span dir="ltr">{patient.phone}</span>
                             </span>
                           )}
-                          {toWhatsappHref(patient.whatsappNumber) && (
+                          {isAdminUser && toWhatsappHref(patient.whatsappNumber) && (
                             <a
                               href={toWhatsappHref(patient.whatsappNumber)!}
                               target="_blank"
@@ -2289,20 +2298,22 @@ export const Patients: React.FC = () => {
                         />
                       </div>
 
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-                          <MessageCircle size={12} className="text-emerald-500 shrink-0" />
-                          <span>{tr('Patient WhatsApp', 'WhatsApp-ka Bukaanka', 'واتساب المريض', 'የታካሚ ዋትስአፕ')}</span>
-                        </label>
-                        <input
-                          type="tel"
-                          dir="ltr"
-                          value={formData.whatsappNumber}
-                          onChange={e => setFormData({ ...formData, whatsappNumber: e.target.value })}
-                          placeholder="+252 61 ..."
-                          className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                        />
-                      </div>
+                      {(isAdminUser || !editingPatient) && (
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                            <MessageCircle size={12} className="text-emerald-500 shrink-0" />
+                            <span>{tr('Patient WhatsApp', 'WhatsApp-ka Bukaanka', 'واتساب المريض', 'የታካሚ ዋትስአፕ')}</span>
+                          </label>
+                          <input
+                            type="tel"
+                            dir="ltr"
+                            value={formData.whatsappNumber}
+                            onChange={e => setFormData({ ...formData, whatsappNumber: e.target.value })}
+                            placeholder="+252 61 ..."
+                            className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          />
+                        </div>
+                      )}
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
@@ -2447,20 +2458,22 @@ export const Patients: React.FC = () => {
                           />
                         </div>
 
-                        <div>
-                          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-                            <MessageCircle size={12} className="text-emerald-500 shrink-0" />
-                            <span>{tr('Emergency WhatsApp', 'WhatsApp-ka Qofka Emergency-ga', 'واتساب الطوارئ', 'የአደጋ ጊዜ ዋትስአፕ')}</span>
-                          </label>
-                          <input
-                            type="tel"
-                            dir="ltr"
-                            value={formData.emergencyContactWhatsapp}
-                            onChange={e => setFormData({ ...formData, emergencyContactWhatsapp: e.target.value })}
-                            placeholder="+252 61 ..."
-                            className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                          />
-                        </div>
+                        {(isAdminUser || !editingPatient) && (
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                              <MessageCircle size={12} className="text-emerald-500 shrink-0" />
+                              <span>{tr('Emergency WhatsApp', 'WhatsApp-ka Qofka Emergency-ga', 'واتساب الطوارئ', 'የአደጋ ጊዜ ዋትስአፕ')}</span>
+                            </label>
+                            <input
+                              type="tel"
+                              dir="ltr"
+                              value={formData.emergencyContactWhatsapp}
+                              onChange={e => setFormData({ ...formData, emergencyContactWhatsapp: e.target.value })}
+                              placeholder="+252 61 ..."
+                              className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            />
+                          </div>
+                        )}
                       </div>
                     </div>
                   </section>
@@ -3094,7 +3107,9 @@ export const Patients: React.FC = () => {
                         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                           <div className="space-y-2">
                             <dt className="text-slate-500 dark:text-slate-400">
-                              {tr('Patient Phone, Extra & WhatsApp', 'Telefoonka, Extra & WhatsApp-ka Bukaanka', 'هاتف المريض والواتساب', 'የታካሚ ስልክ እና ዋትስአፕ')}
+                              {isAdminUser
+                                ? tr('Patient Phone, Extra & WhatsApp', 'Telefoonka, Extra & WhatsApp-ka Bukaanka', 'هاتف المريض والواتساب', 'የታካሚ ስልክ እና ዋትስአፕ')
+                                : tr('Patient Phone & Extra', 'Telefoonka & Extra-ga Bukaanka', 'هاتف المريض', 'የታካሚ ስልክ')}
                             </dt>
 
                             {/* Primary Phone -> Direct Call */}
@@ -3149,31 +3164,33 @@ export const Patients: React.FC = () => {
                               </dd>
                             )}
 
-                            {/* Patient WhatsApp -> Direct WhatsApp */}
-                            <dd className="flex flex-wrap items-center gap-2">
-                              {(() => {
-                                const waHref = toWhatsappHref(livePatient.whatsappNumber);
-                                return waHref ? (
-                                  <a
-                                    href={waHref}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    title={tr('Open in WhatsApp', 'Toos uga fur WhatsApp', 'افتح في واتساب', 'በዋትስአፕ ክፈት')}
-                                    className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline transition-colors"
-                                  >
-                                    <MessageCircle size={13} className="shrink-0" />
-                                    <span dir="ltr">{livePatient.whatsappNumber}</span>
-                                    <span className="text-[10px] font-sans font-semibold">WhatsApp</span>
-                                    <ArrowUpRight size={12} className="shrink-0" />
-                                  </a>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
-                                    <MessageCircle size={12} className="shrink-0" />
-                                    <span>WhatsApp: {livePatient.whatsappNumber || tr('Not added', 'Lama gelin', 'غير مضاف', 'አልተጨመረም')}</span>
-                                  </span>
-                                );
-                              })()}
-                            </dd>
+                            {/* Patient WhatsApp -> Direct WhatsApp (Visible & Clickable for Admin Only) */}
+                            {isAdminUser && (
+                              <dd className="flex flex-wrap items-center gap-2">
+                                {(() => {
+                                  const waHref = toWhatsappHref(livePatient.whatsappNumber);
+                                  return waHref ? (
+                                    <a
+                                      href={waHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      title={tr('Open in WhatsApp', 'Toos uga fur WhatsApp', 'افتح في واتساب', 'በዋትስአፕ ክፈት')}
+                                      className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline transition-colors"
+                                    >
+                                      <MessageCircle size={13} className="shrink-0" />
+                                      <span dir="ltr">{livePatient.whatsappNumber}</span>
+                                      <span className="text-[10px] font-sans font-semibold">WhatsApp</span>
+                                      <ArrowUpRight size={12} className="shrink-0" />
+                                    </a>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+                                      <MessageCircle size={12} className="shrink-0" />
+                                      <span>WhatsApp: {livePatient.whatsappNumber || tr('Not added', 'Lama gelin', 'غير مضاف', 'አልተጨመረም')}</span>
+                                    </span>
+                                  );
+                                })()}
+                              </dd>
+                            )}
 
                             <dd className="text-slate-500 dark:text-slate-400 truncate pt-0.5">
                               {livePatient.email || tr('No email on file', 'Email lama gelin', 'لا يوجد بريد إلكتروني', 'ኢሜይል የለም')}
@@ -3211,31 +3228,33 @@ export const Patients: React.FC = () => {
                               })()}
                             </dd>
 
-                            {/* Emergency WhatsApp -> Direct WhatsApp */}
-                            <dd className="flex flex-wrap items-center gap-2">
-                              {(() => {
-                                const emWaHref = toWhatsappHref(livePatient.emergencyContactWhatsapp);
-                                return emWaHref ? (
-                                  <a
-                                    href={emWaHref}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    title={tr('Message emergency contact on WhatsApp', 'Toos uga fur WhatsApp', 'تواصل عبر واتساب الطوارئ', 'በዋትስአፕ ክፈት')}
-                                    className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline transition-colors"
-                                  >
-                                    <MessageCircle size={12} className="shrink-0" />
-                                    <span dir="ltr">{livePatient.emergencyContactWhatsapp}</span>
-                                    <span className="text-[10px] font-sans font-semibold">WhatsApp</span>
-                                    <ArrowUpRight size={11} className="shrink-0" />
-                                  </a>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
-                                    <MessageCircle size={12} className="shrink-0" />
-                                    <span>WhatsApp: {livePatient.emergencyContactWhatsapp || tr('Not added', 'Lama gelin', 'غير مضاف', 'አልተጨመረም')}</span>
-                                  </span>
-                                );
-                              })()}
-                            </dd>
+                            {/* Emergency WhatsApp -> Direct WhatsApp (Visible & Clickable for Admin Only) */}
+                            {isAdminUser && (
+                              <dd className="flex flex-wrap items-center gap-2">
+                                {(() => {
+                                  const emWaHref = toWhatsappHref(livePatient.emergencyContactWhatsapp);
+                                  return emWaHref ? (
+                                    <a
+                                      href={emWaHref}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      title={tr('Message emergency contact on WhatsApp', 'Toos uga fur WhatsApp', 'تواصل عبر واتساب الطوارئ', 'በዋትስአፕ ክፈት')}
+                                      className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline transition-colors"
+                                    >
+                                      <MessageCircle size={12} className="shrink-0" />
+                                      <span dir="ltr">{livePatient.emergencyContactWhatsapp}</span>
+                                      <span className="text-[10px] font-sans font-semibold">WhatsApp</span>
+                                      <ArrowUpRight size={11} className="shrink-0" />
+                                    </a>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+                                      <MessageCircle size={12} className="shrink-0" />
+                                      <span>WhatsApp: {livePatient.emergencyContactWhatsapp || tr('Not added', 'Lama gelin', 'غير مضاف', 'አልተጨመረም')}</span>
+                                    </span>
+                                  );
+                                })()}
+                              </dd>
+                            )}
                           </div>
 
                           <div className="space-y-1">
@@ -5388,7 +5407,7 @@ export const Patients: React.FC = () => {
                               )}
                             </div>
                           )}
-                          {toWhatsappHref(triagePatient.whatsappNumber) && (
+                          {isAdminUser && toWhatsappHref(triagePatient.whatsappNumber) && (
                             <div>
                               <a href={toWhatsappHref(triagePatient.whatsappNumber)!} target="_blank" rel="noopener noreferrer" dir="ltr" className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline">
                                 <MessageCircle size={10} />
@@ -5415,7 +5434,7 @@ export const Patients: React.FC = () => {
                               <div dir="ltr" className="text-slate-500 font-mono text-[11px]">{triagePatient.emergencyContactPhone || '—'}</div>
                             )}
                           </div>
-                          {toWhatsappHref(triagePatient.emergencyContactWhatsapp) && (
+                          {isAdminUser && toWhatsappHref(triagePatient.emergencyContactWhatsapp) && (
                             <div>
                               <a href={toWhatsappHref(triagePatient.emergencyContactWhatsapp)!} target="_blank" rel="noopener noreferrer" dir="ltr" className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline">
                                 <MessageCircle size={10} />

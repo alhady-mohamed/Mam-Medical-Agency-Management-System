@@ -85,6 +85,16 @@ export const DeletionAuditModal: React.FC<DeletionAuditModalProps> = ({
         return tr('Target Case Submission', 'Kiiska La Tirtirayo', 'ملف الحالة المستهدف', 'የጉዳይ ፋይሎች');
       case 'PatientAttachment':
         return tr('Target Clinical Document', 'Faylka La Tirtirayo', 'المستند المستهدف', 'የህክምና ሰነድ');
+      case 'Finance':
+        return tr('Target Financial / Payroll Voucher', 'Diiwaanka Maaliyadda La Tirtirayo', 'القيد المالي المستهدف', 'የፋይናንስ መዝገብ');
+      case 'Instructor':
+        return tr('Target HR Employee Record', 'Shaqaalaha La Tirtirayo', 'سجل الموظف المستهدف', 'የሰራተኛ መዝገብ');
+      case 'StaffAttendance':
+        return tr('Target Staff Attendance Log', 'Diiwaanka Joogitaanka La Tirtirayo', 'سجل الحضور المستهدف', 'የመገኘት መዝገብ');
+      case 'LeaveRequest':
+        return tr('Target Leave Request', 'Codsiga Fasaxa La Tirtirayo', 'طلب الإجازة المستهدف', 'የእረፍት ጥያቄ');
+      case 'JobVacancy':
+        return tr('Target Job Vacancy', 'Booska Shaqada La Tirtirayo', 'الوظيفة الشاغرة المستهدفة', 'የስራ ማስታወቂያ');
       default:
         return tr('Target Record', 'Xogta La Tirtirayo', 'السجل المستهدف', 'የታለመ መዝገብ');
     }

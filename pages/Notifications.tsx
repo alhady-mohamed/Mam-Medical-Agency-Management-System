@@ -287,6 +287,7 @@ export const Notifications: React.FC = () => {
         return <FileText size={14} className="text-purple-500 shrink-0" />;
       case 'Doctor':
       case 'Student':
+      case 'Instructor':
         return <UserCheck size={14} className="text-blue-500 shrink-0" />;
       case 'Translator':
         return <Languages size={14} className="text-teal-500 shrink-0" />;
@@ -294,6 +295,11 @@ export const Notifications: React.FC = () => {
         return <Building2 size={14} className="text-indigo-500 shrink-0" />;
       case 'Finance':
         return <Zap size={14} className="text-emerald-500 shrink-0" />;
+      case 'StaffAttendance':
+      case 'LeaveRequest':
+        return <Clock size={14} className="text-amber-500 shrink-0" />;
+      case 'JobVacancy':
+        return <FileText size={14} className="text-indigo-500 shrink-0" />;
       case 'Course':
         return <History size={14} className="text-amber-500 shrink-0" />;
       default:
@@ -322,9 +328,15 @@ export const Notifications: React.FC = () => {
       case 'Student':
         return t('auditEntityTypeStudent');
       case 'Instructor':
-        return t('auditEntityTypeInstructor');
+        return tr('HR Employee', 'Shaqaale HR', 'موظف موارد بشرية', 'የHR ሰራተኛ');
+      case 'StaffAttendance':
+        return tr('Staff Attendance Log', 'Diiwaanka Joogitaanka', 'سجل الحضور', 'የመገኘት መዝገብ');
+      case 'LeaveRequest':
+        return tr('Leave Request', 'Codsiga Fasaxa', 'طلب إجازة', 'የእረፍት ጥያቄ');
+      case 'JobVacancy':
+        return tr('Job Vacancy', 'Boos Shaqo', 'وظيفة شاغرة', 'የስራ ማስታወቂያ');
       case 'Finance':
-        return t('auditEntityTypeFinance');
+        return tr('Finance / Payroll Voucher', 'Diiwaanka Maaliyadda / Mushaharka', 'قيد مالي / رواتب', 'የፋይናንስ / የደመወዝ ሰነድ');
       case 'Course':
         return t('auditEntityTypeCourse');
       default:

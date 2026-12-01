@@ -5,6 +5,7 @@ import { HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import { HeaderTabBar } from '../components/HeaderTabBar';
 import { Transaction, Student, Instructor, SystemUser, AccountingPeriod, PaymentIntegration } from '../types';
 import { Button, Input, Modal, Select } from '../components/ui';
+import { DeletionAuditModal, DeletionAuditTarget } from '../components/DeletionAuditModal';
 import { 
   Plus, Search, Download, Trash2, Landmark, 
   ArrowUpRight, ArrowDownRight, Scale, Loader2, 
@@ -91,7 +92,7 @@ const PIE_COLORS = ['#6366f1', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5
 export const Finance = () => {
   const { 
     transactions, patients, doctors, translators, students, instructors, systemUsers, accountingPeriods,
-    addTransaction, deleteTransaction, 
+    addTransaction, deletionRequests, 
     closeAccountingPeriod, canAccessTab, currentUser, financeSettings, updateFinanceSettings,
     logAction,
     theme, t
@@ -157,7 +158,26 @@ export const Finance = () => {
   const [localSettings, setLocalSettings] = useState(financeSettings);
   const [settingsSavedToast, setSettingsSavedToast] = useState(false);
   const [customGatewayName, setCustomGatewayName] = useState('');
-  const [confirmDeleteTxId, setConfirmDeleteTxId] = useState<string | null>(null);
+  const [deleteAuditTarget, setDeleteAuditTarget] = useState<DeletionAuditTarget | null>(null);
+
+  const pendingFinanceDeleteIds = useMemo(() => {
+    const ids = new Set<string>();
+    (deletionRequests || []).forEach(req => {
+      if (req.status === 'Pending' && req.entityType === 'Finance') {
+        ids.add(req.entityId);
+      }
+    });
+    return ids;
+  }, [deletionRequests]);
+
+  const openFinanceDeletionAudit = (txItem: Transaction) => {
+    setDeleteAuditTarget({
+      entityType: 'Finance',
+      entityId: txItem.id,
+      entityName: `${txItem.relatedName || txItem.description || txItem.id.slice(0, 8)} (${formatCurrency(txItem.amount)})`,
+      subtitle: `${txItem.date} · ${getTypeLabel(txItem.type)} · ${getCategoryLabel(txItem.category)} · #${txItem.id.slice(0, 8)}`
+    });
+  };
 
   useEffect(() => {
     setLocalSettings(financeSettings);
@@ -1812,7 +1832,9 @@ export const Finance = () => {
                 <tbody className="divide-y divide-gray-50 dark:divide-slate-700/50">
                   {filteredLedger
                     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-                    .map(tItem => (
+                    .map(tItem => {
+                    const isPendingDelete = pendingFinanceDeleteIds.has(tItem.id);
+                    return (
                     <tr
                       key={tItem.id}
                       onClick={() => setViewingTransaction(tItem)}
@@ -1824,11 +1846,16 @@ export const Finance = () => {
                       </td>
                       <td className={`px-6 py-4 ${isRTL ? 'text-right' : 'text-left'}`}>
                         <div className="text-sm font-bold text-gray-900 dark:text-white">{tItem.relatedName || (isRTL ? 'جهة عامة' : 'External Entity')}</div>
-                        <div className="mt-1 flex items-center gap-2">
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
                           <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${tItem.type === 'Income' ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600' : 'bg-rose-100 dark:bg-rose-900/30 text-rose-600'}`}>
                             {getTypeLabel(tItem.type)}
                           </span>
                           <span className="text-[10px] font-bold text-gray-400">{getCategoryLabel(tItem.category)}</span>
+                          {isPendingDelete && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60">
+                              {tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'ስረዛ በመጠባበቅ ላይ')}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className={`px-6 py-4 text-sm font-medium text-gray-500 dark:text-gray-400 max-w-xs truncate ${isRTL ? 'text-right' : 'text-left'}`}>
@@ -1850,13 +1877,27 @@ export const Finance = () => {
                           <button type="button" onClick={() => generateTransactionReceipt(tItem)} className="p-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 hover:bg-indigo-100 rounded-xl transition-colors cursor-pointer" title="Print Receipt">
                             <Printer size={16} />
                           </button>
-                          <button type="button" onClick={() => { if(window.confirm(t('deleteTransactionConfirm'))) deleteTransaction(tItem.id); }} className="p-2 bg-rose-50 dark:bg-rose-900/30 text-rose-600 hover:bg-rose-100 rounded-xl transition-colors cursor-pointer" title="Delete Record">
+                          <button
+                            type="button"
+                            onClick={() => openFinanceDeletionAudit(tItem)}
+                            className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                              isPendingDelete
+                                ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 ring-1 ring-rose-300 dark:ring-rose-800'
+                                : 'bg-rose-50 dark:bg-rose-900/30 text-rose-600 hover:bg-rose-100'
+                            }`}
+                            title={
+                              isPendingDelete
+                                ? tr('Pending Deletion Audit Approval', 'Codsiga Tirtiridda Wuu Sugayaa Admin-ka', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')
+                                : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                            }
+                          >
                             <Trash2 size={16} />
                           </button>
                         </div>
                       </td>
                     </tr>
-                  ))}
+                  );
+                  })}
                   {filteredLedger.length === 0 && (
                     <tr>
                       <td colSpan={5} className="py-12 text-center text-gray-400 italic font-medium">
@@ -3912,38 +3953,18 @@ export const Finance = () => {
 
               {/* Sticky Footer */}
               <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-                {confirmDeleteTxId === tx.id ? (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        deleteTransaction(tx.id);
-                        setConfirmDeleteTxId(null);
-                        setViewingTransaction(null);
-                      }}
-                      className="min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                    >
-                      <Check size={14} />
-                      <span>{tr('Confirm Delete', 'Xaqiiji Tirtirista', 'تأكيد الحذف', 'መሰረዝ አረጋግጥ')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteTxId(null)}
-                      className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
-                    >
-                      {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteTxId(tx.id)}
-                    className="min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-900/60 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Trash2 size={14} />
-                    <span>{tr('Delete Record', 'Tirtir Diiwaanka', 'حذف السجل', 'መዝገብ ሰርዝ')}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => openFinanceDeletionAudit(tx)}
+                  className="min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-900/60 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Trash2 size={14} />
+                  <span>
+                    {pendingFinanceDeleteIds.has(tx.id)
+                      ? tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'ስረዛ በመጠባበቅ ላይ')
+                      : tr('Request Deletion', 'Codso Tirtir', 'طلب الحذف', 'መሰረዝ ጠይቅ')}
+                  </span>
+                </button>
 
                 <div className="flex items-center justify-end gap-2.5">
                   <button
@@ -4025,6 +4046,16 @@ export const Finance = () => {
           </div>
         </div>
       </Modal>
+
+      <DeletionAuditModal
+        target={deleteAuditTarget}
+        onClose={() => setDeleteAuditTarget(null)}
+        onSubmitted={submitted => {
+          if (viewingTransaction && viewingTransaction.id === submitted.entityId) {
+            setViewingTransaction(null);
+          }
+        }}
+      />
     </div>
   );
 };

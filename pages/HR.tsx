@@ -6,6 +6,7 @@ import { HeaderTabBar } from '../components/HeaderTabBar';
 import { Instructor, EmployeeDocument, EmployeeDocumentCategory, LeaveRequest, JobVacancy, Transaction, StaffAttendanceRecord } from '../types';
 import { getInitialsAvatar } from '../constants';
 import { Button, Input, Modal, Select } from '../components/ui';
+import { DeletionAuditModal, DeletionAuditTarget } from '../components/DeletionAuditModal';
 import { 
   Users, Briefcase, DollarSign, Search, 
   UserPlus, FileText, CheckCircle2, XCircle, Clock, Plus, Trash2, 
@@ -30,11 +31,11 @@ export const HR = () => {
   const { 
     instructors, leaveRequests, jobVacancies, staffAttendance, activeUserShift,
     canAccessTab, canPerformAction,
-    addLeaveRequest, updateLeaveRequest, deleteLeaveRequest,
-    addJobVacancy, updateJobVacancy, deleteJobVacancy,
-    addStaffAttendance, updateStaffAttendance, deleteStaffAttendance,
+    addLeaveRequest, updateLeaveRequest,
+    addJobVacancy, updateJobVacancy,
+    addStaffAttendance, updateStaffAttendance,
     startUserShift, endUserShift,
-    addTransaction, deleteTransaction, addInstructor, updateInstructor, deleteInstructor, transactions,
+    addTransaction, addInstructor, updateInstructor, transactions, deletionRequests,
     logAction, theme, t, userProfile, currentUser, addNotification, financeSettings
   } = useData();
   const currSym = financeSettings?.currencySymbol || '$';
@@ -265,11 +266,70 @@ export const HR = () => {
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
   const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
   const [viewingStaff, setViewingStaff] = useState<Instructor | null>(null);
-  const [pendingDeleteConfirm, setPendingDeleteConfirm] = useState<{
-    type: 'employee' | 'payroll';
-    id: string;
-    label: string;
-  } | null>(null);
+  const [deleteAuditTarget, setDeleteAuditTarget] = useState<DeletionAuditTarget | null>(null);
+
+  const pendingHrDeleteIds = useMemo(() => {
+    const sets = {
+      Instructor: new Set<string>(),
+      StaffAttendance: new Set<string>(),
+      LeaveRequest: new Set<string>(),
+      JobVacancy: new Set<string>(),
+      Finance: new Set<string>()
+    };
+    (deletionRequests || []).forEach(req => {
+      if (req.status === 'Pending' && req.entityType in sets) {
+        sets[req.entityType as keyof typeof sets].add(req.entityId);
+      }
+    });
+    return sets;
+  }, [deletionRequests]);
+
+  const openEmployeeDeletionAudit = (inst: Instructor) => {
+    setDeleteAuditTarget({
+      entityType: 'Instructor',
+      entityId: inst.id,
+      entityName: getEmployeeDisplayName(inst),
+      subtitle: `${inst.subject || 'Clinical Staff'} · ${inst.email || inst.phone || inst.id.slice(0, 8)}`
+    });
+  };
+
+  const openAttendanceDeletionAudit = (rec: StaffAttendanceRecord) => {
+    setDeleteAuditTarget({
+      entityType: 'StaffAttendance',
+      entityId: rec.id,
+      entityName: `${rec.staffName} — ${rec.date}`,
+      subtitle: `${rec.shiftName || 'Shift'} · ${rec.status}`
+    });
+  };
+
+  const openLeaveDeletionAudit = (leave: LeaveRequest) => {
+    const emp = instructors.find(i => i.id === leave.employeeId);
+    const empName = emp ? getEmployeeDisplayName(emp) : leave.employeeId;
+    setDeleteAuditTarget({
+      entityType: 'LeaveRequest',
+      entityId: leave.id,
+      entityName: `${empName} — ${getLeaveTypeLabel(leave.type)}`,
+      subtitle: `${leave.startDate} → ${leave.endDate} (${leave.days}d) · ${leave.status}`
+    });
+  };
+
+  const openVacancyDeletionAudit = (job: JobVacancy) => {
+    setDeleteAuditTarget({
+      entityType: 'JobVacancy',
+      entityId: job.id,
+      entityName: job.title,
+      subtitle: `${getJobTypeLabel(job.type)} · ${job.location || 'Main Hospital'} · ${job.status}`
+    });
+  };
+
+  const openPayrollDeletionAudit = (p: Transaction, empLabel?: string) => {
+    setDeleteAuditTarget({
+      entityType: 'Finance',
+      entityId: p.id,
+      entityName: `${empLabel || p.relatedName || p.description || p.id.slice(0, 8)} (${currSym}${p.amount.toLocaleString()})`,
+      subtitle: `${p.date} · ${p.description || 'Payroll Disbursement'} · #${p.id.slice(0, 8)}`
+    });
+  };
   const [previewingStaffDoc, setPreviewingStaffDoc] = useState<EmployeeDocument | null>(null);
   const [staffAvatarUploadError, setStaffAvatarUploadError] = useState<string | null>(null);
   const [staffDocUploadError, setStaffDocUploadError] = useState<string | null>(null);
@@ -2512,12 +2572,19 @@ export const HR = () => {
                                        </div>
                                     </td>
 
-                                    {/* Status */}
+                                     {/* Status */}
                                     <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
-                                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0 ${statusBadgeClass}`}>
-                                          <span className={`w-1.5 h-1.5 rounded-full ${inst.status === 'Active' ? 'bg-emerald-500 animate-pulse' : inst.status === 'On Leave' ? 'bg-amber-500' : 'bg-rose-500'}`} />
-                                          <span>{getStatusLabel(inst.status)}</span>
-                                       </span>
+                                       <div className="flex flex-col items-start gap-1">
+                                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0 ${statusBadgeClass}`}>
+                                             <span className={`w-1.5 h-1.5 rounded-full ${inst.status === 'Active' ? 'bg-emerald-500 animate-pulse' : inst.status === 'On Leave' ? 'bg-amber-500' : 'bg-rose-500'}`} />
+                                             <span>{getStatusLabel(inst.status)}</span>
+                                          </span>
+                                          {pendingHrDeleteIds.Instructor.has(inst.id) && (
+                                             <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60">
+                                                {tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'ስረዛ በመጠባበቅ ላይ')}
+                                             </span>
+                                          )}
+                                       </div>
                                     </td>
 
                                     {/* Salary */}
@@ -2553,15 +2620,17 @@ export const HR = () => {
                                           {canWriteCurrent && (
                                              <button 
                                                 type="button"
-                                                onClick={() => {
-                                                   setPendingDeleteConfirm({
-                                                      type: 'employee',
-                                                      id: inst.id,
-                                                      label: getEmployeeDisplayName(inst)
-                                                   });
-                                                }}
-                                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
-                                                title={t('deleteLabel') || 'Delete'}
+                                                onClick={() => openEmployeeDeletionAudit(inst)}
+                                                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                                   pendingHrDeleteIds.Instructor.has(inst.id)
+                                                      ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400'
+                                                      : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700'
+                                                }`}
+                                                title={
+                                                   pendingHrDeleteIds.Instructor.has(inst.id)
+                                                      ? tr('Pending Deletion Audit Approval', 'Codsiga Tirtiridda Wuu Sugayaa Admin-ka', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')
+                                                      : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                                                }
                                              >
                                                 <Trash2 size={15} />
                                              </button>
@@ -2618,10 +2687,17 @@ export const HR = () => {
                                     <Briefcase size={11} className="text-slate-400 shrink-0" />
                                     <span className="truncate max-w-[145px]">{inst.subject || tr('Clinical Staff', 'Shaqaale Caafimaad', 'كادر طبي', 'ሰራተኛ')}</span>
                                  </span>
-                                 <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0 ${statusBadgeClass}`}>
-                                    <span className={`w-1.5 h-1.5 rounded-full ${inst.status === 'Active' ? 'bg-emerald-500 animate-pulse' : inst.status === 'On Leave' ? 'bg-amber-500' : 'bg-rose-500'}`} />
-                                    <span>{getStatusLabel(inst.status)}</span>
-                                 </span>
+                                 <div className="flex flex-col items-end gap-1 shrink-0">
+                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0 ${statusBadgeClass}`}>
+                                       <span className={`w-1.5 h-1.5 rounded-full ${inst.status === 'Active' ? 'bg-emerald-500 animate-pulse' : inst.status === 'On Leave' ? 'bg-amber-500' : 'bg-rose-500'}`} />
+                                       <span>{getStatusLabel(inst.status)}</span>
+                                    </span>
+                                    {pendingHrDeleteIds.Instructor.has(inst.id) && (
+                                       <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60">
+                                          {tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'ስረዛ በመጠባበቅ ላይ')}
+                                       </span>
+                                    )}
+                                 </div>
                               </div>
 
                               {/* Personnel Profile Row */}
@@ -2690,15 +2766,17 @@ export const HR = () => {
                                  {canWriteCurrent && (
                                     <button 
                                        type="button"
-                                       onClick={() => {
-                                          setPendingDeleteConfirm({
-                                             type: 'employee',
-                                             id: inst.id,
-                                             label: getEmployeeDisplayName(inst)
-                                          });
-                                       }}
-                                       className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                                       title={t('deleteLabel') || 'Delete'}
+                                       onClick={() => openEmployeeDeletionAudit(inst)}
+                                       className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                          pendingHrDeleteIds.Instructor.has(inst.id)
+                                             ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400'
+                                             : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                                       }`}
+                                       title={
+                                          pendingHrDeleteIds.Instructor.has(inst.id)
+                                             ? tr('Pending Deletion Audit Approval', 'Codsiga Tirtiridda Wuu Sugayaa Admin-ka', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')
+                                             : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                                       }
                                     >
                                        <Trash2 size={15} />
                                     </button>
@@ -3053,9 +3131,16 @@ export const HR = () => {
                                        {formatAttendanceDuration(rec)}
                                     </td>
                                     <td className="py-3 px-4 whitespace-nowrap">
-                                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${statusBadgeStyle}`}>
-                                          {getAttendanceStatusLabel(rec.status)}
-                                       </span>
+                                       <div className="flex flex-col items-start gap-1">
+                                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${statusBadgeStyle}`}>
+                                             {getAttendanceStatusLabel(rec.status)}
+                                          </span>
+                                          {pendingHrDeleteIds.StaffAttendance.has(rec.id) && (
+                                             <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60">
+                                                {tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'ስረዛ በመጠባበቅ ላይ')}
+                                             </span>
+                                          )}
+                                       </div>
                                     </td>
                                     <td className="py-3 px-4 whitespace-nowrap text-right rtl:text-left">
                                        <div className="inline-flex items-center gap-1.5">
@@ -3083,9 +3168,17 @@ export const HR = () => {
                                           {canWriteCurrent && (
                                              <button
                                                 type="button"
-                                                onClick={() => deleteStaffAttendance(rec.id)}
-                                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                                                title={tr('Delete Log', 'Tirtir', 'حذف', 'ሰርዝ')}
+                                                onClick={() => openAttendanceDeletionAudit(rec)}
+                                                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                                   pendingHrDeleteIds.StaffAttendance.has(rec.id)
+                                                      ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400'
+                                                      : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                                                }`}
+                                                title={
+                                                   pendingHrDeleteIds.StaffAttendance.has(rec.id)
+                                                      ? tr('Pending Deletion Audit Approval', 'Codsiga Tirtiridda Wuu Sugayaa Admin-ka', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')
+                                                      : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                                                }
                                              >
                                                 <Trash2 size={14} />
                                              </button>
@@ -3450,14 +3543,21 @@ export const HR = () => {
 
                                 {/* Column 5: Status */}
                                 <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
-                                   <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${
-                                      leave.status === "Approved" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60" :
-                                      leave.status === "Rejected" ? "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/60" :
-                                      "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60"
-                                   }`}>
-                                      <span className={`w-1.5 h-1.5 rounded-full ${leave.status === "Approved" ? "bg-emerald-500" : leave.status === "Rejected" ? "bg-rose-500" : "bg-amber-500 animate-ping"}`} />
-                                      <span>{getStatusLabel(leave.status)}</span>
-                                   </span>
+                                   <div className="flex flex-col items-start gap-1">
+                                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                                         leave.status === "Approved" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60" :
+                                         leave.status === "Rejected" ? "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/60" :
+                                         "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60"
+                                      }`}>
+                                         <span className={`w-1.5 h-1.5 rounded-full ${leave.status === "Approved" ? "bg-emerald-500" : leave.status === "Rejected" ? "bg-rose-500" : "bg-amber-500 animate-ping"}`} />
+                                         <span>{getStatusLabel(leave.status)}</span>
+                                      </span>
+                                      {pendingHrDeleteIds.LeaveRequest.has(leave.id) && (
+                                         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60">
+                                            {tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'ስረዛ በመጠባበቅ ላይ')}
+                                         </span>
+                                      )}
+                                   </div>
                                 </td>
 
                                 {/* Column 6: Actions */}
@@ -3493,12 +3593,20 @@ export const HR = () => {
                                          </>
                                       )}
 
-                                      {leave.status !== "Pending" && canWriteCurrent && (
+                                      {canWriteCurrent && (
                                          <button 
                                             type="button"
-                                            onClick={() => deleteLeaveRequest(leave.id)} 
-                                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
-                                            title={t("deleteLabel") || "Delete"}
+                                            onClick={() => openLeaveDeletionAudit(leave)}
+                                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                               pendingHrDeleteIds.LeaveRequest.has(leave.id)
+                                                  ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400'
+                                                  : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700'
+                                            }`}
+                                            title={
+                                               pendingHrDeleteIds.LeaveRequest.has(leave.id)
+                                                  ? tr('Pending Deletion Audit Approval', 'Codsiga Tirtiridda Wuu Sugayaa Admin-ka', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')
+                                                  : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                                            }
                                          >
                                             <Trash2 size={15} />
                                          </button>
@@ -3828,10 +3936,17 @@ export const HR = () => {
                                     {getJobTypeLabel(job.type)}
                                  </span>
                               </div>
-                              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0 ${statusBadgeClass}`}>
-                                 <span className={`w-1.5 h-1.5 rounded-full ${job.status === 'Open' ? 'bg-emerald-500 animate-pulse' : job.status === 'Draft' ? 'bg-amber-500' : 'bg-slate-400'}`} />
-                                 <span>{getStatusLabel(job.status)}</span>
-                              </span>
+                              <div className="flex flex-col items-end gap-1 shrink-0">
+                                 <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shrink-0 ${statusBadgeClass}`}>
+                                    <span className={`w-1.5 h-1.5 rounded-full ${job.status === 'Open' ? 'bg-emerald-500 animate-pulse' : job.status === 'Draft' ? 'bg-amber-500' : 'bg-slate-400'}`} />
+                                    <span>{getStatusLabel(job.status)}</span>
+                                 </span>
+                                 {pendingHrDeleteIds.JobVacancy.has(job.id) && (
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60">
+                                       {tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'ስረዛ በመጠባበቅ ላይ')}
+                                    </span>
+                                 )}
+                              </div>
                            </div>
 
                            {/* Job Title */}
@@ -3902,9 +4017,17 @@ export const HR = () => {
                               {canWriteCurrent && (
                                  <button 
                                     type="button"
-                                    onClick={() => deleteJobVacancy(job.id)} 
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                                    title={t('deleteLabel') || 'Delete'}
+                                    onClick={() => openVacancyDeletionAudit(job)} 
+                                    className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                       pendingHrDeleteIds.JobVacancy.has(job.id)
+                                          ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400'
+                                          : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                                    }`}
+                                    title={
+                                       pendingHrDeleteIds.JobVacancy.has(job.id)
+                                          ? tr('Pending Deletion Audit Approval', 'Codsiga Tirtiridda Wuu Sugayaa Admin-ka', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')
+                                          : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                                    }
                                  >
                                     <Trash2 size={15} />
                                  </button>
@@ -4267,10 +4390,17 @@ export const HR = () => {
 
                                  {/* Status */}
                                  <td className="px-4 sm:px-6 py-3.5 whitespace-nowrap">
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
-                                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                       <span>{getStatusLabel(p.status || 'Settled')}</span>
-                                    </span>
+                                    <div className="flex flex-col items-start gap-1">
+                                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                          <span>{getStatusLabel(p.status || 'Settled')}</span>
+                                       </span>
+                                       {pendingHrDeleteIds.Finance.has(p.id) && (
+                                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60">
+                                             {tr('Pending Delete Audit', 'Sugaya Tirtir (Audit)', 'بانتظار موافقة الحذف', 'ስረዛ በመጠባበቅ ላይ')}
+                                          </span>
+                                       )}
+                                    </div>
                                  </td>
 
                                  {/* Amount */}
@@ -4295,15 +4425,17 @@ export const HR = () => {
                                        {canWriteCurrent && (
                                           <button 
                                              type="button"
-                                             onClick={() => {
-                                                setPendingDeleteConfirm({
-                                                   type: 'payroll',
-                                                   id: p.id,
-                                                   label: emp ? getEmployeeDisplayName(emp) : (p.relatedName || p.description || p.id)
-                                                });
-                                             }}
-                                             className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
-                                             title={t('deleteLabel') || 'Delete'}
+                                             onClick={() => openPayrollDeletionAudit(p, emp ? getEmployeeDisplayName(emp) : undefined)}
+                                             className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                                pendingHrDeleteIds.Finance.has(p.id)
+                                                   ? 'text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400'
+                                                   : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700'
+                                             }`}
+                                             title={
+                                                pendingHrDeleteIds.Finance.has(p.id)
+                                                   ? tr('Pending Deletion Audit Approval', 'Codsiga Tirtiridda Wuu Sugayaa Admin-ka', 'بانتظار موافقة الحذف', 'የመሰረዝ ማረጋገጫ በመጠባበቅ ላይ')
+                                                   : tr('Request Deletion (Deletion Audit)', 'Codso Tirtir (Deletion Audit)', 'طلب الحذف (تدقيق الحذف)', 'መሰረዝ ጠይቅ')
+                                             }
                                           >
                                              <Trash2 size={15} />
                                           </button>
@@ -5543,14 +5675,26 @@ export const HR = () => {
               </div>
 
               {/* Footer */}
-              <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => setViewingStaff(null)}
-                  className="min-h-[40px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                >
-                  {t('closeBtn')}
-                </button>
+              <div className="shrink-0 bg-white dark:bg-slate-900 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setViewingStaff(null)}
+                    className="min-h-[40px] px-5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  >
+                    {t('closeBtn')}
+                  </button>
+                  {canWriteCurrent && (
+                    <button
+                      type="button"
+                      onClick={() => openEmployeeDeletionAudit(viewingStaff)}
+                      className="min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 hover:bg-rose-100 dark:hover:bg-rose-900/50 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                      <span>{tr('Request Delete', 'Codso Tirtir', 'طلب الحذف', 'መሰረዝ ጠይቅ')}</span>
+                    </button>
+                  )}
+                </div>
                 {canUpdateCurrent && (
                   <button
                     type="button"
@@ -5788,18 +5932,11 @@ export const HR = () => {
                      {canWriteCurrent && (
                         <button
                            type="button"
-                           onClick={() => {
-                              setPendingDeleteConfirm({
-                                 type: 'payroll',
-                                 id: viewingPayrollDetail.id,
-                                 label: viewingPayrollDetail.relatedName || viewingPayrollDetail.description || viewingPayrollDetail.id
-                              });
-                              setViewingPayrollDetail(null);
-                           }}
+                           onClick={() => openPayrollDeletionAudit(viewingPayrollDetail)}
                            className="px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                         >
                            <Trash2 size={14} />
-                           <span>{t('deleteLabel') || 'Delete'}</span>
+                           <span>{tr('Request Delete', 'Codso Tirtir', 'طلب الحذف', 'መሰረዝ ጠይቅ')}</span>
                         </button>
                      )}
                      <div className="flex items-center gap-2 ms-auto">
@@ -5899,14 +6036,11 @@ export const HR = () => {
                      {canWriteCurrent && (
                         <button 
                            type="button"
-                           onClick={() => {
-                              deleteJobVacancy(viewingVacancyDetail.id);
-                              setViewingVacancyDetail(null);
-                           }}
+                           onClick={() => openVacancyDeletionAudit(viewingVacancyDetail)}
                            className="px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                         >
                            <Trash2 size={14} />
-                           <span>{t('deleteLabel') || 'Delete'}</span>
+                           <span>{tr('Request Delete', 'Codso Tirtir', 'طلب الحذف', 'መሰረዝ ጠይቅ')}</span>
                         </button>
                      )}
                      <div className="flex items-center gap-2 ms-auto">
@@ -6018,14 +6152,11 @@ export const HR = () => {
                      {canWriteCurrent && (
                         <button 
                            type="button"
-                           onClick={() => {
-                              deleteLeaveRequest(viewingLeaveDetail.id);
-                              setViewingLeaveDetail(null);
-                           }}
+                           onClick={() => openLeaveDeletionAudit(viewingLeaveDetail)}
                            className="px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                         >
                            <Trash2 size={14} />
-                           <span>{t('deleteLabel') || 'Delete'}</span>
+                           <span>{tr('Request Delete', 'Codso Tirtir', 'طلب الحذف', 'መሰረዝ ጠይቅ')}</span>
                         </button>
                      )}
                      <div className="flex items-center gap-2 ms-auto">
@@ -6153,65 +6284,16 @@ export const HR = () => {
          </form>
       </Modal>
 
-      {/* In-App Delete Confirmation Modal (Safe inside Sandboxed iFrames) */}
-      <Modal
-         isOpen={!!pendingDeleteConfirm}
-         onClose={() => setPendingDeleteConfirm(null)}
-         title={
-            pendingDeleteConfirm?.type === 'payroll'
-               ? tr('Delete Payroll Voucher', 'Tirtir Diiwaanka Mushaharka', 'حذف سند الراتب', 'የደመወዝ ሰነድ ሰርዝ')
-               : tr('Delete Employee Record', 'Tirtir Diiwaanka Shaqaalaha', 'حذف سجل الموظف', 'የሰራተኛ መዝገብ ሰርዝ')
-         }
-         maxWidth="max-w-md"
-      >
-         {pendingDeleteConfirm && (
-            <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-4">
-               <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60">
-                  <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                     <Trash2 size={18} />
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                     <p className="text-sm font-bold text-slate-900 dark:text-white">
-                        {pendingDeleteConfirm.type === 'payroll'
-                           ? tr('Are you sure you want to delete this payroll voucher?', 'Ma hubtaa inaad tirtirto diiwaankan mushaharka?', 'هل أنت متأكد من حذف سند الراتب هذا؟', 'ይህን የደመወዝ መዝገብ መሰረዝ ይፈልጋሉ?')
-                           : tr('Are you sure you want to delete this employee?', 'Ma hubtaa inaad tirtirto shaqaalahan?', 'هل أنت متأكد من حذف هذا الموظف؟', 'ይህን ሰራተኛ መሰረዝ ይፈልጋሉ?')}
-                     </p>
-                     <p className="text-xs font-semibold text-rose-700 dark:text-rose-300 truncate">
-                        {pendingDeleteConfirm.label}
-                     </p>
-                  </div>
-               </div>
-
-               <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <Button
-                     type="button"
-                     variant="ghost"
-                     onClick={() => setPendingDeleteConfirm(null)}
-                  >
-                     {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
-                  </Button>
-                  <Button
-                     type="button"
-                     onClick={() => {
-                        if (pendingDeleteConfirm.type === 'employee') {
-                           deleteInstructor(pendingDeleteConfirm.id);
-                           if (viewingStaff?.id === pendingDeleteConfirm.id) {
-                              setViewingStaff(null);
-                           }
-                        } else {
-                           deleteTransaction(pendingDeleteConfirm.id);
-                        }
-                        setPendingDeleteConfirm(null);
-                     }}
-                     className="bg-rose-600 hover:bg-rose-700 text-white"
-                  >
-                     <Trash2 size={14} className="me-1.5" />
-                     <span>{tr('Confirm Delete', 'Xaqiiji Tirtiridda', 'تأكيد الحذف', 'መሰረዙን አረጋግጥ')}</span>
-                  </Button>
-               </div>
-            </div>
-         )}
-      </Modal>
+      <DeletionAuditModal
+        target={deleteAuditTarget}
+        onClose={() => setDeleteAuditTarget(null)}
+        onSubmitted={submitted => {
+          if (viewingStaff && viewingStaff.id === submitted.entityId) setViewingStaff(null);
+          if (viewingPayrollDetail && viewingPayrollDetail.id === submitted.entityId) setViewingPayrollDetail(null);
+          if (viewingVacancyDetail && viewingVacancyDetail.id === submitted.entityId) setViewingVacancyDetail(null);
+          if (viewingLeaveDetail && viewingLeaveDetail.id === submitted.entityId) setViewingLeaveDetail(null);
+        }}
+      />
 
     </div>
   );

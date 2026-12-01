@@ -5711,6 +5711,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (req.entityType === 'Finance') deleteTransaction(req.entityId);
     if (req.entityType === 'LeaveRequest') deleteLeaveRequest(req.entityId);
     if (req.entityType === 'JobVacancy') deleteJobVacancy(req.entityId);
+    if (req.entityType === 'StaffAttendance') deleteStaffAttendance(req.entityId);
     if (req.entityType === 'Course') deleteCourse(req.entityId);
     if (req.entityType === 'Exam') deleteExam(req.entityId);
     if (req.entityType === 'ExamResult') deleteExamResult(req.entityId);
