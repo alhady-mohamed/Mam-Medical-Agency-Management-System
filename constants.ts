@@ -280,88 +280,7 @@ export const INITIAL_PATIENTS: Patient[] = [
   }
 ];
 
-export const INITIAL_DOCTORS: MedicalDoctor[] = [
-  {
-    id: 'doc-1',
-    doctorCode: 'MB-DOC-101',
-    firstName: 'Emre',
-    lastName: 'Yilmaz',
-    title: 'Prof. Dr.',
-    specialty: 'Cardiology & Cardiac Surgery',
-    department: 'Cardiovascular Medicine',
-    hospitalAffiliation: 'Acibadem Maslak Hospital, Istanbul',
-    country: 'Turkey',
-    email: 'emre.yilmaz@acibadem.medibridge.org',
-    phone: '+90 212 304 4400',
-    licenseNumber: 'TR-MED-88412',
-    consultationFee: 180,
-    experienceYears: 22,
-    languages: ['Turkish', 'English'],
-    availability: 'Mon, Wed, Fri • 09:00 - 16:00',
-    status: 'Active',
-    digitalStampCode: 'STAMP-CARD-TR-88412'
-  },
-  {
-    id: 'doc-2',
-    doctorCode: 'MB-DOC-102',
-    firstName: 'Hodan',
-    lastName: 'Duale',
-    title: 'Prof. Dr.',
-    specialty: 'Neurology & Spine Surgery',
-    department: 'Neurosciences',
-    hospitalAffiliation: 'Medi-Bridge Specialist Center & Apollo Partner',
-    country: 'Somaliland / India',
-    email: 'hodan.duale@medibridge.health',
-    phone: '+252 63 4001122',
-    licenseNumber: 'SL-MED-10944',
-    consultationFee: 150,
-    experienceYears: 16,
-    languages: ['Somali', 'English', 'Arabic'],
-    availability: 'Sun - Thu • 08:30 - 17:00',
-    status: 'Active',
-    digitalStampCode: 'STAMP-NEURO-SL-10944'
-  },
-  {
-    id: 'doc-3',
-    doctorCode: 'MB-DOC-103',
-    firstName: 'Rajesh',
-    lastName: 'Sharma',
-    title: 'Dr.',
-    specialty: 'Oncology & Surgical Oncology',
-    department: 'Comprehensive Cancer Care',
-    hospitalAffiliation: 'Apollo Indraprastha Hospital, New Delhi',
-    country: 'India',
-    email: 'r.sharma@apollohospitals.medibridge.org',
-    phone: '+91 11 2692 5858',
-    licenseNumber: 'IN-MCI-55291',
-    consultationFee: 220,
-    experienceYears: 19,
-    languages: ['English', 'Hindi'],
-    availability: 'Tue, Thu, Sat • 10:00 - 18:00',
-    status: 'Active',
-    digitalStampCode: 'STAMP-ONCO-IN-55291'
-  },
-  {
-    id: 'doc-4',
-    doctorCode: 'MB-DOC-104',
-    firstName: 'tariq',
-    lastName: 'Al-Mansoor',
-    title: 'Dr.',
-    specialty: 'Nephrology & Urology',
-    department: 'Renal Sciences & Transplant',
-    hospitalAffiliation: 'Aga Khan University Hospital, Nairobi',
-    country: 'Kenya',
-    email: 'tariq.mansoor@aku.medibridge.org',
-    phone: '+254 20 366 2000',
-    licenseNumber: 'KE-KMPDC-33109',
-    consultationFee: 140,
-    experienceYears: 14,
-    languages: ['Arabic', 'English', 'Swahili'],
-    availability: 'Mon - Fri • 09:00 - 17:00',
-    status: 'Active',
-    digitalStampCode: 'STAMP-RENAL-KE-33109'
-  }
-];
+export const INITIAL_DOCTORS: MedicalDoctor[] = [];
 
 export const INITIAL_HOSPITALS: Hospital[] = [
   {
@@ -1015,8 +934,6 @@ export const INITIAL_STUDENTS: Student[] = [
 ];
 
 export const INITIAL_INSTRUCTORS: Instructor[] = [
-  { id: 'doc-1', firstName: 'Emre', lastName: 'Yilmaz', email: 'emre.yilmaz@medibridge.health', subject: 'Cardiology & Cardiac Surgery', faculty: 'Cardiology', program: 'Cardiovascular Medicine', phone: '+90 212 304 4400', status: 'Active', salary: 6500, joinDate: '2021-01-15', avatarUrl: '' },
-  { id: 'doc-2', firstName: 'Hodan', lastName: 'Duale', email: 'hodan.duale@medibridge.health', subject: 'Neurology & Spine Surgery', faculty: 'Neurology', program: 'Neurosciences', phone: '+252 63 4001122', status: 'Active', salary: 5800, joinDate: '2022-03-10', avatarUrl: '' },
   { id: 'trn-1', firstName: 'Hamse', lastName: 'CabdiQaadir', email: 'hamse.trn@medibridge.health', subject: 'Medical Interpreter (Somali/Turkish)', faculty: 'Medical Translation', program: 'Language Services', phone: '+90 534 891 2210', status: 'Active', salary: 2200, joinDate: '2023-05-01', avatarUrl: '' },
   { id: 'trn-2', firstName: 'Nasteexo', lastName: 'Maxamuud', email: 'nasteexo.trn@medibridge.health', subject: 'Senior Clinical Translator (Somali/English)', faculty: 'Medical Translation', program: 'Language Services', phone: '+252 63 4229811', status: 'Active', salary: 2100, joinDate: '2023-07-12', avatarUrl: '' },
 ];

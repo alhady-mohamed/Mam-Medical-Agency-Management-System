@@ -4667,7 +4667,22 @@ const DataContext = createContext<DataContextType | undefined>(undefined);
 
 export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { data: patients, add: addpatientsDb, update: updatepatientsDb, remove: removepatientsDb, isLoaded: patientsLoaded } = useFirestoreSync<Patient>('patients', INITIAL_PATIENTS, true);
-  const { data: doctors, add: adddoctorsDb, update: updatedoctorsDb, remove: removedoctorsDb, isLoaded: doctorsLoaded } = useFirestoreSync<MedicalDoctor>('doctors', INITIAL_DOCTORS, true);
+  const { data: rawDoctors, add: adddoctorsDb, update: updatedoctorsDb, remove: removedoctorsDb, isLoaded: doctorsLoaded } = useFirestoreSync<MedicalDoctor>('doctors', INITIAL_DOCTORS, true);
+  const purgedLegacyDoctorsRef = useRef<Set<string>>(new Set());
+  const doctors = useMemo(
+    () => rawDoctors.filter(d => d.id !== 'doc-1' && d.id !== 'doc-2' && d.id !== 'doc-3' && d.id !== 'doc-4'),
+    [rawDoctors]
+  );
+  useEffect(() => {
+    if (!doctorsLoaded) return;
+    const legacyIds = new Set(['doc-1', 'doc-2', 'doc-3', 'doc-4']);
+    rawDoctors.forEach(d => {
+      if (legacyIds.has(d.id) && !purgedLegacyDoctorsRef.current.has(d.id)) {
+        purgedLegacyDoctorsRef.current.add(d.id);
+        removedoctorsDb(d.id);
+      }
+    });
+  }, [doctorsLoaded, rawDoctors]);
   const { data: hospitals, add: addhospitalsDb, update: updatehospitalsDb, remove: removehospitalsDb, isLoaded: hospitalsLoaded } = useFirestoreSync<Hospital>('hospitals', INITIAL_HOSPITALS, true);
   const { data: translators, add: addtranslatorsDb, update: updatetranslatorsDb, remove: removetranslatorsDb, isLoaded: translatorsLoaded } = useFirestoreSync<MedicalTranslator>('translators', INITIAL_TRANSLATORS, true);
   const { data: appointments, add: addappointmentsDb, update: updateappointmentsDb, remove: removeappointmentsDb, isLoaded: appointmentsLoaded } = useFirestoreSync<Appointment>('appointments', INITIAL_APPOINTMENTS, true);
