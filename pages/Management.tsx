@@ -145,6 +145,13 @@ export const Management = () => {
   const [viewingUser, setViewingUser] = useState<SystemUser | null>(null);
   const [viewingLog, setViewingLog] = useState<AuditLog | null>(null);
   const [editingRole, setEditingRole] = useState<RoleDefinition | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{
+    kind: 'user' | 'role';
+    id: string;
+    name: string;
+    detail: string;
+    step: 1 | 2 | 3;
+  } | null>(null);
 
   const [formData, setFormData] = useState<Partial<SystemUser>>({
     username: '', fullName: '', email: '', password: '', role: 'Triage Officer', status: 'Active', assignedFacultyId: '', assignedTranslatorId: '', avatarUrl: ''
@@ -269,10 +276,12 @@ export const Management = () => {
   };
 
   useEffect(() => {
-    if (!isModalOpen && !viewingUser) return;
+    if (!isModalOpen && !viewingUser && !pendingDelete) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (isModalOpen) {
+        if (pendingDelete) {
+          setPendingDelete(null);
+        } else if (isModalOpen) {
           closeUserModal();
         } else if (viewingUser) {
           setViewingUser(null);
@@ -281,7 +290,7 @@ export const Management = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isModalOpen, viewingUser]);
+  }, [isModalOpen, viewingUser, pendingDelete]);
 
   const processUserPhotoFile = async (file: File) => {
     setPhotoError(null);
@@ -625,10 +634,40 @@ export const Management = () => {
     logAction(newStatus === 'Locked' ? 'ACCOUNT_LOCK' : 'UPDATE', 'User', `${newStatus === 'Locked' ? 'Locked' : 'Unlocked'} user: ${user.username}`, 'Management -> Users');
   };
 
-  const handleDeleteUser = (e: React.MouseEvent, id: string) => {
+  const handleDeleteUser = (e: React.MouseEvent, user: SystemUser) => {
     e.stopPropagation();
-    if (id === currentUser?.id) return;
-    deleteSystemUser(id);
+    if (user.id === currentUser?.id) return;
+    setPendingDelete({
+      kind: 'user',
+      id: user.id,
+      name: user.fullName || user.username,
+      detail: `@${user.username} · ${formatRoleName(user.role)}`,
+      step: 1,
+    });
+  };
+
+  const handleDeleteRole = (role: RoleDefinition) => {
+    if (role.isLocked) return;
+    const moduleCount = Object.keys(role.capabilities || {}).filter(
+      (k) => (role.capabilities[k] || []).length > 0
+    ).length;
+    setPendingDelete({
+      kind: 'role',
+      id: role.id,
+      name: formatRoleName(role.name),
+      detail: `${moduleCount} ${tr('modules configured', 'qaybood oo xiran', 'أقسام مفعلة', 'ክፍሎች ተዋቅረዋል')}`,
+      step: 1,
+    });
+  };
+
+  const executePendingDelete = () => {
+    if (!pendingDelete) return;
+    if (pendingDelete.kind === 'user') {
+      deleteSystemUser(pendingDelete.id);
+    } else {
+      deleteRoleDefinition(pendingDelete.id);
+    }
+    setPendingDelete(null);
   };
 
   const handleOpenAddRole = () => {
@@ -1078,7 +1117,7 @@ export const Management = () => {
                                             {user.status === 'Locked' ? <Unlock size={18}/> : <Lock size={18}/>}
                                          </button>
                                          <button onClick={(e) => handleOpenEdit(e, user)} className="p-2.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-700 rounded-xl transition-all" title={t('editUserTooltip')}><Pencil size={18}/></button>
-                                         <button onClick={(e) => handleDeleteUser(e, user.id)} className="p-2.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700 rounded-xl transition-all" disabled={user.id === currentUser?.id} title={t('deleteUserTooltip')}><Trash2 size={18}/></button>
+                                         <button onClick={(e) => handleDeleteUser(e, user)} className="p-2.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-700 rounded-xl transition-all" disabled={user.id === currentUser?.id} title={t('deleteUserTooltip')}><Trash2 size={18}/></button>
                                       </>
                                    )}
                                 </div>
@@ -1144,7 +1183,7 @@ export const Management = () => {
                                    </Button>
                                 )}
                                 {!role.isLocked && canUpdateRoles && (
-                                   <Button onClick={() => deleteRoleDefinition(role.id)} className="flex-1 h-12 rounded-xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 hover:bg-rose-100 border-none flex items-center justify-center" title={t('deleteRoleTooltip')}>
+                                   <Button onClick={() => handleDeleteRole(role)} className="flex-1 h-12 rounded-xl bg-rose-50 dark:bg-rose-900/20 text-rose-600 hover:bg-rose-100 border-none flex items-center justify-center" title={t('deleteRoleTooltip')}>
                                       <Trash2 size={16}/>
                                    </Button>
                                 )}
@@ -3079,6 +3118,190 @@ export const Management = () => {
             </div>
          </form>
       </Modal>
+
+      {/* 3-Step (1 -> 2 -> 3) Delete Confirmation Message Box */}
+      {pendingDelete &&
+        createPortal(
+          <div
+            onClick={() => setPendingDelete(null)}
+            className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150"
+            dir={isRTL ? 'rtl' : 'ltr'}
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="mgmt-delete-title"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+            >
+              {/* Compact Header */}
+              <div className="px-5 pt-5 pb-3 flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                    {pendingDelete.step === 3 ? <Trash2 size={18} /> : <AlertTriangle size={18} />}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 id="mgmt-delete-title" className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                      {pendingDelete.kind === 'user'
+                        ? tr('Confirm User Deletion', 'Xaqiiji Tirtirista Isticmaalaha', 'تأكيد حذف المستخدم', 'ተጠቃሚን መሰረዝ ያረጋግጡ')
+                        : tr('Confirm Role Deletion', 'Xaqiiji Tirtirista Xeerka', 'تأكيد حذف الدور', 'ሚናን መሰረዝ ያረጋግጡ')}
+                    </h3>
+                    <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                      {tr(
+                        `Step ${pendingDelete.step} of 3`,
+                        `Tallaabada ${pendingDelete.step} ee 3`,
+                        `الخطوة ${pendingDelete.step} من 3`,
+                        `ደረጃ ${pendingDelete.step} ከ 3`
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPendingDelete(null)}
+                  aria-label="Close confirmation dialog"
+                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer shrink-0"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {/* 1 - 2 - 3 Step Progress Strip */}
+              <div className="px-5 pb-3">
+                <div className="flex items-center gap-2">
+                  {([1, 2, 3] as const).map((stepNum, idx) => {
+                    const isDone = pendingDelete.step > stepNum;
+                    const isCurrent = pendingDelete.step === stepNum;
+                    return (
+                      <React.Fragment key={stepNum}>
+                        <div
+                          className={`w-7 h-7 rounded-full text-xs font-extrabold tabular-nums flex items-center justify-center border transition-colors shrink-0 ${
+                            isCurrent
+                              ? 'bg-rose-600 border-rose-600 text-white'
+                              : isDone
+                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                              : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-400'
+                          }`}
+                        >
+                          {isDone ? <Check size={13} strokeWidth={3} /> : stepNum}
+                        </div>
+                        {idx < 2 && (
+                          <div
+                            className={`h-0.5 flex-1 rounded-full transition-colors ${
+                              pendingDelete.step > stepNum
+                                ? 'bg-emerald-500'
+                                : 'bg-slate-200 dark:bg-slate-700'
+                            }`}
+                          />
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Step Body Content */}
+              <div className="px-5 pb-4 space-y-2.5">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/80">
+                  <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{pendingDelete.name}</p>
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    {pendingDelete.detail}
+                  </p>
+                </div>
+
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {pendingDelete.step === 1 &&
+                    (pendingDelete.kind === 'user'
+                      ? tr(
+                          'Step 1: Review the selected account. Press Next to continue the deletion check.',
+                          'Tallaabada 1: Hubi xogta isticmaalaha aad dooratay. Riix Next si aad u sii wado tirtirista.',
+                          'الخطوة 1: راجع حساب المستخدم المحدد. اضغط التالي للمتابعة.',
+                          'ደረጃ 1፡ የተመረጠውን መለያ ይገምግሙ። ለመቀጠል ቀጣይን ይጫኑ።'
+                        )
+                      : tr(
+                          'Step 1: Review the selected role preset. Press Next to continue the deletion check.',
+                          'Tallaabada 1: Hubi xeerka (role) aad dooratay. Riix Next si aad u sii wado tirtirista.',
+                          'الخطوة 1: راجع الدور المحدد. اضغط التالي للمتابعة.',
+                          'ደረጃ 1፡ የተመረጠውን ሚና ይገምግሙ። ለመቀጠል ቀጣይን ይጫኑ።'
+                        ))}
+                  {pendingDelete.step === 2 &&
+                    (pendingDelete.kind === 'user'
+                      ? tr(
+                          'Step 2: Deleting this user will immediately revoke their login access and session.',
+                          'Tallaabada 2: Tirtirista isticmaalahan waxay joojin doontaa gelitaankiisa nidaamka. Riix Next si aad u xaqiijiso.',
+                          'الخطوة 2: حذف هذا المستخدم سيلغي صلاحية دخوله للنظام فورًا. اضغط التالي للتأكيد.',
+                          'ደረጃ 2፡ ይህን ተጠቃሚ መሰረዝ የመግቢያ ፍቃዱን ወዲያውኑ ያቋርጣል። ለማረጋገጥ ቀጣይን ይጫኑ።'
+                        )
+                      : tr(
+                          'Step 2: Any user linked to this role will lose these configured permissions. Press Next to continue.',
+                          'Tallaabada 2: Isticmaalayaasha xeerkan ku xiran way waayi doonaan awoodahaan. Riix Next si aad u sii wado.',
+                          'الخطوة 2: سيفقد المستخدمون المرتبطون بهذا الدور صلاحياته. اضغط التالي للمتابعة.',
+                          'ደረጃ 2፡ ከዚህ ሚና ጋር የተገናኙ ተጠቃሚዎች ፈቃዳቸውን ያጣሉ። ለመቀጠል ቀጣይን ይጫኑ።'
+                        ))}
+                  {pendingDelete.step === 3 &&
+                    tr(
+                      'Step 3 (Final): This action cannot be undone. Click Delete now to permanently remove it.',
+                      'Tallaabada 3 (Ugu dambeyn): Tallaabadan dib loogama noqon karo. Guji Delete si aad u tirtirto.',
+                      'الخطوة 3 (النهائية): لا يمكن التراجع عن هذا الإجراء. اضغط حذف الآن للإزالة نهائيًا.',
+                      'ደረጃ 3 (የመጨረሻ)፡ ይህ ድርጊት አይመለስም። በቋሚነት ለማጥፋት አሁን ሰርዝን ይጫኑ።'
+                    )}
+                </p>
+              </div>
+
+              {/* Footer Action Buttons */}
+              <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingDelete(null)}
+                  className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer whitespace-nowrap"
+                >
+                  {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
+                </button>
+
+                <div className="flex items-center gap-2">
+                  {pendingDelete.step > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingDelete((prev) =>
+                          prev ? { ...prev, step: (prev.step - 1) as 1 | 2 | 3 } : null
+                        )
+                      }
+                      className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer whitespace-nowrap"
+                    >
+                      {tr('Back', 'Dib u noqo', 'السابق', 'ተመለስ')}
+                    </button>
+                  )}
+
+                  {pendingDelete.step < 3 ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingDelete((prev) =>
+                          prev ? { ...prev, step: (prev.step + 1) as 1 | 2 | 3 } : null
+                        )
+                      }
+                      className="h-9 px-4 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:opacity-90 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <span>{tr('Next', 'Xiga (Next)', 'التالي', 'ቀጣይ')}</span>
+                      <ChevronRight size={14} className={isRTL ? 'rotate-180' : ''} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={executePendingDelete}
+                      className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-sm"
+                    >
+                      <Trash2 size={13} />
+                      <span>{tr('Delete', 'Tirtir (Delete)', 'حذف نهائي', 'ሰርዝ')}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

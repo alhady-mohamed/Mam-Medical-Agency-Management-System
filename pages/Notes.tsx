@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useData } from '../services/dataService';
+import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
 import {
   UserNote,
   UserNoteChecklistItem,
@@ -22,6 +23,8 @@ import {
   Eye,
   Flag,
   Globe,
+  LayoutGrid,
+  List,
   ListTodo,
   Lock,
   NotebookPen,
@@ -110,6 +113,7 @@ export const Notes: React.FC = () => {
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('mine');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
 
   // Quick capture bar state
   const [quickTitle, setQuickTitle] = useState('');
@@ -525,7 +529,7 @@ export const Notes: React.FC = () => {
   ];
 
   return (
-    <div className="max-w-7xl mx-auto space-y-5 pb-10" dir={isRTL ? 'rtl' : 'ltr'}>
+    <div className="max-w-[1440px] mx-auto w-full space-y-5 sm:space-y-6 pb-10" dir={isRTL ? 'rtl' : 'ltr'}>
       {/* Subtle Feedback Toast */}
       {toastMsg && (
         <div
@@ -538,82 +542,103 @@ export const Notes: React.FC = () => {
         </div>
       )}
 
-      {/* Clean Compact Header */}
-      <div className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700/80 p-5 sm:p-6">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex items-center gap-2.5">
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0"
-                style={{ backgroundColor: primaryColor }}
-              >
-                <NotebookPen size={20} />
-              </div>
-              <div className="min-w-0">
-                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
-                  {tr('Notes & Reminders', 'Xusuus-qor & Xasuusin', 'الملاحظات والتذكيرات', 'ማስታወሻዎች እና አስታዋሾች')}
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                  {tr(
-                    'Save clinical notes, daily reminders, follow-ups, and checklists in one organized space.',
-                    'Ku kaydi xusuus-qorkaaga, xasuusinta hawlaha, dabagalka bukaanka, iyo liisaska hubinta.',
-                    'احفظ الملاحظات السريرية والتذكيرات اليومية والمتابعات وقوائم المهام في مساحة منظمة.',
-                    'ማስታወሻዎችን፣ የዕለት አስታዋሾችን፣ ክትትሎችን እና የማረጋገጫ ዝርዝሮችን በአንድ የተደራጀ ቦታ ያስቀምጡ።'
-                  )}
-                </p>
-              </div>
+      {/* System Header Banner */}
+      <div className="flex flex-col gap-3.5 sm:gap-5 bg-white dark:bg-slate-900 p-4 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
+        <HeaderBannerWatermarkBg />
+
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 relative z-10">
+          <div className="flex flex-row items-start sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
+            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400 shrink-0 border border-blue-500/15 mt-0.5 sm:mt-0">
+              <NotebookPen size={22} className="sm:w-7 sm:h-7" />
             </div>
 
-            {/* Unboxed Tabular Summary Strip (No pill clutter) */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
-              <span className="inline-flex items-center gap-1.5">
-                <StickyNote size={13} className="text-slate-400" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-blue-600 dark:text-blue-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1">
                 <span>
-                  <strong className="text-slate-900 dark:text-white">{stats.active}</strong>{' '}
-                  {tr('Active', 'Firfircoon', 'نشط', 'ንቁ')}
+                  {tr(
+                    'Personal & Team Workspace',
+                    'Qaybta Xusuus-qorka & Xasuusinta',
+                    'مساحة العمل والملاحظات',
+                    'የግል እና የቡድን ማስታወሻ'
+                  )}
                 </span>
-              </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
-              <span className={`inline-flex items-center gap-1.5 ${stats.dueToday > 0 ? 'text-amber-600 dark:text-amber-400' : ''}`}>
-                <Clock size={13} />
-                <span>
-                  <strong>{stats.dueToday}</strong>{' '}
-                  {tr('Due Today', 'Maanta Ku Eg', 'مستحق اليوم', 'ዛሬ የሚደርስ')}
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+                <span className="text-slate-500 dark:text-slate-400 font-medium">
+                  {tr(
+                    'Notes, Reminders & Follow-Ups',
+                    'Xusuus-qor, Xasuusin & Dabagal',
+                    'ملاحظات وتذكيرات ومتابعات',
+                    'ማስታወሻዎች፣ አስታዋሾች እና ክትትሎች'
+                  )}
                 </span>
-              </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
-              <span className={`inline-flex items-center gap-1.5 ${stats.overdue > 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>
-                <AlertCircle size={13} />
-                <span>
-                  <strong>{stats.overdue}</strong>{' '}
-                  {tr('Overdue', 'Waqti Dhaafay', 'متأخر', 'ጊዜው ያለፈበት')}
+              </p>
+
+              <h1 className="text-lg sm:text-2xl lg:text-3xl font-black text-slate-900 dark:text-white tracking-tight leading-snug sm:leading-tight">
+                {tr('Notes & Reminders', 'Xusuus-qor & Xasuusin', 'الملاحظات والتذكيرات', 'ማስታወሻዎች እና አስታዋሾች')}
+              </h1>
+
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed mt-0.5 sm:mt-1 max-w-3xl line-clamp-2 sm:line-clamp-none">
+                {tr(
+                  'Save clinical notes, daily reminders, follow-ups, and checklists in one organized space.',
+                  'Ku kaydi xusuus-qorkaaga, xasuusinta hawlaha, dabagalka bukaanka, iyo liisaska hubinta meel nidaamsan.',
+                  'احفظ الملاحظات السريرية والتذكيرات اليومية والمتابعات وقوائم المهام في مساحة منظمة.',
+                  'ማስታወሻዎችን፣ የዕለት አስታዋሾችን፣ ክትትሎችን እና የማረጋገጫ ዝርዝሮችን በአንድ የተደራጀ ቦታ ያስቀምጡ።'
+                )}
+              </p>
+
+              {/* Unboxed Tabular Summary Strip */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                <span className="inline-flex items-center gap-1.5">
+                  <StickyNote size={13} className="text-slate-400 shrink-0" />
+                  <span>
+                    <strong className="text-slate-900 dark:text-white">{stats.active}</strong>{' '}
+                    {tr('Active', 'Firfircoon', 'نشط', 'ንቁ')}
+                  </span>
                 </span>
-              </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
-              <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 size={13} />
-                <span>
-                  <strong>{stats.completed}</strong>{' '}
-                  {tr('Done', 'Dhammaaday', 'مكتمل', 'ተጠናቋል')}
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                <span className={`inline-flex items-center gap-1.5 ${stats.dueToday > 0 ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+                  <Clock size={13} className="shrink-0" />
+                  <span>
+                    <strong>{stats.dueToday}</strong>{' '}
+                    {tr('Due Today', 'Maanta Ku Eg', 'مستحق اليوم', 'ዛሬ የሚደርስ')}
+                  </span>
                 </span>
-              </span>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                <span className={`inline-flex items-center gap-1.5 ${stats.overdue > 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>
+                  <AlertCircle size={13} className="shrink-0" />
+                  <span>
+                    <strong>{stats.overdue}</strong>{' '}
+                    {tr('Overdue', 'Waqti Dhaafay', 'متأخر', 'ጊዜው ያለፈበት')}
+                  </span>
+                </span>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 size={13} className="shrink-0" />
+                  <span>
+                    <strong>{stats.completed}</strong>{' '}
+                    {tr('Done', 'Dhammaaday', 'مكتمل', 'ተጠናቋል')}
+                  </span>
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Primary Action */}
-          {canWrite && (
-            <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-row items-center gap-3 shrink-0 self-stretch sm:self-auto justify-end">
+            {canWrite && (
               <button
                 type="button"
                 onClick={() => openCreateModal('Note')}
                 style={{ backgroundColor: primaryColor }}
-                className="h-11 px-4 sm:px-5 rounded-xl text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+                className="h-11 px-4 sm:px-5 rounded-xl text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm w-full sm:w-auto"
               >
                 <Plus size={17} />
                 <span>{tr('New Note / Reminder', 'Ku dar Xusuusin', 'إضافة ملاحظة / تذكير', 'አዲስ ማስታወሻ')}</span>
               </button>
-            </div>
-          )}
+            )}
+            <HeaderBannerImage
+              badgeText={tr('Notes & Reminders', 'Xusuus-qor & Xasuusin', 'الملاحظات والتذكيرات', 'ማስታወሻ እና አስታዋሽ')}
+            />
+          </div>
         </div>
       </div>
 
@@ -725,34 +750,73 @@ export const Notes: React.FC = () => {
             </button>
           </div>
 
-          {/* Search Input */}
-          <div className="relative w-full lg:max-w-sm">
-            <Search
-              size={16}
-              className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`}
-            />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={tr(
-                'Search notes, reminders, or tasks...',
-                'Raadi xusuus-qor, xasuusin, ama hawlo...',
-                'ابحث في الملاحظات أو التذكيرات...',
-                'ማስታወሻዎችን ወይም አስታዋሾችን ይፈልጉ...'
+          {/* Search & View Switcher */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full lg:w-auto lg:flex-1 lg:justify-end">
+            {/* Search Input */}
+            <div className="relative flex-1 min-w-[200px] lg:max-w-sm">
+              <Search
+                size={16}
+                className={`absolute ${isRTL ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none`}
+              />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder={tr(
+                  'Search notes, reminders, or tasks...',
+                  'Raadi xusuus-qor, xasuusin, ama hawlo...',
+                  'ابحث في الملاحظات أو التذكيرات...',
+                  'ማስታወሻዎችን ወይም አስታዋሾችን ይፈልጉ...'
+                )}
+                className={`w-full h-10 ${isRTL ? 'pr-10 pl-9' : 'pl-10 pr-9'} rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30`}
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  aria-label="Clear search"
+                  className={`absolute ${isRTL ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer`}
+                >
+                  <X size={14} />
+                </button>
               )}
-              className={`w-full h-10 ${isRTL ? 'pr-10 pl-9' : 'pl-10 pr-9'} rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30`}
-            />
-            {searchTerm && (
+            </div>
+
+            {/* Card / Table View Toggle */}
+            <div
+              role="group"
+              aria-label={tr('View layout', 'Habka Muuqaalka', 'طريقة العرض', 'የእይታ ሁኔታ')}
+              className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700 shrink-0"
+            >
               <button
                 type="button"
-                onClick={() => setSearchTerm('')}
-                aria-label="Clear search"
-                className={`absolute ${isRTL ? 'left-2.5' : 'right-2.5'} top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer`}
+                aria-pressed={viewMode === 'cards'}
+                onClick={() => setViewMode('cards')}
+                title={tr('Card View', 'Muuqaalka Kaarka', 'عرض البطاقات', 'የካርድ እይታ')}
+                className={`h-8 px-2.5 sm:px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+                  viewMode === 'cards'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
               >
-                <X size={14} />
+                <LayoutGrid size={14} />
+                <span className="hidden sm:inline">{tr('Cards', 'Kaarar', 'بطاقات', 'ካርዶች')}</span>
               </button>
-            )}
+              <button
+                type="button"
+                aria-pressed={viewMode === 'table'}
+                onClick={() => setViewMode('table')}
+                title={tr('Table View', 'Muuqaalka Shaxda', 'عرض الجدول', 'የሰንጠረዥ እይታ')}
+                className={`h-8 px-2.5 sm:px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <List size={14} />
+                <span className="hidden sm:inline">{tr('Table', 'Shax', 'جدول', 'ሰንጠረዥ')}</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -873,7 +937,7 @@ export const Notes: React.FC = () => {
             )}
           </div>
         </div>
-      ) : (
+      ) : viewMode === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredNotes.map((note) => {
             const TypeIcon = getTypeIcon(note.type);
@@ -1145,6 +1209,272 @@ export const Notes: React.FC = () => {
               </article>
             );
           })}
+        </div>
+      ) : (
+        <div className="bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-start border-collapse">
+              <thead>
+                <tr className="bg-slate-50/90 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-700/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th scope="col" className="w-12 px-4 py-3 text-center">
+                    <span className="sr-only">{tr('Done', 'Dhammaaday', 'مكتمل', 'ተጠናቋል')}</span>
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start min-w-[240px]">
+                    {tr('Note & Details', 'Xusuusta & Faahfaahinta', 'الملاحظة والتفاصيل', 'ማስታወሻ እና ዝርዝር')}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start whitespace-nowrap">
+                    {tr('Category', 'Qaybta', 'الفئة', 'ዓይነት')}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start whitespace-nowrap">
+                    {tr('Priority', 'Muhiimadda', 'الأولوية', 'ቅድሚያ')}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start whitespace-nowrap">
+                    {tr('Schedule / Updated', 'Jadwalka / Cusboonaysiinta', 'الموعد / التحديث', 'መርሃ ግብር / የታደሰበት')}
+                  </th>
+                  {scopeFilter === 'team' && (
+                    <th scope="col" className="px-4 py-3 text-start whitespace-nowrap">
+                      {tr('Author', 'Qoraaga', 'الكاتب', 'ጸሐፊ')}
+                    </th>
+                  )}
+                  <th scope="col" className="px-4 py-3 text-end whitespace-nowrap">
+                    {tr('Actions', 'Tallaabooyinka', 'الإجراءات', 'እርምጃዎች')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70 text-xs sm:text-sm">
+                {filteredNotes.map((note) => {
+                  const TypeIcon = getTypeIcon(note.type);
+                  const timing = getReminderTiming(note);
+                  const editable = canModifyNote(note);
+                  const checklist = Array.isArray(note.checklistItems) ? note.checklistItems : [];
+                  const doneCount = checklist.filter((i) => i.done).length;
+
+                  return (
+                    <tr
+                      key={note.id}
+                      className={`group transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-900/40 ${
+                        note.isCompleted ? 'opacity-70' : ''
+                      } ${
+                        timing === 'overdue' && !note.isCompleted
+                          ? 'bg-rose-50/35 dark:bg-rose-950/15'
+                          : note.isPinned && !note.isCompleted
+                          ? 'bg-blue-50/30 dark:bg-blue-950/10'
+                          : ''
+                      }`}
+                    >
+                      {/* Complete Checkbox */}
+                      <td className="px-4 py-3.5 text-center align-top">
+                        <button
+                          type="button"
+                          disabled={!editable}
+                          onClick={() => handleToggleComplete(note)}
+                          aria-label={
+                            note.isCompleted
+                              ? tr('Mark incomplete', 'Ka noqo dhammaystirka', 'تحديد كغير مكتمل', 'ያልተጠናቀቀ ምልክት')
+                              : tr('Mark complete', 'Calaamadee in la dhammeeyay', 'تحديد كمكتمل', 'እንደተጠናቀቀ ምልክት')
+                          }
+                          className={`mt-0.5 w-6 h-6 rounded-lg border inline-flex items-center justify-center transition-colors ${
+                            note.isCompleted
+                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                              : 'border-slate-300 dark:border-slate-600 hover:border-blue-500 text-transparent hover:text-blue-500'
+                          } ${editable ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}
+                        >
+                          <Check size={14} strokeWidth={2.5} />
+                        </button>
+                      </td>
+
+                      {/* Title & Summary */}
+                      <td className="px-4 py-3.5 align-top max-w-md">
+                        <div className="flex items-start gap-2 min-w-0">
+                          {note.isPinned && !note.isCompleted && (
+                            <Pin
+                              size={13}
+                              className="mt-1 text-blue-600 dark:text-blue-400 fill-current shrink-0"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onClick={() => setViewingNote(note)}
+                              className={`text-start font-bold leading-snug hover:underline underline-offset-2 cursor-pointer break-words ${
+                                note.isCompleted
+                                  ? 'line-through text-slate-400 dark:text-slate-500'
+                                  : 'text-slate-900 dark:text-white'
+                              }`}
+                            >
+                              {note.title}
+                            </button>
+
+                            {note.content && (
+                              <p
+                                onClick={() => setViewingNote(note)}
+                                className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1 cursor-pointer break-words"
+                              >
+                                {note.content}
+                              </p>
+                            )}
+
+                            {checklist.length > 0 && (
+                              <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                                <CheckSquare size={12} className="text-blue-500 shrink-0" />
+                                <span>
+                                  {doneCount}/{checklist.length}{' '}
+                                  {tr('tasks done', 'hawlood dhammaaday', 'مهام مكتملة', 'ተግባራት ተጠናቀዋል')}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Category & Visibility */}
+                      <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                        <div className="flex flex-col gap-0.5 text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
+                            <TypeIcon size={13} className="text-slate-400 shrink-0" />
+                            <span>{getTypeLabel(note.type)}</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            {note.visibility === 'Team' ? <Globe size={11} className="text-blue-500" /> : <Lock size={11} />}
+                            <span>
+                              {note.visibility === 'Team'
+                                ? tr('Team', 'Kooxda', 'الفريق', 'ቡድን')
+                                : tr('Private', 'Gaar ah', 'خاص', 'የግል')}
+                            </span>
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Priority */}
+                      <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center gap-1 text-xs font-bold ${
+                            note.priority === 'Urgent'
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : note.priority === 'Important'
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-slate-500 dark:text-slate-400 font-medium'
+                          }`}
+                        >
+                          {note.priority === 'Urgent' ? (
+                            <AlertTriangle size={13} />
+                          ) : note.priority === 'Important' ? (
+                            <Flag size={13} />
+                          ) : null}
+                          <span>{getPriorityLabel(note.priority)}</span>
+                        </span>
+                      </td>
+
+                      {/* Reminder / Updated Date */}
+                      <td className="px-4 py-3.5 align-top whitespace-nowrap text-xs tabular-nums">
+                        {note.reminderDate ? (
+                          <span
+                            className={`inline-flex items-center gap-1.5 font-semibold ${
+                              timing === 'overdue'
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : timing === 'today'
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : note.isCompleted
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-slate-700 dark:text-slate-200'
+                            }`}
+                          >
+                            {timing === 'overdue' ? (
+                              <AlertCircle size={13} />
+                            ) : timing === 'today' ? (
+                              <Clock size={13} />
+                            ) : (
+                              <Calendar size={13} className="text-slate-400" />
+                            )}
+                            <span>
+                              {timing === 'overdue'
+                                ? tr('Overdue', 'Waqti Dhaafay', 'متأخر', 'ጊዜው ያለፈበት')
+                                : timing === 'today'
+                                ? tr('Today', 'Maanta', 'اليوم', 'ዛሬ')
+                                : formatDisplayDate(note.reminderDate)}
+                              {note.reminderTime ? ` · ${note.reminderTime}` : ''}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 dark:text-slate-500">
+                            {formatDisplayDate(note.updatedAt || note.createdAt)}
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Author (Team scope) */}
+                      {scopeFilter === 'team' && (
+                        <td className="px-4 py-3.5 align-top whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300">
+                          {note.authorName || '—'}
+                        </td>
+                      )}
+
+                      {/* Actions */}
+                      <td className="px-4 py-3.5 align-top text-end whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          {editable && (
+                            <button
+                              type="button"
+                              onClick={() => handleTogglePin(note)}
+                              title={note.isPinned ? tr('Unpin', 'Ka fur', 'إلغاء التثبيت', 'ንቀል') : tr('Pin to top', 'Ku xidh kore', 'تثبيت بالأعلى', 'ከላይ ስካ')}
+                              aria-label={note.isPinned ? 'Unpin note' : 'Pin note'}
+                              className={`w-8 h-8 rounded-lg inline-flex items-center justify-center transition-colors cursor-pointer ${
+                                note.isPinned
+                                  ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50'
+                                  : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60'
+                              }`}
+                            >
+                              {note.isPinned ? <Pin size={14} className="fill-current" /> : <Pin size={14} />}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setViewingNote(note)}
+                            title={tr('View Details', 'Eeg Faahfaahinta', 'عرض التفاصيل', 'ዝርዝር ይመልከቱ')}
+                            aria-label="View note details"
+                            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
+                          >
+                            <Eye size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyNote(note)}
+                            title={tr('Copy text', 'Koobi qoraalka', 'نسخ النص', 'ጽሑፉን ቅዳ')}
+                            aria-label="Copy note text"
+                            className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
+                          >
+                            <Copy size={14} />
+                          </button>
+                          {editable && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(note)}
+                                title={tr('Edit', 'Wax ka beddel', 'تعديل', 'አርትዕ')}
+                                aria-label="Edit note"
+                                className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors cursor-pointer"
+                              >
+                                <Edit3 size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeletingNote(note)}
+                                title={tr('Delete', 'Tirtir', 'حذف', 'ሰርዝ')}
+                                aria-label="Delete note"
+                                className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
