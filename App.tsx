@@ -914,8 +914,18 @@ const LayoutContent = () => {
       );
     }
 
+    const handleNavigateFromDashboard = (targetView: View) => {
+      if (targetView !== 'settings' && targetView !== 'notifications' && !canAccessPage(targetView)) return;
+      setActiveTab(targetView);
+      setIsMobileMenuOpen(false);
+      startTransition(() => {
+        setCurrentView(targetView);
+        setActiveTab(null);
+      });
+    };
+
     switch (currentView) {
-      case 'dashboard': return <Dashboard />;
+      case 'dashboard': return <Dashboard onNavigate={handleNavigateFromDashboard} />;
       case 'notes': return <Notes />;
       case 'patients': return <Patients />;
       case 'appointments': return <Appointments />;
@@ -926,7 +936,7 @@ const LayoutContent = () => {
       case 'notifications': return <Notifications />;
       case 'management': return <Management />;
       case 'settings': return <Settings />;
-      default: return <Dashboard />;
+      default: return <Dashboard onNavigate={handleNavigateFromDashboard} />;
     }
   };
 
