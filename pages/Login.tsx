@@ -314,32 +314,39 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
           </div>
 
           {/* Top Bar Controls inside Hero */}
-          <div className="relative z-20 flex items-center justify-between gap-2 mb-6 sm:mb-8">
-            {onBack ? (
-              <button
-                type="button"
-                onClick={onBack}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white border border-white/25 font-semibold text-xs transition-colors cursor-pointer shrink-0"
-              >
-                <ArrowLeft size={14} className={`${isRTL ? 'rotate-180' : ''}`} />
-                <span>{lang === 'so' ? 'Dib u noqo' : 'Back'}</span>
-              </button>
-            ) : (
-              <div className="inline-flex items-center gap-2 text-white min-w-0">
-                <div className="w-8 h-8 rounded-full bg-white/20 border border-white/25 flex items-center justify-center overflow-hidden shrink-0">
+          <div className="relative z-40 flex items-center justify-between gap-3 pb-3.5 mb-5 sm:mb-7 border-b border-white/15">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {onBack && (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  title={curr.backHome}
+                  aria-label={curr.backHome}
+                  className="h-10 min-w-[40px] px-2.5 sm:px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-[0.97] text-white border border-white/25 backdrop-blur-md font-semibold text-xs transition-all cursor-pointer shrink-0"
+                >
+                  <ArrowLeft size={15} className={`${isRTL ? 'rotate-180' : ''}`} />
+                  <span className="hidden sm:inline whitespace-nowrap">{lang === 'so' ? 'Dib u noqo' : lang === 'ar' ? 'رجوع' : lang === 'am' ? 'ተመለስ' : 'Back'}</span>
+                </button>
+              )}
+
+              <div className="inline-flex items-center gap-2.5 text-white min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/25 backdrop-blur-md flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
                   {institutionLogo ? (
                     <img src={institutionLogo} alt={institutionName} decoding="async" className="w-full h-full object-cover" />
                   ) : (
-                    <Stethoscope size={15} className="text-white" />
+                    <Stethoscope size={16} className="text-white" />
                   )}
                 </div>
-                <span className="font-bold text-xs sm:text-sm truncate max-w-[160px] sm:max-w-xs">{institutionName}</span>
+                <span className="font-bold text-[13px] sm:text-sm tracking-tight text-white truncate whitespace-nowrap">
+                  {institutionName}
+                </span>
               </div>
-            )}
+            </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <LanguageSelector />
-              <ThemeDropdown />
+            <div className="inline-flex items-center p-1 rounded-2xl bg-white/15 border border-white/25 backdrop-blur-md shadow-xs shrink-0">
+              <LanguageSelector variant="hero" />
+              <span aria-hidden="true" className="w-px h-5 bg-white/20 mx-0.5" />
+              <ThemeDropdown variant="hero" />
             </div>
           </div>
 
