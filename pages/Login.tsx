@@ -55,6 +55,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
 
   const institutionName = getUniversityDisplayName(universityInfo, theme.language) || 'Mam Medical Consultancy';
   const institutionLogo = universityInfo?.logoUrl?.trim() || null;
+  const primaryColor = theme.primaryColor || '#1e40af';
 
   const lang = theme.language || 'so';
   const isRTL = lang === 'ar';
@@ -258,12 +259,21 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       {!isDesktopView ? (
       <div className="flex flex-col min-h-[100dvh] w-full">
         {/* Top System-Themed Hero Banner */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-primary-400 via-primary to-primary-dark dark:from-primary-900 dark:via-primary-950 dark:to-slate-900 pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-16 sm:pb-20 px-5 sm:px-8 shrink-0">
+        <section
+          className="relative overflow-hidden pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-16 sm:pb-20 px-5 sm:px-8 shrink-0"
+          style={{
+            backgroundColor: primaryColor,
+            backgroundImage: `linear-gradient(135deg, ${primaryColor} 0%, color-mix(in srgb, ${primaryColor} 78%, #0f172a) 58%, color-mix(in srgb, ${primaryColor} 56%, #020617) 100%)`
+          }}
+        >
+          {/* Dark Mode atmospheric scrim preserving div:nth-of-type indices */}
+          <span aria-hidden="true" className="hidden dark:block pointer-events-none absolute inset-0 bg-slate-950/60 z-0" />
+
           {/* Decorative Soft Concentric Rings */}
           <svg
             aria-hidden="true"
             viewBox="0 0 220 220"
-            className={`pointer-events-none absolute -top-10 ${isRTL ? '-left-10' : '-right-10'} w-56 h-56 text-white/15`}
+            className={`pointer-events-none absolute z-10 -top-10 ${isRTL ? '-left-10' : '-right-10'} w-56 h-56 text-white/15`}
             fill="none"
           >
             <circle cx="110" cy="110" r="88" stroke="currentColor" strokeWidth="1.5" />
@@ -271,7 +281,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
           </svg>
 
           {/* Subtle Translucent Medical Icons on Bottom Start */}
-          <div aria-hidden="true" className={`pointer-events-none absolute bottom-10 ${isRTL ? 'right-6' : 'left-6'} flex items-end gap-2 text-white/20`}>
+          <div aria-hidden="true" className={`pointer-events-none absolute z-10 bottom-10 ${isRTL ? 'right-6' : 'left-6'} flex items-end gap-2 text-white/20`}>
             <Stethoscope size={38} strokeWidth={1.6} />
             <HeartPulse size={26} strokeWidth={1.6} className="mb-4" />
           </div>
@@ -279,7 +289,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
           {/* Peeking Clinical Preview Card on Bottom End */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute -bottom-2 ${isRTL ? 'left-4 sm:left-10' : 'right-4 sm:right-10'} w-32 sm:w-44 rounded-t-[24px] sm:rounded-t-[26px] border-[4px] border-slate-900/85 bg-white dark:bg-slate-800 shadow-xl overflow-hidden`}
+            className={`pointer-events-none absolute z-10 -bottom-2 ${isRTL ? 'left-4 sm:left-10' : 'right-4 sm:right-10'} w-32 sm:w-44 rounded-t-[24px] sm:rounded-t-[26px] border-[4px] border-slate-900/85 bg-white dark:bg-slate-800 shadow-xl overflow-hidden`}
           >
             <div className="flex items-center justify-center pt-1.5 pb-1 bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-700">
               <span className="w-8 h-1.5 rounded-full bg-slate-900/80 dark:bg-slate-600" />
@@ -295,7 +305,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                   className="w-full h-full object-cover object-top"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center bg-[var(--color-primary-50)] dark:bg-slate-900 text-[var(--color-primary)] dark:text-primary-300">
+                <div className="w-full h-full flex items-center justify-center bg-slate-100 dark:bg-slate-900 text-[var(--color-primary)] dark:text-sky-400">
                   <Stethoscope size={28} />
                 </div>
               )}
@@ -429,7 +439,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                   <button
                     type="button"
                     onClick={() => setShowHelpModal(true)}
-                    className="font-semibold text-[var(--color-primary)] dark:text-primary-300 hover:underline py-1 cursor-pointer shrink-0"
+                    className="font-semibold text-[var(--color-primary)] dark:text-sky-400 hover:underline py-1 cursor-pointer shrink-0"
                   >
                     {curr.forgotPass}
                   </button>
@@ -438,8 +448,12 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full h-12 sm:h-[52px] mt-2 rounded-full bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-primary-hover)] hover:brightness-105 active:scale-[0.98] text-white font-bold text-sm tracking-wide shadow-lg transition-transform flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                  style={{ boxShadow: `0 12px 28px -6px ${(theme.primaryColor || '#1e40af')}55` }}
+                  className="w-full h-12 sm:h-[52px] mt-2 rounded-full hover:brightness-105 active:scale-[0.98] text-white font-bold text-sm tracking-wide shadow-lg transition-transform flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  style={{
+                    backgroundColor: primaryColor,
+                    backgroundImage: `linear-gradient(90deg, ${primaryColor} 0%, color-mix(in srgb, ${primaryColor} 82%, #020617) 100%)`,
+                    boxShadow: `0 12px 28px -6px ${primaryColor}55`
+                  }}
                 >
                   {isLoading ? (
                     <span className="flex items-center gap-2">
