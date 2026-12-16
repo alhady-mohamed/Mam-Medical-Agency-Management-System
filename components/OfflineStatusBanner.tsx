@@ -195,7 +195,7 @@ export const OfflineStatusBanner: React.FC<OfflineStatusBannerProps> = ({ lang =
       <div 
         role="status"
         aria-live="polite"
-        className="fixed bottom-4 end-4 sm:bottom-6 sm:end-6 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-900 dark:bg-slate-950 text-white shadow-2xl shadow-black/60 text-xs font-semibold animate-in slide-in-from-bottom-3 duration-300 border border-emerald-500/40 max-w-sm backdrop-blur-2xl"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6 end-4 sm:end-6 z-40 flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-900 dark:bg-slate-950 text-white shadow-2xl shadow-black/60 text-xs font-semibold animate-in slide-in-from-bottom-3 duration-300 border border-emerald-500/40 max-w-sm backdrop-blur-2xl"
         dir={isRTL ? 'rtl' : 'ltr'}
       >
         <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-xl shrink-0 border border-emerald-500/30">
@@ -230,7 +230,7 @@ export const OfflineStatusBanner: React.FC<OfflineStatusBannerProps> = ({ lang =
     return (
       <aside 
         aria-label="Offline status trigger"
-        className="fixed bottom-4 end-4 sm:bottom-6 sm:end-6 z-50 animate-in fade-in zoom-in-95 duration-200"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6 end-4 sm:end-6 z-40 animate-in fade-in zoom-in-95 duration-200"
         dir={isRTL ? 'rtl' : 'ltr'}
       >
         <button
@@ -281,7 +281,7 @@ export const OfflineStatusBanner: React.FC<OfflineStatusBannerProps> = ({ lang =
     <aside 
       role="region"
       aria-label="Offline and Sync Management Panel"
-      className="fixed bottom-4 end-4 sm:bottom-6 sm:end-6 z-50 w-[calc(100vw-2rem)] max-w-sm sm:max-w-md animate-in slide-in-from-bottom-4 duration-300"
+      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6 end-4 sm:end-6 z-40 w-[calc(100vw-2rem)] max-w-sm sm:max-w-md animate-in slide-in-from-bottom-4 duration-300"
       dir={isRTL ? 'rtl' : 'ltr'}
     >
       <div className="rounded-3xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] backdrop-blur-2xl bg-slate-900/95 dark:bg-slate-950/95 border border-slate-700/80 dark:border-slate-800 p-4 sm:p-5 transition-all text-white relative overflow-hidden">

@@ -349,7 +349,7 @@ export const Notifications: React.FC = () => {
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className={`fixed bottom-6 ${isRTL ? 'left-6' : 'right-6'} z-50 flex items-center gap-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-5 py-3.5 rounded-2xl shadow-2xl animate-in slide-in-from-bottom-5 duration-300 font-bold text-xs sm:text-sm border border-slate-800 dark:border-slate-200`}>
+        <div className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6 ${isRTL ? 'left-4 sm:left-6' : 'right-4 sm:right-6'} z-50 flex items-center gap-2.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-5 py-3.5 rounded-2xl shadow-2xl animate-in slide-in-from-bottom-5 duration-300 font-bold text-xs sm:text-sm border border-slate-800 dark:border-slate-200`}>
           <CheckCircle size={17} className="text-emerald-400 dark:text-emerald-600 shrink-0" />
           <span>{toastMessage}</span>
         </div>

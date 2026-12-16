@@ -535,7 +535,7 @@ export const Notes: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-[130] flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shadow-lg border border-slate-700 dark:border-slate-200 animate-in fade-in slide-in-from-bottom-2 duration-200"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 right-4 sm:right-5 z-[130] flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shadow-lg border border-slate-700 dark:border-slate-200 animate-in fade-in slide-in-from-bottom-2 duration-200"
         >
           <CheckCircle2 size={15} className="text-emerald-400 dark:text-emerald-600 shrink-0" />
           <span>{toastMsg}</span>

@@ -138,6 +138,7 @@ const LayoutContent = () => {
   const searchRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const mainContentRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!isUserMenuOpen || !activeUserShift) return;
@@ -202,6 +203,21 @@ const LayoutContent = () => {
     if (item.id === 'settings' || item.id === 'notifications') return true;
     return canAccessPage(item.id);
   });
+
+  const mobileTabItems = useMemo(() => {
+    const lang = theme.language;
+    const pick = (en: string, so: string, ar: string, am: string) =>
+      lang === 'so' ? so : lang === 'ar' ? ar : lang === 'am' ? am : en;
+
+    const candidates: Array<{ id: View; shortLabel: string; fullLabel: string; icon: React.ComponentType<any> }> = [
+      { id: 'dashboard', shortLabel: pick('Dashboard', 'Dashboard', 'الرئيسية', 'ዳሽቦርድ'), fullLabel: t('dashboard'), icon: LayoutDashboard },
+      { id: 'patients', shortLabel: pick('Patients', 'Bukaannada', 'المرضى', 'ታካሚዎች'), fullLabel: t('patients'), icon: Users },
+      { id: 'finance', shortLabel: pick('Finance', 'Maaliyadda', 'المالية', 'ፋይናንስ'), fullLabel: t('finance'), icon: Wallet },
+      { id: 'settings', shortLabel: pick('Settings', 'Dejinta', 'الإعدادات', 'ቅንብሮች'), fullLabel: t('settings'), icon: SettingsIcon },
+    ];
+
+    return candidates.filter(item => item.id === 'settings' || canAccessPage(item.id));
+  }, [theme.language, t, canAccessPage]);
 
   // Group items for display if expanded and no search
   const groupedItems = useMemo(() => {
@@ -946,7 +962,7 @@ const LayoutContent = () => {
     <>
       <OfflineStatusBanner lang={theme.language} />
       {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
-      <div className="flex h-screen bg-gray-50 dark:bg-slate-900 overflow-hidden animate-in fade-in duration-500 relative" dir={isRTL ? 'rtl' : 'ltr'}>
+      <div className="flex h-screen h-[100dvh] bg-gray-50 dark:bg-slate-900 overflow-hidden animate-in fade-in duration-500 relative" dir={isRTL ? 'rtl' : 'ltr'}>
         {/* Full-screen Medical Background Pattern Watermark */}
         <div 
           className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-[0.04] dark:opacity-[0.14] transition-opacity duration-300 mix-blend-multiply dark:mix-blend-screen" 
@@ -959,6 +975,7 @@ const LayoutContent = () => {
         className={`
           fixed lg:static inset-y-0 ${isRTL ? 'right-0 border-l' : 'left-0 border-r'} z-50 
           bg-slate-950 dark:bg-slate-950 border-slate-800 dark:border-slate-800 
+          pt-safe-header pb-safe-nav lg:pt-0 lg:pb-0
           transform transition-all duration-300 ease-in-out flex flex-col 
           ${isMobileMenuOpen ? 'translate-x-0 w-80' : isRTL ? 'lg:translate-x-0 translate-x-full' : 'lg:translate-x-0 -translate-x-full'}
           ${isSidebarCollapsed && !isMobileMenuOpen ? 'lg:w-24' : 'lg:w-80'}
@@ -1088,9 +1105,16 @@ const LayoutContent = () => {
       
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-gray-50/50 dark:bg-slate-900/50 relative transition-all duration-300">
-        <header className="h-20 sm:h-24 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-gray-200 dark:border-slate-700 flex items-center justify-between gap-3 px-4 sm:px-8 shrink-0 sticky top-0 z-30">
-          <div className="flex items-center gap-3 sm:gap-4 flex-1 max-w-2xl">
-            <button onClick={() => setIsMobileMenuOpen(true)} className="lg:hidden p-2.5 rounded-2xl bg-gray-50 dark:bg-slate-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-600 shrink-0"><Menu size={22} /></button>
+        <header className="pt-safe-header lg:pt-0 min-h-[4rem] sm:min-h-[4.75rem] lg:h-24 bg-white/85 dark:bg-slate-800/85 backdrop-blur-md border-b border-gray-200 dark:border-slate-700 flex items-center justify-between gap-2.5 sm:gap-3 px-3.5 sm:px-6 lg:px-8 shrink-0 sticky top-0 z-30">
+          <div className="flex items-center gap-2.5 sm:gap-4 flex-1 max-w-2xl py-2 lg:py-0">
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              className="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-2xl bg-gray-50 dark:bg-slate-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-600 shrink-0 cursor-pointer transition-colors"
+            >
+              <Menu size={21} />
+            </button>
             <div ref={searchRef} className="relative flex-1 w-full">
               <div className="relative group flex items-center">
                 {searchScopeInfo.allowed ? (
@@ -1585,9 +1609,89 @@ const LayoutContent = () => {
              </div>
           </div>
         </header>
-        <main className={`flex-1 overflow-auto p-4 sm:p-6 lg:p-8 relative z-10 scroll-smooth transition-opacity duration-300 ${isPending ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
+        <main
+          ref={mainContentRef}
+          className={`flex-1 overflow-auto p-3.5 sm:p-6 lg:p-8 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-8 relative z-10 scroll-smooth transition-opacity duration-300 ${isPending ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}
+        >
           {renderContent()}
         </main>
+
+        {/* Mobile & Tablet Fixed Bottom Tab Navigation Bar (< lg) */}
+        {mobileTabItems.length > 0 && (
+          <nav
+            aria-label={theme.language === 'so' ? 'Hagidda Hoose ee Mobilka & Tablet-ka' : 'Mobile & Tablet Bottom Navigation'}
+            className="lg:hidden fixed bottom-0 inset-x-0 z-30 pb-safe-nav px-safe-bar bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 shadow-[0_-8px_28px_-10px_rgba(15,23,42,0.12)] dark:shadow-[0_-10px_30px_-8px_rgba(0,0,0,0.55)]"
+          >
+            <div
+              className={`max-w-md sm:max-w-xl mx-auto px-2 sm:px-6 pt-1.5 pb-1 grid gap-1 sm:gap-2 ${
+                mobileTabItems.length === 1
+                  ? 'grid-cols-1'
+                  : mobileTabItems.length === 2
+                  ? 'grid-cols-2'
+                  : mobileTabItems.length === 3
+                  ? 'grid-cols-3'
+                  : 'grid-cols-4'
+              }`}
+            >
+              {mobileTabItems.map(item => {
+                const Icon = item.icon;
+                const isActive = displayedView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-label={item.fullLabel}
+                    aria-current={isActive ? 'page' : undefined}
+                    title={item.fullLabel}
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsSearchOpen(false);
+                      setIsUserMenuOpen(false);
+                      if (displayedView === item.id) {
+                        mainContentRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                        return;
+                      }
+                      setActiveTab(item.id);
+                      startTransition(() => {
+                        setCurrentView(item.id);
+                        setActiveTab(null);
+                      });
+                      requestAnimationFrame(() => {
+                        mainContentRef.current?.scrollTo({ top: 0 });
+                      });
+                    }}
+                    className="group relative min-h-[48px] min-w-[44px] flex flex-col items-center justify-center gap-1 px-1 py-1 rounded-2xl transition-all duration-150 active:scale-95 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+                  >
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-[2.5px] rounded-full bg-[var(--color-primary)] dark:bg-sky-400 transition-all duration-150"
+                      />
+                    )}
+                    <span
+                      className={`w-11 h-7 rounded-xl flex items-center justify-center transition-colors duration-150 ${
+                        isActive
+                          ? 'bg-[var(--color-primary-50)] text-[var(--color-primary)] dark:bg-sky-500/20 dark:text-sky-300'
+                          : 'text-slate-500 dark:text-slate-400 group-hover:bg-slate-100 dark:group-hover:bg-slate-800/80 group-hover:text-slate-800 dark:group-hover:text-slate-200'
+                      }`}
+                    >
+                      <Icon size={19} strokeWidth={isActive ? 2.4 : 1.9} />
+                    </span>
+                    <span
+                      className={`text-[10.5px] sm:text-[11px] leading-none tracking-tight whitespace-nowrap truncate max-w-full transition-colors duration-150 ${
+                        isActive
+                          ? 'font-bold text-[var(--color-primary)] dark:text-sky-200'
+                          : 'font-medium text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200'
+                      }`}
+                    >
+                      {item.shortLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        )}
       </div>
     </div>
     </>
