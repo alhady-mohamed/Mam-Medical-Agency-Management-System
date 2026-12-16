@@ -145,17 +145,23 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
   const [isOverHero, setIsOverHero] = useState(true);
 
   useEffect(() => {
+    let rafId = 0;
     const updateHeaderTone = () => {
-      const el = heroBandRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      setIsOverHero(rect.bottom > 56);
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const el = heroBandRef.current;
+        if (!el) return;
+        const nextIsOver = el.getBoundingClientRect().bottom > 56;
+        setIsOverHero(prev => (prev === nextIsOver ? prev : nextIsOver));
+      });
     };
 
     updateHeaderTone();
     window.addEventListener('scroll', updateHeaderTone, { passive: true });
     window.addEventListener('resize', updateHeaderTone, { passive: true });
     return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', updateHeaderTone);
       window.removeEventListener('resize', updateHeaderTone);
     };
@@ -1460,6 +1466,8 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                     <img
                       src={triageScanImg}
                       alt="Specialist physician reviewing diagnostic imaging"
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => markImageFailed('triage')}
                       className="w-full h-full object-cover"
@@ -1514,6 +1522,8 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                     <img
                       src={interpreterConsultImg}
                       alt="Certified medical interpreter assisting during specialist consultation"
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => markImageFailed('interpreter')}
                       className="w-full h-full object-cover"
@@ -1721,6 +1731,8 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                     <img
                       src={specCard.img}
                       alt={specCard.title}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className={`w-full h-full object-cover ${specCard.objPos} opacity-55 group-hover:scale-105 transition-transform duration-500`}
                     />
@@ -1871,6 +1883,8 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                       <img
                         src={aboutLeadershipImg}
                         alt={`${brandName} multidisciplinary medical board and patient care leadership`}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         onError={() => markImageFailed('about')}
                         className="w-full h-full object-cover"
@@ -2050,6 +2064,8 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                         <img
                           src={activeVoice.img}
                           alt={activeVoice.name}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-cover"
                         />

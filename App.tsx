@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useTransition, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useTransition, useRef, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import medicalBgPattern from './src/assets/images/medical_bg_pattern_1794326855873.jpg';
 import { 
@@ -29,33 +29,41 @@ import {
   Sun,
   Moon,
   Monitor,
-  NotebookPen
+  NotebookPen,
+  Loader2
 } from 'lucide-react';
 import { DataProvider, useData } from './services/dataService';
 import { getInitialsAvatar } from './constants';
-import { Dashboard } from './pages/Dashboard';
-import { Notes } from './pages/Notes';
-import { Patients } from './pages/Patients';
-import { Appointments } from './pages/Appointments';
-import { DoctorsTranslators } from './pages/Translators';
-import { Hospitals } from './pages/Hospitals';
-import { Finance } from './pages/Finance';
-import { Settings } from './pages/Settings';
 import { Login } from './pages/Login';
-import { Management } from './pages/Management';
-import { Landing } from './pages/Landing';
-import { Notifications } from './pages/Notifications';
 import { OfflineStatusBanner } from './components/OfflineStatusBanner';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { LanguageSelector } from './components/LanguageSelector';
 import { ThemeDropdown } from './components/ThemeDropdown';
-import { HR } from './pages/HR';
 import { Button } from './components/ui';
 import { SplashScreen } from './components/SplashScreen';
 import { useInactivityTimeout } from './hooks/useInactivityTimeout';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useOfflineSync } from './hooks/useOfflineSync';
 import { getUniversityDisplayName } from './types';
+
+const Landing = lazy(() => import('./pages/Landing').then(m => ({ default: m.Landing })));
+const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
+const Notes = lazy(() => import('./pages/Notes').then(m => ({ default: m.Notes })));
+const Patients = lazy(() => import('./pages/Patients').then(m => ({ default: m.Patients })));
+const Appointments = lazy(() => import('./pages/Appointments').then(m => ({ default: m.Appointments })));
+const DoctorsTranslators = lazy(() => import('./pages/Translators').then(m => ({ default: m.DoctorsTranslators })));
+const Hospitals = lazy(() => import('./pages/Hospitals').then(m => ({ default: m.Hospitals })));
+const Finance = lazy(() => import('./pages/Finance').then(m => ({ default: m.Finance })));
+const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
+const Management = lazy(() => import('./pages/Management').then(m => ({ default: m.Management })));
+const Notifications = lazy(() => import('./pages/Notifications').then(m => ({ default: m.Notifications })));
+const HR = lazy(() => import('./pages/HR').then(m => ({ default: m.HR })));
+
+const RouteFallback = () => (
+  <div className="flex items-center justify-center min-h-[240px] w-full text-slate-400">
+    <Loader2 size={24} className="animate-spin text-[var(--color-primary)]" />
+  </div>
+);
 
 type View =
   | 'dashboard'
@@ -70,10 +78,13 @@ type View =
   | 'notifications'
   | 'hr';
 
-const LayoutContent = () => {
+const AuthenticatedLayout: React.FC<{ showSplash: boolean; onSplashComplete: () => void }> = ({
+  showSplash,
+  onSplashComplete,
+}) => {
   const { 
     userProfile, isAuthenticated, logout, canAccessPage, canAccessTab, canPerformAction,
-    notifications, currentUser, t, theme, setThemeMode, isLandingPageEnabled, 
+    notifications, currentUser, t, theme, setThemeMode,
     universityInfo, addNotification, logAction,
     patients, hospitals, translators, appointments, notes,
     transactions, accountingPeriods, instructors, leaveRequests, jobVacancies, staffAttendance,
@@ -100,9 +111,6 @@ const LayoutContent = () => {
       logout();
     }
   });
-  
-  const [showLogin, setShowLogin] = useState(false);
-  const [showSplash, setShowSplash] = useState(true);
   
   const [isPending, startTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<View | null>(null);
@@ -894,21 +902,6 @@ const LayoutContent = () => {
     }
   }, [isAuthenticated, currentView, currentUser?.role, canAccessPage]);
 
-  // Unauthenticated Routing Logic
-  if (!isAuthenticated) {
-    return (
-      <>
-        <OfflineStatusBanner lang={theme.language} />
-        {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
-        {(!isLandingPageEnabled || showLogin) ? (
-          <Login onBack={isLandingPageEnabled ? () => setShowLogin(false) : undefined} />
-        ) : (
-          <Landing onLogin={() => setShowLogin(true)} />
-        )}
-      </>
-    );
-  }
-
   const renderContent = () => {
     if (currentView !== 'settings' && currentView !== 'notifications' && !canAccessPage(currentView)) {
       return (
@@ -962,7 +955,7 @@ const LayoutContent = () => {
   return (
     <>
       <OfflineStatusBanner lang={theme.language} />
-      {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
+      {showSplash && <SplashScreen onComplete={onSplashComplete} />}
       <div className="fixed inset-0 flex h-[100dvh] bg-gray-50 dark:bg-slate-900 overflow-hidden" dir={isRTL ? 'rtl' : 'ltr'}>
         {/* Full-screen Medical Background Pattern Watermark */}
         <div 
@@ -1614,7 +1607,9 @@ const LayoutContent = () => {
           ref={mainContentRef}
           className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-3.5 sm:p-6 lg:p-8 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-8 relative z-10 scroll-smooth transition-opacity duration-300 ${isPending ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}
         >
-          {renderContent()}
+          <Suspense fallback={<RouteFallback />}>
+            {renderContent()}
+          </Suspense>
         </main>
       </div>
     </div>
@@ -1700,6 +1695,41 @@ const LayoutContent = () => {
     )}
     </>
   );
+};
+
+const LayoutContent = () => {
+  const { isAuthenticated, theme, isLandingPageEnabled } = useData();
+  const [showLogin, setShowLogin] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+  const [, startTransition] = useTransition();
+
+  const handleOpenLogin = () => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    startTransition(() => setShowLogin(true));
+  };
+
+  const handleBackToLanding = () => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    startTransition(() => setShowLogin(false));
+  };
+
+  if (!isAuthenticated) {
+    return (
+      <>
+        <OfflineStatusBanner lang={theme.language} />
+        {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
+        {(!isLandingPageEnabled || showLogin) ? (
+          <Login onBack={isLandingPageEnabled ? handleBackToLanding : undefined} />
+        ) : (
+          <Suspense fallback={<RouteFallback />}>
+            <Landing onLogin={handleOpenLogin} />
+          </Suspense>
+        )}
+      </>
+    );
+  }
+
+  return <AuthenticatedLayout showSplash={showSplash} onSplashComplete={() => setShowSplash(false)} />;
 };
 
 export default function App() { return ( <DataProvider><LayoutContent /></DataProvider> ); }

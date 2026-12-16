@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useData } from '../services/dataService';
 import { 
   ShieldCheck, 
@@ -40,6 +40,18 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
   const [error, setError] = useState('');
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  const [isDesktopView, setIsDesktopView] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const handleChange = (e: MediaQueryListEvent) => setIsDesktopView(e.matches);
+    setIsDesktopView(mql.matches);
+    mql.addEventListener('change', handleChange);
+    return () => mql.removeEventListener('change', handleChange);
+  }, []);
 
   const institutionName = getUniversityDisplayName(universityInfo, theme.language) || 'Mam Medical Consultancy';
   const institutionLogo = universityInfo?.logoUrl?.trim() || null;
@@ -239,13 +251,14 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
 
   return (
     <div 
-      className={`min-h-[100dvh] w-full relative flex flex-col justify-between overflow-x-hidden bg-white dark:bg-slate-900 lg:bg-slate-900 text-slate-900 dark:text-slate-100 lg:text-slate-100 transition-colors duration-300 ${isRTL ? 'font-arabic' : 'font-sans'}`}
+      className={`min-h-[100dvh] w-full relative flex flex-col justify-between overflow-x-hidden bg-white dark:bg-slate-900 lg:bg-slate-900 text-slate-900 dark:text-slate-100 lg:text-slate-100 ${isRTL ? 'font-arabic' : 'font-sans'}`}
       dir={isRTL ? 'rtl' : 'ltr'}
     >
-      {/* Mobile & Tablet (< lg): Modern Vibrant Clinical Header + Overlapping Rounded Bottom Sheet */}
-      <div className="lg:hidden flex flex-col min-h-[100dvh] w-full">
-        {/* Top Vibrant Teal Hero Banner */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-[#14b8a6] via-[#0d9488] to-[#0891b2] dark:from-teal-900 dark:via-cyan-900 dark:to-slate-900 pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-16 sm:pb-20 px-5 sm:px-8 shrink-0">
+      {/* Mobile & Tablet (< lg): Lightweight System-Themed Clinical Header + Overlapping Rounded Bottom Sheet */}
+      {!isDesktopView ? (
+      <div className="flex flex-col min-h-[100dvh] w-full">
+        {/* Top System-Themed Hero Banner */}
+        <section className="relative overflow-hidden bg-gradient-to-br from-primary-400 via-primary to-primary-dark dark:from-primary-900 dark:via-primary-950 dark:to-slate-900 pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-16 sm:pb-20 px-5 sm:px-8 shrink-0">
           {/* Decorative Soft Concentric Rings */}
           <svg
             aria-hidden="true"
@@ -266,7 +279,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
           {/* Peeking Clinical Preview Card on Bottom End */}
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute -bottom-2 ${isRTL ? 'left-4 sm:left-10' : 'right-4 sm:right-10'} w-32 sm:w-44 rounded-t-[24px] sm:rounded-t-[26px] border-[4px] border-slate-900/85 bg-white dark:bg-slate-800 shadow-2xl overflow-hidden`}
+            className={`pointer-events-none absolute -bottom-2 ${isRTL ? 'left-4 sm:left-10' : 'right-4 sm:right-10'} w-32 sm:w-44 rounded-t-[24px] sm:rounded-t-[26px] border-[4px] border-slate-900/85 bg-white dark:bg-slate-800 shadow-xl overflow-hidden`}
           >
             <div className="flex items-center justify-center pt-1.5 pb-1 bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-700">
               <span className="w-8 h-1.5 rounded-full bg-slate-900/80 dark:bg-slate-600" />
@@ -276,12 +289,13 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                 <img
                   src={PRIMARY_DOCTOR_IMAGE}
                   alt=""
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   onError={() => setImgFailed(true)}
                   className="w-full h-full object-cover object-top"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center bg-teal-50 dark:bg-teal-950/60 text-teal-600">
+                <div className="w-full h-full flex items-center justify-center bg-[var(--color-primary-50)] dark:bg-slate-900 text-[var(--color-primary)] dark:text-primary-300">
                   <Stethoscope size={28} />
                 </div>
               )}
@@ -295,7 +309,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
               <button
                 type="button"
                 onClick={onBack}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/25 font-semibold text-xs transition-all backdrop-blur-md cursor-pointer shrink-0"
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white border border-white/25 font-semibold text-xs transition-colors cursor-pointer shrink-0"
               >
                 <ArrowLeft size={14} className={`${isRTL ? 'rotate-180' : ''}`} />
                 <span>{lang === 'so' ? 'Dib u noqo' : 'Back'}</span>
@@ -304,7 +318,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
               <div className="inline-flex items-center gap-2 text-white min-w-0">
                 <div className="w-8 h-8 rounded-full bg-white/20 border border-white/25 flex items-center justify-center overflow-hidden shrink-0">
                   {institutionLogo ? (
-                    <img src={institutionLogo} alt={institutionName} className="w-full h-full object-cover" />
+                    <img src={institutionLogo} alt={institutionName} decoding="async" className="w-full h-full object-cover" />
                   ) : (
                     <Stethoscope size={15} className="text-white" />
                   )}
@@ -323,14 +337,14 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
           <div className="relative z-20 pe-36 sm:pe-52 max-w-xl pb-2">
             <h1 className="text-[21px] sm:text-3xl font-extrabold leading-[1.2] tracking-tight">
               <span className="text-white">{curr.mobileHeroLead}</span>
-              <span className="text-teal-100/80">{curr.mobileHeroAccent}</span>
+              <span className="text-white/75">{curr.mobileHeroAccent}</span>
               <span className="text-white">{curr.mobileHeroEnd}</span>
             </h1>
           </div>
         </section>
 
         {/* Overlapping Rounded White / Dark Bottom Sheet */}
-        <section className="-mt-8 relative z-30 flex-1 bg-white dark:bg-slate-900 rounded-t-[32px] sm:rounded-t-[36px] shadow-[0_-10px_35px_-12px_rgba(15,23,42,0.18)] flex flex-col">
+        <section className="-mt-8 relative z-30 flex-1 bg-white dark:bg-slate-900 rounded-t-[32px] sm:rounded-t-[36px] shadow-[0_-10px_28px_-12px_rgba(15,23,42,0.16)] flex flex-col">
           <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-between px-6 sm:px-8 pt-7 sm:pt-9 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]">
             <div>
               <div className="text-center space-y-1 mb-6">
@@ -366,7 +380,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                       placeholder={curr.usernamePlaceholder}
                       value={username}
                       onChange={e => setUsername(e.target.value)}
-                      className="w-full min-h-[48px] ps-11 pe-4 py-3 rounded-full bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-100/80 border border-slate-200/70 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-800 focus:border-[#0d9488] focus:ring-2 focus:ring-[#0d9488]/20 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm font-medium transition-all outline-none"
+                      className="w-full min-h-[48px] ps-11 pe-4 py-3 rounded-full bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-100/80 border border-slate-200/70 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-800 focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary-glow)] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm font-medium transition-colors outline-none"
                     />
                   </div>
                 </div>
@@ -387,7 +401,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                       placeholder={curr.passwordPlaceholder}
                       value={password}
                       onChange={e => setPassword(e.target.value)}
-                      className="w-full min-h-[48px] ps-11 pe-12 py-3 rounded-full bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-100/80 border border-slate-200/70 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-800 focus:border-[#0d9488] focus:ring-2 focus:ring-[#0d9488]/20 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm font-medium transition-all outline-none"
+                      className="w-full min-h-[48px] ps-11 pe-12 py-3 rounded-full bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-100/80 border border-slate-200/70 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-800 focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary-glow)] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm font-medium transition-colors outline-none"
                     />
                     <button
                       type="button"
@@ -407,14 +421,15 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                       type="checkbox"
                       checked={rememberMe}
                       onChange={e => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[#0d9488] cursor-pointer"
+                      className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                      style={{ accentColor: theme.primaryColor || '#1e40af' }}
                     />
                     <span>{curr.rememberMe}</span>
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowHelpModal(true)}
-                    className="font-semibold text-[#0d9488] dark:text-teal-400 hover:underline py-1 cursor-pointer shrink-0"
+                    className="font-semibold text-[var(--color-primary)] dark:text-primary-300 hover:underline py-1 cursor-pointer shrink-0"
                   >
                     {curr.forgotPass}
                   </button>
@@ -423,7 +438,8 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full h-12 sm:h-[52px] mt-2 rounded-full bg-gradient-to-r from-[#14b8a6] to-[#0d9488] hover:brightness-105 active:scale-[0.98] text-white font-bold text-sm tracking-wide shadow-lg shadow-teal-600/25 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  className="w-full h-12 sm:h-[52px] mt-2 rounded-full bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-primary-hover)] hover:brightness-105 active:scale-[0.98] text-white font-bold text-sm tracking-wide shadow-lg transition-transform flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  style={{ boxShadow: `0 12px 28px -6px ${(theme.primaryColor || '#1e40af')}55` }}
                 >
                   {isLoading ? (
                     <span className="flex items-center gap-2">
@@ -443,9 +459,9 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
           </div>
         </section>
       </div>
-
-      {/* Desktop (>= lg): Dual-Column Glassmorphic Split Layout */}
-      <div className="hidden lg:flex flex-col justify-between min-h-screen w-full relative">
+      ) : (
+      /* Desktop (>= lg): Dual-Column Glassmorphic Split Layout */
+      <div className="flex flex-col justify-between min-h-screen w-full relative">
       {/* Dynamic Background Atmosphere with Glowing Medical Orbs */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
         <div 
@@ -794,6 +810,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
         </p>
       </footer>
       </div>
+      )}
 
       {/* Help & Support Glass Modal */}
       {showHelpModal && (

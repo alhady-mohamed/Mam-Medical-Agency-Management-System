@@ -5373,7 +5373,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [theme.language]);
 
   const login = async (username: string, password: string) => {
-    await new Promise(r => setTimeout(r, 800));
+    await new Promise(r => setTimeout(r, 100));
     const targetUser = systemUsers.find(u => u.username === username);
 
     if (targetUser) {
