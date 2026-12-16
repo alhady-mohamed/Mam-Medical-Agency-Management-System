@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useTransition, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import medicalBgPattern from './src/assets/images/medical_bg_pattern_1794326855873.jpg';
 import { 
   LayoutDashboard, 
@@ -962,7 +963,7 @@ const LayoutContent = () => {
     <>
       <OfflineStatusBanner lang={theme.language} />
       {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
-      <div className="flex h-screen h-[100dvh] bg-gray-50 dark:bg-slate-900 overflow-hidden animate-in fade-in duration-500 relative" dir={isRTL ? 'rtl' : 'ltr'}>
+      <div className="fixed inset-0 flex h-[100dvh] bg-gray-50 dark:bg-slate-900 overflow-hidden" dir={isRTL ? 'rtl' : 'ltr'}>
         {/* Full-screen Medical Background Pattern Watermark */}
         <div 
           className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-[0.04] dark:opacity-[0.14] transition-opacity duration-300 mix-blend-multiply dark:mix-blend-screen" 
@@ -1104,8 +1105,8 @@ const LayoutContent = () => {
       </aside>
       
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-gray-50/50 dark:bg-slate-900/50 relative transition-all duration-300">
-        <header className="pt-safe-header lg:pt-0 min-h-[4rem] sm:min-h-[4.75rem] lg:h-24 bg-white/85 dark:bg-slate-800/85 backdrop-blur-md border-b border-gray-200 dark:border-slate-700 flex items-center justify-between gap-2.5 sm:gap-3 px-3.5 sm:px-6 lg:px-8 shrink-0 sticky top-0 z-30">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-gray-50/50 dark:bg-slate-900/50 relative">
+        <header className="pt-safe-header lg:pt-0 min-h-[4rem] sm:min-h-[4.75rem] lg:h-24 bg-white/85 dark:bg-slate-800/85 backdrop-blur-md border-b border-gray-200 dark:border-slate-700 flex items-center justify-between gap-2.5 sm:gap-3 px-3.5 sm:px-6 lg:px-8 shrink-0 z-30">
           <div className="flex items-center gap-2.5 sm:gap-4 flex-1 max-w-2xl py-2 lg:py-0">
             <button
               type="button"
@@ -1611,89 +1612,92 @@ const LayoutContent = () => {
         </header>
         <main
           ref={mainContentRef}
-          className={`flex-1 overflow-auto p-3.5 sm:p-6 lg:p-8 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-8 relative z-10 scroll-smooth transition-opacity duration-300 ${isPending ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}
+          className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-3.5 sm:p-6 lg:p-8 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-8 relative z-10 scroll-smooth transition-opacity duration-300 ${isPending ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}
         >
           {renderContent()}
         </main>
-
-        {/* Mobile & Tablet Fixed Bottom Tab Navigation Bar (< lg) */}
-        {mobileTabItems.length > 0 && (
-          <nav
-            aria-label={theme.language === 'so' ? 'Hagidda Hoose ee Mobilka & Tablet-ka' : 'Mobile & Tablet Bottom Navigation'}
-            className="lg:hidden fixed bottom-0 inset-x-0 z-30 pb-safe-nav px-safe-bar bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 shadow-[0_-8px_28px_-10px_rgba(15,23,42,0.12)] dark:shadow-[0_-10px_30px_-8px_rgba(0,0,0,0.55)]"
-          >
-            <div
-              className={`max-w-md sm:max-w-xl mx-auto px-2 sm:px-6 pt-1.5 pb-1 grid gap-1 sm:gap-2 ${
-                mobileTabItems.length === 1
-                  ? 'grid-cols-1'
-                  : mobileTabItems.length === 2
-                  ? 'grid-cols-2'
-                  : mobileTabItems.length === 3
-                  ? 'grid-cols-3'
-                  : 'grid-cols-4'
-              }`}
-            >
-              {mobileTabItems.map(item => {
-                const Icon = item.icon;
-                const isActive = displayedView === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-label={item.fullLabel}
-                    aria-current={isActive ? 'page' : undefined}
-                    title={item.fullLabel}
-                    onClick={() => {
-                      setIsMobileMenuOpen(false);
-                      setIsSearchOpen(false);
-                      setIsUserMenuOpen(false);
-                      if (displayedView === item.id) {
-                        mainContentRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-                        return;
-                      }
-                      setActiveTab(item.id);
-                      startTransition(() => {
-                        setCurrentView(item.id);
-                        setActiveTab(null);
-                      });
-                      requestAnimationFrame(() => {
-                        mainContentRef.current?.scrollTo({ top: 0 });
-                      });
-                    }}
-                    className="group relative min-h-[48px] min-w-[44px] flex flex-col items-center justify-center gap-1 px-1 py-1 rounded-2xl transition-all duration-150 active:scale-95 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-                  >
-                    {isActive && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-[2.5px] rounded-full bg-[var(--color-primary)] dark:bg-sky-400 transition-all duration-150"
-                      />
-                    )}
-                    <span
-                      className={`w-11 h-7 rounded-xl flex items-center justify-center transition-colors duration-150 ${
-                        isActive
-                          ? 'bg-[var(--color-primary-50)] text-[var(--color-primary)] dark:bg-sky-500/20 dark:text-sky-300'
-                          : 'text-slate-500 dark:text-slate-400 group-hover:bg-slate-100 dark:group-hover:bg-slate-800/80 group-hover:text-slate-800 dark:group-hover:text-slate-200'
-                      }`}
-                    >
-                      <Icon size={19} strokeWidth={isActive ? 2.4 : 1.9} />
-                    </span>
-                    <span
-                      className={`text-[10.5px] sm:text-[11px] leading-none tracking-tight whitespace-nowrap truncate max-w-full transition-colors duration-150 ${
-                        isActive
-                          ? 'font-bold text-[var(--color-primary)] dark:text-sky-200'
-                          : 'font-medium text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200'
-                      }`}
-                    >
-                      {item.shortLabel}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-        )}
       </div>
     </div>
+
+    {/* Mobile & Tablet Fixed Bottom Tab Navigation Bar (< lg) portaled to body so it stays 100% locked above safe zones */}
+    {mobileTabItems.length > 0 && typeof document !== 'undefined' && createPortal(
+      <nav
+        dir={isRTL ? 'rtl' : 'ltr'}
+        aria-label={theme.language === 'so' ? 'Hagidda Hoose ee Mobilka & Tablet-ka' : 'Mobile & Tablet Bottom Navigation'}
+        style={{ position: 'fixed', bottom: 0, left: 0, right: 0 }}
+        className="lg:hidden z-30 pb-safe-nav px-safe-bar touch-manipulation bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 shadow-[0_-8px_28px_-10px_rgba(15,23,42,0.12)] dark:shadow-[0_-10px_30px_-8px_rgba(0,0,0,0.55)]"
+      >
+        <div
+          className={`max-w-md sm:max-w-xl mx-auto px-2 sm:px-6 pt-1.5 pb-1 grid gap-1 sm:gap-2 ${
+            mobileTabItems.length === 1
+              ? 'grid-cols-1'
+              : mobileTabItems.length === 2
+              ? 'grid-cols-2'
+              : mobileTabItems.length === 3
+              ? 'grid-cols-3'
+              : 'grid-cols-4'
+          }`}
+        >
+          {mobileTabItems.map(item => {
+            const Icon = item.icon;
+            const isActive = displayedView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-label={item.fullLabel}
+                aria-current={isActive ? 'page' : undefined}
+                title={item.fullLabel}
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setIsSearchOpen(false);
+                  setIsUserMenuOpen(false);
+                  if (displayedView === item.id) {
+                    mainContentRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                    return;
+                  }
+                  setActiveTab(item.id);
+                  startTransition(() => {
+                    setCurrentView(item.id);
+                    setActiveTab(null);
+                  });
+                  requestAnimationFrame(() => {
+                    mainContentRef.current?.scrollTo({ top: 0 });
+                  });
+                }}
+                className="group relative min-h-[48px] min-w-[44px] flex flex-col items-center justify-center gap-1 px-1 py-1 rounded-2xl transition-all duration-150 active:scale-95 cursor-pointer select-none touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+              >
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-[2.5px] rounded-full bg-[var(--color-primary)] dark:bg-sky-400 transition-all duration-150"
+                  />
+                )}
+                <span
+                  className={`w-11 h-7 rounded-xl flex items-center justify-center transition-colors duration-150 ${
+                    isActive
+                      ? 'bg-[var(--color-primary-50)] text-[var(--color-primary)] dark:bg-sky-500/20 dark:text-sky-300'
+                      : 'text-slate-500 dark:text-slate-400 group-hover:bg-slate-100 dark:group-hover:bg-slate-800/80 group-hover:text-slate-800 dark:group-hover:text-slate-200'
+                  }`}
+                >
+                  <Icon size={19} strokeWidth={isActive ? 2.4 : 1.9} />
+                </span>
+                <span
+                  className={`text-[10.5px] sm:text-[11px] leading-none tracking-tight whitespace-nowrap truncate max-w-full transition-colors duration-150 ${
+                    isActive
+                      ? 'font-bold text-[var(--color-primary)] dark:text-sky-200'
+                      : 'font-medium text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200'
+                  }`}
+                >
+                  {item.shortLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>,
+      document.body
+    )}
     </>
   );
 };
