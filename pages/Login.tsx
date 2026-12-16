@@ -10,13 +10,13 @@ import {
   ArrowLeft,
   Eye,
   EyeOff,
-  CheckCircle2,
   Headphones,
   Sparkles,
   Activity,
   Globe,
   Award,
-  Stethoscope
+  Stethoscope,
+  HeartPulse
 } from 'lucide-react';
 import { LanguageSelector } from '../components/LanguageSelector';
 import { ThemeDropdown } from '../components/ThemeDropdown';
@@ -27,10 +27,8 @@ interface LoginProps {
   onBack?: () => void;
 }
 
-// Direct image for requested photo: "a woman in a white shirt holding a stethoscope"
-// Unsplash link: https://unsplash.com/photos/a-woman-in-a-white-shirt-holding-a-stethoscope-tE7_jvK-_YU
+// Direct local asset for requested photo: "a woman in a white shirt holding a stethoscope"
 const PRIMARY_DOCTOR_IMAGE = "/assets/doctor-female-stethoscope.jpg";
-const FALLBACK_DOCTOR_IMAGE = "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=1200&q=80";
 
 export const Login: React.FC<LoginProps> = ({ onBack }) => {
   const { login, theme, universityInfo } = useData();
@@ -41,7 +39,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [showHelpModal, setShowHelpModal] = useState(false);
-  const [imgSrc, setImgSrc] = useState(PRIMARY_DOCTOR_IMAGE);
+  const [imgFailed, setImgFailed] = useState(false);
 
   const institutionName = getUniversityDisplayName(universityInfo, theme.language) || 'Mam Medical Consultancy';
   const institutionLogo = universityInfo?.logoUrl?.trim() || null;
@@ -85,7 +83,12 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       stat2Label: 'Dhakhaatiirta Sare',
       stat2Val: '120+',
       stat3Label: 'Adeegga Caafimaadka',
-      stat3Val: '24/7 Live'
+      stat3Val: '24/7 Live',
+      mobileHeroLead: 'Gal si aad ',
+      mobileHeroAccent: 'ula socoto ',
+      mobileHeroEnd: 'xaaladaha bukaannada.',
+      mobileFormTitle: 'Login',
+      mobileFormSubtitle: 'Mam Medical Consultancy'
     },
     en: {
       backHome: 'Back to Medical Portal Home',
@@ -122,7 +125,12 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       stat2Label: 'Specialists',
       stat2Val: '120+',
       stat3Label: 'Clinical Coverage',
-      stat3Val: '24/7 Live'
+      stat3Val: '24/7 Live',
+      mobileHeroLead: 'Log In to ',
+      mobileHeroAccent: 'stay on top of ',
+      mobileHeroEnd: 'your clinical cases.',
+      mobileFormTitle: 'Login',
+      mobileFormSubtitle: 'Mam Medical Consultancy'
     },
     ar: {
       backHome: 'العودة للرئيسية',
@@ -159,7 +167,12 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       stat2Label: 'الأطباء الاستشاريون',
       stat2Val: '120+',
       stat3Label: 'التغطية الطبية',
-      stat3Val: '24/7 نشط'
+      stat3Val: '24/7 نشط',
+      mobileHeroLead: 'سجّل الدخول ',
+      mobileHeroAccent: 'لمتابعة ',
+      mobileHeroEnd: 'ملفات المرضى.',
+      mobileFormTitle: 'تسجيل الدخول',
+      mobileFormSubtitle: 'Mam Medical Consultancy'
     },
     am: {
       backHome: 'ወደ ዋናው ገጽ ተመለስ',
@@ -196,7 +209,12 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       stat2Label: 'ስፔሻሊስቶች',
       stat2Val: '120+',
       stat3Label: 'ሽፋን',
-      stat3Val: '24/7 ዝግጁ'
+      stat3Val: '24/7 ዝግጁ',
+      mobileHeroLead: 'የታካሚ ',
+      mobileHeroAccent: 'ጉዳዮችን ',
+      mobileHeroEnd: 'ለመከታተል ይግቡ።',
+      mobileFormTitle: 'መግቢያ',
+      mobileFormSubtitle: 'Mam Medical Consultancy'
     }
   };
 
@@ -221,9 +239,213 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
 
   return (
     <div 
-      className={`min-h-screen w-full relative flex flex-col justify-between overflow-x-hidden bg-slate-900 text-slate-100 transition-colors duration-300 ${isRTL ? 'font-arabic' : 'font-sans'}`}
+      className={`min-h-[100dvh] w-full relative flex flex-col justify-between overflow-x-hidden bg-white dark:bg-slate-900 lg:bg-slate-900 text-slate-900 dark:text-slate-100 lg:text-slate-100 transition-colors duration-300 ${isRTL ? 'font-arabic' : 'font-sans'}`}
       dir={isRTL ? 'rtl' : 'ltr'}
     >
+      {/* Mobile & Tablet (< lg): Modern Vibrant Clinical Header + Overlapping Rounded Bottom Sheet */}
+      <div className="lg:hidden flex flex-col min-h-[100dvh] w-full">
+        {/* Top Vibrant Teal Hero Banner */}
+        <section className="relative overflow-hidden bg-gradient-to-br from-[#14b8a6] via-[#0d9488] to-[#0891b2] dark:from-teal-900 dark:via-cyan-900 dark:to-slate-900 pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-16 sm:pb-20 px-5 sm:px-8 shrink-0">
+          {/* Decorative Soft Concentric Rings */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 220 220"
+            className={`pointer-events-none absolute -top-10 ${isRTL ? '-left-10' : '-right-10'} w-56 h-56 text-white/15`}
+            fill="none"
+          >
+            <circle cx="110" cy="110" r="88" stroke="currentColor" strokeWidth="1.5" />
+            <circle cx="110" cy="110" r="56" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+
+          {/* Subtle Translucent Medical Icons on Bottom Start */}
+          <div aria-hidden="true" className={`pointer-events-none absolute bottom-10 ${isRTL ? 'right-6' : 'left-6'} flex items-end gap-2 text-white/20`}>
+            <Stethoscope size={38} strokeWidth={1.6} />
+            <HeartPulse size={26} strokeWidth={1.6} className="mb-4" />
+          </div>
+
+          {/* Peeking Clinical Preview Card on Bottom End */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute -bottom-2 ${isRTL ? 'left-4 sm:left-10' : 'right-4 sm:right-10'} w-32 sm:w-44 rounded-t-[24px] sm:rounded-t-[26px] border-[4px] border-slate-900/85 bg-white dark:bg-slate-800 shadow-2xl overflow-hidden`}
+          >
+            <div className="flex items-center justify-center pt-1.5 pb-1 bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-700">
+              <span className="w-8 h-1.5 rounded-full bg-slate-900/80 dark:bg-slate-600" />
+            </div>
+            <div className="relative h-20 sm:h-28 bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              {!imgFailed ? (
+                <img
+                  src={PRIMARY_DOCTOR_IMAGE}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgFailed(true)}
+                  className="w-full h-full object-cover object-top"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center bg-teal-50 dark:bg-teal-950/60 text-teal-600">
+                  <Stethoscope size={28} />
+                </div>
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-transparent" />
+            </div>
+          </div>
+
+          {/* Top Bar Controls inside Hero */}
+          <div className="relative z-20 flex items-center justify-between gap-2 mb-6 sm:mb-8">
+            {onBack ? (
+              <button
+                type="button"
+                onClick={onBack}
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/25 font-semibold text-xs transition-all backdrop-blur-md cursor-pointer shrink-0"
+              >
+                <ArrowLeft size={14} className={`${isRTL ? 'rotate-180' : ''}`} />
+                <span>{lang === 'so' ? 'Dib u noqo' : 'Back'}</span>
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-2 text-white min-w-0">
+                <div className="w-8 h-8 rounded-full bg-white/20 border border-white/25 flex items-center justify-center overflow-hidden shrink-0">
+                  {institutionLogo ? (
+                    <img src={institutionLogo} alt={institutionName} className="w-full h-full object-cover" />
+                  ) : (
+                    <Stethoscope size={15} className="text-white" />
+                  )}
+                </div>
+                <span className="font-bold text-xs sm:text-sm truncate max-w-[160px] sm:max-w-xs">{institutionName}</span>
+              </div>
+            )}
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <LanguageSelector />
+              <ThemeDropdown />
+            </div>
+          </div>
+
+          {/* Bold Two-Tone Hero Copy */}
+          <div className="relative z-20 pe-36 sm:pe-52 max-w-xl pb-2">
+            <h1 className="text-[21px] sm:text-3xl font-extrabold leading-[1.2] tracking-tight">
+              <span className="text-white">{curr.mobileHeroLead}</span>
+              <span className="text-teal-100/80">{curr.mobileHeroAccent}</span>
+              <span className="text-white">{curr.mobileHeroEnd}</span>
+            </h1>
+          </div>
+        </section>
+
+        {/* Overlapping Rounded White / Dark Bottom Sheet */}
+        <section className="-mt-8 relative z-30 flex-1 bg-white dark:bg-slate-900 rounded-t-[32px] sm:rounded-t-[36px] shadow-[0_-10px_35px_-12px_rgba(15,23,42,0.18)] flex flex-col">
+          <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-between px-6 sm:px-8 pt-7 sm:pt-9 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]">
+            <div>
+              <div className="text-center space-y-1 mb-6">
+                <h2 className="text-2xl sm:text-[28px] font-extrabold text-slate-900 dark:text-white tracking-tight">
+                  {curr.mobileFormTitle}
+                </h2>
+                <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 font-medium">
+                  {curr.mobileFormSubtitle}
+                </p>
+              </div>
+
+              {error && (
+                <div className="mb-4 p-3 rounded-2xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-200 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
+                  <AlertCircle size={16} className="text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
+                  <p className="font-semibold leading-relaxed">{error}</p>
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-3.5 text-start">
+                <div>
+                  <label htmlFor="mobile-username-input" className="sr-only">
+                    {curr.usernameLabel}
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 start-0 ps-4 flex items-center pointer-events-none text-slate-400">
+                      <User size={17} />
+                    </div>
+                    <input
+                      id="mobile-username-input"
+                      type="text"
+                      required
+                      autoComplete="username"
+                      placeholder={curr.usernamePlaceholder}
+                      value={username}
+                      onChange={e => setUsername(e.target.value)}
+                      className="w-full min-h-[48px] ps-11 pe-4 py-3 rounded-full bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-100/80 border border-slate-200/70 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-800 focus:border-[#0d9488] focus:ring-2 focus:ring-[#0d9488]/20 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm font-medium transition-all outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="mobile-password-input" className="sr-only">
+                    {curr.passwordLabel}
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 start-0 ps-4 flex items-center pointer-events-none text-slate-400">
+                      <Lock size={17} />
+                    </div>
+                    <input
+                      id="mobile-password-input"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      placeholder={curr.passwordPlaceholder}
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      className="w-full min-h-[48px] ps-11 pe-12 py-3 rounded-full bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-100/80 border border-slate-200/70 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-800 focus:border-[#0d9488] focus:ring-2 focus:ring-[#0d9488]/20 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm font-medium transition-all outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute inset-y-0 end-0 pe-3.5 min-w-[44px] flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors focus:outline-none cursor-pointer"
+                      title={showPassword ? curr.hidePass : curr.showPass}
+                      aria-label="Toggle password visibility"
+                    >
+                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 px-1 pt-0.5 text-xs">
+                  <label className="inline-flex items-center gap-2 cursor-pointer select-none text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 py-1">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={e => setRememberMe(e.target.checked)}
+                      className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[#0d9488] cursor-pointer"
+                    />
+                    <span>{curr.rememberMe}</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowHelpModal(true)}
+                    className="font-semibold text-[#0d9488] dark:text-teal-400 hover:underline py-1 cursor-pointer shrink-0"
+                  >
+                    {curr.forgotPass}
+                  </button>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full h-12 sm:h-[52px] mt-2 rounded-full bg-gradient-to-r from-[#14b8a6] to-[#0d9488] hover:brightness-105 active:scale-[0.98] text-white font-bold text-sm tracking-wide shadow-lg shadow-teal-600/25 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {isLoading ? (
+                    <span className="flex items-center gap-2">
+                      <Loader2 size={16} className="animate-spin" />
+                      <span>{curr.authenticating}</span>
+                    </span>
+                  ) : (
+                    <span>{curr.mobileFormTitle}</span>
+                  )}
+                </button>
+              </form>
+            </div>
+
+            <p className="select-none text-[11px] font-medium text-slate-400 dark:text-slate-500 text-center pt-6 mt-auto">
+              © {new Date().getFullYear()} Mam Medical Consultancy. All rights reserved.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      {/* Desktop (>= lg): Dual-Column Glassmorphic Split Layout */}
+      <div className="hidden lg:flex flex-col justify-between min-h-screen w-full relative">
       {/* Dynamic Background Atmosphere with Glowing Medical Orbs */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
         <div 
@@ -250,7 +472,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       </div>
 
       {/* Top Utility Glass Header */}
-      <header className="relative z-20 w-full border-b border-white/10 bg-slate-950/70 backdrop-blur-xl px-3 sm:px-8 py-3 flex items-center justify-between gap-2 transition-colors">
+      <header className="relative z-20 w-full border-b border-white/10 bg-slate-950/70 backdrop-blur-xl px-3 sm:px-8 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 flex items-center justify-between gap-2 transition-colors">
         {onBack ? (
           <button 
             onClick={onBack}
@@ -304,23 +526,26 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
         />
 
         {/* Master Glassmorphic Dual-Column Card */}
-        <div className="w-full max-w-5xl mx-auto rounded-3xl lg:rounded-[36px] backdrop-blur-2xl bg-slate-900/60 border border-white/15 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] overflow-hidden transition-all duration-300 relative">
+        <div className="w-full max-w-md sm:max-w-lg lg:max-w-5xl mx-auto rounded-3xl lg:rounded-[36px] backdrop-blur-2xl bg-slate-900/50 lg:bg-slate-900/60 border border-white/15 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] overflow-hidden transition-all duration-300 relative">
           
           {/* Top Sheen Line for Frosted Glass Effect */}
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none z-30" />
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[580px]">
+          <div className="grid grid-cols-1 lg:grid-cols-12 lg:min-h-[580px]">
             
-            {/* Left Column: Medical Doctor Showcase with Glass Overlays */}
-            <div className="lg:col-span-6 relative overflow-hidden flex flex-col justify-between p-6 sm:p-8 min-h-[340px] lg:min-h-full">
+            {/* Left Column (Desktop): Medical Doctor Showcase with Glass Overlays */}
+            <div className="hidden lg:flex lg:col-span-6 relative overflow-hidden flex-col justify-between p-8 min-h-full">
               
               {/* High-Resolution Medical Image */}
-              <img 
-                src={imgSrc} 
-                alt="Female Doctor in White Shirt Holding a Stethoscope" 
-                onError={() => setImgSrc(FALLBACK_DOCTOR_IMAGE)}
-                className="absolute inset-0 w-full h-full object-cover object-top scale-105 transition-transform duration-700 hover:scale-110"
-              />
+              {!imgFailed && (
+                <img 
+                  src={PRIMARY_DOCTOR_IMAGE} 
+                  alt="Female Doctor in White Shirt Holding a Stethoscope" 
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgFailed(true)}
+                  className="absolute inset-0 w-full h-full object-cover object-top scale-105 transition-transform duration-700 hover:scale-110"
+                />
+              )}
 
               {/* Multi-Layer Gradient Overlays for Readability & High Contrast */}
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-slate-950/30 z-10" />
@@ -386,36 +611,52 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
             </div>
 
             {/* Right Column: Modern Glassmorphic Login Form */}
-            <div className="lg:col-span-6 flex flex-col justify-center p-5 sm:p-10 lg:p-11 backdrop-blur-2xl bg-slate-900/80 border-t lg:border-t-0 lg:border-l border-white/10 relative">
+            <div className="lg:col-span-6 flex flex-col justify-center p-5 sm:p-9 lg:p-11 backdrop-blur-xl lg:backdrop-blur-2xl bg-slate-900/45 lg:bg-slate-900/80 lg:border-s border-white/10 relative overflow-hidden">
               
+              {/* Mobile & Tablet (< lg): Translucent Doctor Photo Background Behind the Form */}
+              {!imgFailed && (
+                <img
+                  src={PRIMARY_DOCTOR_IMAGE}
+                  alt="Medical Specialist"
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgFailed(true)}
+                  className="lg:hidden absolute inset-0 w-full h-full object-cover object-top opacity-40 pointer-events-none select-none z-0"
+                />
+              )}
+              <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-slate-950/55 via-slate-900/40 to-slate-950/75 pointer-events-none z-0" />
+              <div
+                className="lg:hidden absolute inset-0 opacity-20 mix-blend-overlay pointer-events-none z-0"
+                style={{ backgroundColor: theme.primaryColor || '#0284c7' }}
+              />
+
               {/* Card Subtle Aura */}
               <div 
-                className="absolute top-0 end-0 w-48 h-48 rounded-full blur-[80px] pointer-events-none opacity-20"
+                className="absolute top-0 end-0 w-48 h-48 rounded-full blur-[80px] pointer-events-none opacity-20 z-0"
                 style={{ backgroundColor: theme.primaryColor || '#0284c7' }}
               />
 
               {/* Form Header */}
               <div className="text-center space-y-1.5 mb-4 sm:mb-6 relative z-10 flex flex-col items-center">
-                <div className="flex items-center justify-between w-full">
+                <div className="hidden lg:flex items-center justify-between w-full">
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-slate-200 text-xs font-semibold backdrop-blur-md">
                     <Sparkles size={12} className="text-amber-400" />
                     <span>{curr.accessBadge}</span>
                   </div>
 
-                  <span className="text-[11px] font-semibold text-slate-400">v4.5 Enterprise</span>
+                  <span className="text-[11px] font-semibold text-slate-300 lg:text-slate-400">v4.5 Enterprise</span>
                 </div>
 
                 <h2 className="text-xl sm:text-3xl font-extrabold text-white tracking-tight pt-1 text-center w-full">
                   {curr.signInTitle}
                 </h2>
-                <p className="text-xs sm:text-[13px] text-slate-300 font-normal leading-relaxed text-center max-w-md mx-auto">
+                <p className="text-xs sm:text-[13px] text-slate-200 lg:text-slate-300 font-normal leading-relaxed text-center max-w-md mx-auto">
                   {curr.signInDesc}
                 </p>
               </div>
 
               {/* Error Message */}
               {error && (
-                <div className="mb-4 p-3 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs flex items-start gap-2.5 animate-in fade-in duration-200 backdrop-blur-md">
+                <div className="relative z-10 mb-4 p-3 rounded-2xl bg-rose-500/20 border border-rose-500/35 text-rose-100 text-xs flex items-start gap-2.5 animate-in fade-in duration-200 backdrop-blur-md">
                   <AlertCircle size={16} className="text-rose-400 shrink-0 mt-0.5" />
                   <p className="font-semibold leading-relaxed">{error}</p>
                 </div>
@@ -426,11 +667,11 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                 
                 {/* Username Input with Glass Container */}
                 <div className="space-y-1.5">
-                  <label htmlFor="username-input" className="block text-xs font-semibold text-slate-200">
+                  <label htmlFor="username-input" className="block text-xs font-semibold text-slate-100 lg:text-slate-200">
                     {curr.usernameLabel}
                   </label>
                   <div className="relative">
-                    <div className="absolute inset-y-0 start-0 ps-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 start-0 ps-3.5 flex items-center pointer-events-none text-slate-300 lg:text-slate-400">
                       <User size={16} />
                     </div>
                     <input 
@@ -441,7 +682,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                       placeholder={curr.usernamePlaceholder}
                       value={username}
                       onChange={e => setUsername(e.target.value)}
-                      className="w-full ps-10 pe-4 py-2.5 sm:py-3 rounded-2xl bg-slate-950/50 hover:bg-slate-950/70 border border-white/15 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/30 text-white placeholder-slate-500 text-sm font-medium transition-all backdrop-blur-md outline-none"
+                      className="w-full min-h-[44px] ps-10 pe-4 py-2.5 sm:py-3 rounded-2xl bg-slate-950/45 lg:bg-slate-950/50 hover:bg-slate-950/65 lg:hover:bg-slate-950/70 border border-white/20 lg:border-white/15 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/30 text-white placeholder-slate-400 lg:placeholder-slate-500 text-sm font-medium transition-all backdrop-blur-md outline-none"
                     />
                   </div>
                 </div>
@@ -449,19 +690,19 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                 {/* Password Input with Show/Hide Toggle */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label htmlFor="password-input" className="block text-xs font-semibold text-slate-200">
+                    <label htmlFor="password-input" className="block text-xs font-semibold text-slate-100 lg:text-slate-200">
                       {curr.passwordLabel}
                     </label>
                     <button
                       type="button"
                       onClick={() => setShowHelpModal(true)}
-                      className="text-[11px] font-semibold transition-colors hover:underline cursor-pointer text-sky-400 hover:text-sky-300"
+                      className="text-[11px] font-semibold transition-colors hover:underline cursor-pointer text-sky-300 lg:text-sky-400 hover:text-sky-200 py-1"
                     >
                       {curr.forgotPass}
                     </button>
                   </div>
                   <div className="relative">
-                    <div className="absolute inset-y-0 start-0 ps-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 start-0 ps-3.5 flex items-center pointer-events-none text-slate-300 lg:text-slate-400">
                       <Lock size={16} />
                     </div>
                     <input 
@@ -472,7 +713,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                       placeholder={curr.passwordPlaceholder}
                       value={password}
                       onChange={e => setPassword(e.target.value)}
-                      className="w-full ps-10 pe-11 py-2.5 sm:py-3 rounded-2xl bg-slate-950/50 hover:bg-slate-950/70 border border-white/15 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/30 text-white placeholder-slate-500 text-sm font-medium transition-all backdrop-blur-md outline-none"
+                      className="w-full min-h-[44px] ps-10 pe-11 py-2.5 sm:py-3 rounded-2xl bg-slate-950/45 lg:bg-slate-950/50 hover:bg-slate-950/65 lg:hover:bg-slate-950/70 border border-white/20 lg:border-white/15 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/30 text-white placeholder-slate-400 lg:placeholder-slate-500 text-sm font-medium transition-all backdrop-blur-md outline-none"
                     />
                     <button
                       type="button"
@@ -525,9 +766,9 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
               </form>
 
               {/* Bottom PHI Security Seal */}
-              <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-center gap-2 text-center text-slate-400 text-xs">
+              <div className="relative z-10 mt-4 pt-3 border-t border-white/10 flex items-center justify-center gap-2 text-center text-slate-300 lg:text-slate-400 text-xs">
                 <ShieldCheck size={15} className="shrink-0 text-emerald-400" />
-                <span className="font-semibold text-slate-300">{curr.restrictedNotice}</span>
+                <span className="font-semibold text-slate-200 lg:text-slate-300">{curr.restrictedNotice}</span>
               </div>
             </div>
 
@@ -535,44 +776,24 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
         </div>
 
         {/* Global Operational Guarantee Strip below card */}
-        <div className="hidden sm:flex w-full max-w-5xl mx-auto mt-4 px-2 flex-wrap items-center justify-between text-xs text-slate-400 font-medium">
+        <div className="hidden lg:flex w-full max-w-5xl mx-auto mt-4 px-2 flex-wrap items-center justify-between text-xs text-slate-400 font-medium">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span className="text-slate-300 font-semibold">{institutionName}</span>
             <span>·</span>
             <span>Cross-Border Patient Triage System</span>
           </div>
-
-          <div className="flex items-center gap-3 text-[11px] text-slate-400">
-            <span className="flex items-center gap-1 text-slate-300">
-              <CheckCircle2 size={13} className="text-emerald-400" />
-              <span>HIPAA & GDPR Ready</span>
-            </span>
-            <span>·</span>
-            <button 
-              onClick={() => setShowHelpModal(true)}
-              className="text-sky-400 hover:text-sky-300 underline font-semibold cursor-pointer"
-            >
-              {curr.supportTitle}
-            </button>
-          </div>
         </div>
 
       </main>
 
       {/* Footer Minimal Glass Bar */}
-      <footer className="mt-auto shrink-0 relative z-20 w-full border-t border-white/10 bg-slate-950/80 backdrop-blur-xl px-4 sm:px-8 py-3 text-center text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2 transition-colors">
+      <footer className="mt-auto shrink-0 relative z-20 w-full border-t border-white/10 bg-slate-950/80 backdrop-blur-xl px-4 sm:px-8 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] text-center text-xs text-slate-400 flex items-center justify-center transition-colors">
         <p className="select-none font-medium text-slate-300">
-          © {new Date().getFullYear()} Medi-Bridge Enterprise Platform · {institutionName}. All rights reserved.
+          © {new Date().getFullYear()} Mam Medical Consultancy. All rights reserved.
         </p>
-        <div className="flex items-center gap-4 text-[11px]">
-          <span className="hover:text-white cursor-pointer transition-colors" onClick={() => setShowHelpModal(true)}>
-            {curr.supportTitle}
-          </span>
-          <span>·</span>
-          <span>Security Protocol v4.5</span>
-        </div>
       </footer>
+      </div>
 
       {/* Help & Support Glass Modal */}
       {showHelpModal && (
