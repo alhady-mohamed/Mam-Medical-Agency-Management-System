@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useTransition, useRef, lazy, Suspense } from 'react';
+import React, { useState, useMemo, useEffect, useTransition, useRef, useCallback, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import medicalBgPattern from './src/assets/images/medical_bg_pattern_1794326855873.jpg';
 import { 
@@ -45,23 +45,59 @@ import { useInactivityTimeout } from './hooks/useInactivityTimeout';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useOfflineSync } from './hooks/useOfflineSync';
 import { getUniversityDisplayName } from './types';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 
-const Landing = lazy(() => import('./pages/Landing').then(m => ({ default: m.Landing })));
-const Dashboard = lazy(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
-const Notes = lazy(() => import('./pages/Notes').then(m => ({ default: m.Notes })));
-const Patients = lazy(() => import('./pages/Patients').then(m => ({ default: m.Patients })));
-const Appointments = lazy(() => import('./pages/Appointments').then(m => ({ default: m.Appointments })));
-const DoctorsTranslators = lazy(() => import('./pages/Translators').then(m => ({ default: m.DoctorsTranslators })));
-const Hospitals = lazy(() => import('./pages/Hospitals').then(m => ({ default: m.Hospitals })));
-const Finance = lazy(() => import('./pages/Finance').then(m => ({ default: m.Finance })));
-const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
-const Management = lazy(() => import('./pages/Management').then(m => ({ default: m.Management })));
-const Notifications = lazy(() => import('./pages/Notifications').then(m => ({ default: m.Notifications })));
-const HR = lazy(() => import('./pages/HR').then(m => ({ default: m.HR })));
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  importer: () => Promise<{ default: T }>
+) {
+  return lazy(async () => {
+    try {
+      return await importer();
+    } catch (firstError) {
+      // Retry once after a short delay for transient mobile network / SW transitions
+      await new Promise(resolve => setTimeout(resolve, 400));
+      try {
+        return await importer();
+      } catch (secondError) {
+        try {
+          const guardKey = 'medi_bridge_lazy_chunk_reloaded';
+          const lastReload = Number(sessionStorage.getItem(guardKey) || '0');
+          const now = Date.now();
+          if (!lastReload || now - lastReload > 30_000) {
+            sessionStorage.setItem(guardKey, String(now));
+            window.location.reload();
+            return new Promise<{ default: T }>(() => {});
+          }
+        } catch {
+          // Fall through to AppErrorBoundary if sessionStorage is restricted
+        }
+        throw secondError || firstError;
+      }
+    }
+  });
+}
 
-const RouteFallback = () => (
-  <div className="flex items-center justify-center min-h-[240px] w-full text-slate-400">
-    <Loader2 size={24} className="animate-spin text-[var(--color-primary)]" />
+const loadLandingPage = () => import('./pages/Landing').then(m => ({ default: m.Landing }));
+const Landing = lazyWithRetry(loadLandingPage);
+const Dashboard = lazyWithRetry(() => import('./pages/Dashboard').then(m => ({ default: m.Dashboard })));
+const Notes = lazyWithRetry(() => import('./pages/Notes').then(m => ({ default: m.Notes })));
+const Patients = lazyWithRetry(() => import('./pages/Patients').then(m => ({ default: m.Patients })));
+const Appointments = lazyWithRetry(() => import('./pages/Appointments').then(m => ({ default: m.Appointments })));
+const DoctorsTranslators = lazyWithRetry(() => import('./pages/Translators').then(m => ({ default: m.DoctorsTranslators })));
+const Hospitals = lazyWithRetry(() => import('./pages/Hospitals').then(m => ({ default: m.Hospitals })));
+const Finance = lazyWithRetry(() => import('./pages/Finance').then(m => ({ default: m.Finance })));
+const Settings = lazyWithRetry(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
+const Management = lazyWithRetry(() => import('./pages/Management').then(m => ({ default: m.Management })));
+const Notifications = lazyWithRetry(() => import('./pages/Notifications').then(m => ({ default: m.Notifications })));
+const HR = lazyWithRetry(() => import('./pages/HR').then(m => ({ default: m.HR })));
+
+const RouteFallback: React.FC<{ fullScreen?: boolean }> = ({ fullScreen = false }) => (
+  <div
+    className={`flex flex-col items-center justify-center gap-3 w-full text-slate-500 dark:text-slate-300 ${
+      fullScreen ? 'min-h-[100dvh] bg-white dark:bg-slate-950' : 'min-h-[240px]'
+    }`}
+  >
+    <Loader2 size={26} className="animate-spin text-[var(--color-primary)]" />
   </div>
 );
 
@@ -1702,6 +1738,17 @@ const LayoutContent = () => {
   const [showLogin, setShowLogin] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
 
+  const handleSplashComplete = useCallback(() => {
+    setShowSplash(false);
+  }, []);
+
+  // Preload the Landing chunk while SplashScreen is visible so mobile PWAs transition seamlessly without a blank frame
+  useEffect(() => {
+    if (!isAuthenticated && isLandingPageEnabled) {
+      loadLandingPage().catch(() => {});
+    }
+  }, [isAuthenticated, isLandingPageEnabled]);
+
   const handleOpenLogin = () => {
     window.scrollTo({ top: 0, behavior: 'auto' });
     setShowLogin(true);
@@ -1716,10 +1763,10 @@ const LayoutContent = () => {
     return (
       <>
         <OfflineStatusBanner lang={theme.language} />
-        {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
+        {showSplash && <SplashScreen onComplete={handleSplashComplete} />}
         {isLandingPageEnabled && (
           <div style={{ display: showLogin ? 'none' : undefined }} aria-hidden={showLogin}>
-            <Suspense fallback={<RouteFallback />}>
+            <Suspense fallback={<RouteFallback fullScreen />}>
               <Landing onLogin={handleOpenLogin} />
             </Suspense>
           </div>
@@ -1731,7 +1778,15 @@ const LayoutContent = () => {
     );
   }
 
-  return <AuthenticatedLayout showSplash={showSplash} onSplashComplete={() => setShowSplash(false)} />;
+  return <AuthenticatedLayout showSplash={showSplash} onSplashComplete={handleSplashComplete} />;
 };
 
-export default function App() { return ( <DataProvider><LayoutContent /></DataProvider> ); }
+export default function App() {
+  return (
+    <AppErrorBoundary>
+      <DataProvider>
+        <LayoutContent />
+      </DataProvider>
+    </AppErrorBoundary>
+  );
+}

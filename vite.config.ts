@@ -1,6 +1,7 @@
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ mode }) => {
@@ -12,6 +13,7 @@ export default defineConfig(({ mode }) => {
         hmr: false,
       },
       plugins: [
+        tailwindcss(),
         react(),
         VitePWA({
           registerType: 'autoUpdate',
@@ -22,7 +24,7 @@ export default defineConfig(({ mode }) => {
             short_name: 'MediBridge',
             description: 'Enterprise Medical Referral Facilitation and Clinical Triage System with Offline Synchronization.',
             theme_color: '#0f172a',
-            background_color: '#ffffff',
+            background_color: '#070B14',
             display: 'standalone',
             start_url: '/',
             scope: '/',
@@ -48,9 +50,30 @@ export default defineConfig(({ mode }) => {
             ],
           },
           workbox: {
-            maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-            globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+            maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+            cleanupOutdatedCaches: true,
+            clientsClaim: true,
+            skipWaiting: true,
+            navigateFallback: '/index.html',
+            navigateFallbackDenylist: [/^\/api\//],
+            globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2}', 'pwa-*.png', 'apple-touch-icon.png'],
+            globIgnores: ['**/assets/aistudio/image_*.png', '**/*.map'],
             runtimeCaching: [
+              {
+                urlPattern: ({ url, request }) =>
+                  request.destination === 'image' && url.origin === self.location.origin,
+                handler: 'CacheFirst',
+                options: {
+                  cacheName: 'app-images-cache',
+                  expiration: {
+                    maxEntries: 60,
+                    maxAgeSeconds: 60 * 60 * 24 * 30,
+                  },
+                  cacheableResponse: {
+                    statuses: [0, 200],
+                  },
+                },
+              },
               {
                 urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
                 handler: 'CacheFirst',

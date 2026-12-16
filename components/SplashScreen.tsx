@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useData } from '../services/dataService';
 
 interface SplashScreenProps {
@@ -16,13 +16,28 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   const [isDone, setIsDone] = useState(false);
   const [progress, setProgress] = useState(25);
 
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
+  const hasStartedExitRef = useRef(false);
+  const exitTimerRef = useRef<number | null>(null);
+  const doneTimerRef = useRef<number | null>(null);
+
   // Minimum display duration to ensure smooth visual transition
   useEffect(() => {
-    const timer = setTimeout(() => {
+    const timer = window.setTimeout(() => {
       setMinTimeElapsed(true);
     }, minDurationMs);
-    return () => clearTimeout(timer);
+    return () => window.clearTimeout(timer);
   }, [minDurationMs]);
+
+  // Cleanup exit timers only on unmount so parent re-renders cannot cancel the fade-out
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
+      if (doneTimerRef.current !== null) window.clearTimeout(doneTimerRef.current);
+    };
+  }, []);
 
   // Synchronize with database progress strictly monotonic
   useEffect(() => {
@@ -38,7 +53,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       return;
     }
 
-    const interval = setInterval(() => {
+    const interval = window.setInterval(() => {
       setProgress(prev => {
         if (prev >= 94) return prev;
         const remaining = 94 - prev;
@@ -47,25 +62,24 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       });
     }, 180);
 
-    return () => clearInterval(interval);
+    return () => window.clearInterval(interval);
   }, [isDatabaseReady]);
 
-  // Smooth exit once database is ready and minimum time elapsed
+  // Smooth one-shot exit once database is ready and minimum time elapsed
   useEffect(() => {
-    if (isDatabaseReady && minTimeElapsed) {
+    if (isDatabaseReady && minTimeElapsed && !hasStartedExitRef.current) {
+      hasStartedExitRef.current = true;
       setProgress(100);
-      const exitTimer = setTimeout(() => {
-        setIsFadingOut(true);
-        const doneTimer = setTimeout(() => {
-          setIsDone(true);
-          if (onComplete) onComplete();
-        }, 450);
-        return () => clearTimeout(doneTimer);
-      }, 300);
 
-      return () => clearTimeout(exitTimer);
+      exitTimerRef.current = window.setTimeout(() => {
+        setIsFadingOut(true);
+        doneTimerRef.current = window.setTimeout(() => {
+          setIsDone(true);
+          onCompleteRef.current?.();
+        }, 450);
+      }, 250);
     }
-  }, [isDatabaseReady, minTimeElapsed, onComplete]);
+  }, [isDatabaseReady, minTimeElapsed]);
 
   if (isDone) return null;
 
