@@ -167,6 +167,27 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
     };
   }, []);
 
+  // Dynamic Copyright Year (automatically updates with system date)
+  const [currentYear, setCurrentYear] = useState<number>(() => new Date().getFullYear());
+
+  useEffect(() => {
+    const syncYear = () => {
+      const nextYear = new Date().getFullYear();
+      setCurrentYear(prev => (prev === nextYear ? prev : nextYear));
+    };
+
+    syncYear();
+    const intervalId = window.setInterval(syncYear, 60_000);
+    window.addEventListener('focus', syncYear);
+    document.addEventListener('visibilitychange', syncYear);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', syncYear);
+      document.removeEventListener('visibilitychange', syncYear);
+    };
+  }, []);
+
   // Mobile Menu & Modal State
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isLookupModalOpen, setIsLookupModalOpen] = useState(false);
@@ -760,34 +781,34 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
       >
         {/* Top Navigation Bar — Fixed Transparent 3-Zone Contract */}
         <header className="fixed top-0 inset-x-0 z-50 w-full bg-transparent pointer-events-none">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[76px] sm:h-[86px] flex items-center justify-between gap-3 sm:gap-5 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:gap-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[78px] sm:h-[86px] flex items-center justify-between gap-2.5 sm:gap-5 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:gap-6">
             {/* Zone 1: Background-Free Contrast-Aware Brand Logo Lockup */}
             <a
               href="#top"
               aria-label={brandName}
-              className="pointer-events-auto mt-2 sm:mt-2.5 md:translate-y-2 lg:translate-y-3 flex items-center shrink-0 xl:justify-self-start rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="pointer-events-auto translate-y-[12px] sm:translate-y-[13px] flex items-center shrink-0 xl:justify-self-start rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span
                 dir="ltr"
-                className="flex items-center h-[56px] w-[144px] sm:h-[66px] sm:w-[170px] lg:h-[76px] lg:w-[196px] overflow-hidden shrink-0"
+                className="flex items-center h-[64px] w-[166px] sm:h-[70px] sm:w-[182px] lg:h-[76px] lg:w-[196px] overflow-hidden shrink-0"
               >
                 {isOverHero ? (
                   <img
                     src="/assets/aistudio/BLACK_6964f5e9.png"
                     alt={brandName}
-                    className="-mt-[5px] w-[108%] max-w-none h-auto -ml-[1.7%] shrink-0 select-none"
+                    className="w-[106%] max-w-none h-auto -ml-[1.5%] shrink-0 select-none"
                   />
                 ) : (
                   <>
                     <img
                       src="/assets/aistudio/WHITE_4b06a5df.png"
                       alt={brandName}
-                      className="block dark:hidden -mt-[5px] w-[108%] max-w-none h-auto -ml-[1.7%] shrink-0 select-none"
+                      className="block dark:hidden w-[106%] max-w-none h-auto -ml-[1.5%] shrink-0 select-none"
                     />
                     <img
                       src="/assets/aistudio/BLACK_6964f5e9.png"
                       alt={brandName}
-                      className="hidden dark:block -mt-[5px] w-[108%] max-w-none h-auto -ml-[1.7%] shrink-0 select-none"
+                      className="hidden dark:block w-[106%] max-w-none h-auto -ml-[1.5%] shrink-0 select-none"
                     />
                   </>
                 )}
@@ -835,7 +856,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
             </nav>
 
             {/* Zone 3: Unified Action Capsule (Language, Theme, Portal Sign In & Mobile Trigger) */}
-            <div className="pointer-events-auto flex items-center h-9 sm:h-12 p-0.5 sm:p-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs gap-0.5 sm:gap-1 shrink-0 xl:justify-self-end">
+            <div className="pointer-events-auto flex items-center h-11 sm:h-12 p-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs gap-1 shrink-0 xl:justify-self-end">
               <div className="hidden sm:flex items-center gap-0.5">
                 <LanguageSelector variant="dock" />
                 <ThemeDropdown variant="dock" />
@@ -846,21 +867,21 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
               <button
                 type="button"
                 onClick={onLogin}
-                className="h-8 sm:h-10 px-2.5 sm:px-5 rounded-full text-white text-[11px] sm:text-[13px] font-semibold tracking-tight shadow-2xs transition-all hover:opacity-95 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1 sm:gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary"
+                className="h-9 sm:h-10 px-3 sm:px-5 rounded-full text-white text-xs sm:text-[13px] font-semibold tracking-tight shadow-2xs transition-all hover:opacity-95 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1.5 sm:gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary"
                 style={{ backgroundColor: accentColor }}
               >
-                <Lock size={12} className="sm:w-[14px] sm:h-[14px] shrink-0" />
+                <Lock size={13} className="sm:w-[14px] sm:h-[14px] shrink-0" />
                 <span>{tr('Portal Sign In', 'Gal Xafiiska', 'بوابة الدخول', 'ወደ ፖርታል ይግቡ')}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="lg:hidden h-8 w-8 sm:h-10 sm:w-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                className="lg:hidden h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                 aria-label="Toggle navigation menu"
                 aria-expanded={isMobileMenuOpen}
               >
-                {isMobileMenuOpen ? <X size={15} className="sm:w-[18px] sm:h-[18px]" /> : <Menu size={15} className="sm:w-[18px] sm:h-[18px]" />}
+                {isMobileMenuOpen ? <X size={17} className="sm:w-[18px] sm:h-[18px]" /> : <Menu size={17} className="sm:w-[18px] sm:h-[18px]" />}
               </button>
             </div>
           </div>
@@ -936,7 +957,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
           {/* Upper Colored Horizon Band (Natural Flow Height) */}
           <div
             ref={heroBandRef}
-            className="relative overflow-x-clip pb-24 sm:pb-28 lg:pb-24"
+            className="relative overflow-x-clip pb-20 sm:pb-24 lg:pb-24"
             style={{
               background: `linear-gradient(125deg, #0b192c 0%, #0f304c 52%, ${accentColor} 145%)`
             }}
@@ -975,17 +996,17 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
               <path d="M1292 165 V88 L1315 62 L1338 88 V165 M1358 165 V118 H1405 V165" />
             </svg>
 
-            <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-[96px] sm:pt-[116px] lg:pt-[124px]">
-              {/* 2-Column Balanced Showcase */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-                {/* Left Column: Doctor Portrait Framed in Geometric Medical Cross / Petal Layers */}
+            <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-[88px] sm:pt-[108px] lg:pt-[124px]">
+              {/* 2-Column Balanced Showcase (Copy first on mobile/tablet, Portrait left on desktop) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-9 lg:gap-10 items-center">
+                {/* Left Column (Desktop) / Below Copy (Mobile): Doctor Portrait Framed in Geometric Medical Cross / Petal Layers */}
                 <motion.div
                   initial={{ opacity: 0, y: 18 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.55, ease: EASE_OUT }}
-                  className="lg:col-span-5 flex justify-center lg:justify-end"
+                  className="order-2 lg:order-1 lg:col-span-5 flex justify-center lg:justify-end"
                 >
-                  <div className="relative w-[285px] sm:w-[340px] lg:w-[375px] h-[335px] sm:h-[395px] lg:h-[430px]">
+                  <div className="relative w-[240px] sm:w-[320px] lg:w-[375px] h-[280px] sm:h-[370px] lg:h-[430px]">
                     {/* Deep Brand Accent Cross Arm */}
                     <div
                       aria-hidden="true"
@@ -1045,19 +1066,23 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                   </div>
                 </motion.div>
 
-                {/* Right Column: Stacked Display Headline, Value Proposition, Primary CTA & Quick Referral Lookup */}
+                {/* Right Column (Desktop) / First on Mobile: Stacked Display Headline, Value Proposition, Primary CTA & Quick Referral Lookup */}
                 <motion.div
                   initial="hidden"
                   animate="visible"
                   variants={fadeUpVariants}
                   custom={0.05}
-                  className="lg:col-span-7 text-white space-y-5 lg:ps-4"
+                  className="order-1 lg:order-2 lg:col-span-7 text-white space-y-4 sm:space-y-5 lg:ps-4 text-start"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-xs sm:text-[13px] font-medium text-sky-100/85 flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span>{tr('International Medical Consultancy', 'La-talinta Caafimaadka Caalamiga', 'الاستشارات الطبية الدولية', 'ዓለም አቀፍ የህክምና አማካሪ')}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{tr('Hargeisa · Mogadishu · Addis Ababa · Nairobi · Istanbul · Dubai · New Delhi', 'Hargeysa · Muqdisho · Addis Ababa · Nayroobi · Istanbuul · Dubai · New Delhi', 'هرجيسا · مقديشو · أديس أبابا · نيروبي · إسطنبول · دبي · نيودلهي', 'ሃርጌሳ · ሞቃዲሾ · አዲስ አበባ · ናይሮቢ · ኢስታንቡል · ዱባይ · ኒው ዴሊ')}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+                    <p className="text-xs sm:text-[13px] font-medium text-sky-100/90 leading-snug">
+                      <span className="font-semibold text-white/95">
+                        {tr('International Medical Consultancy', 'La-talinta Caafimaadka Caalamiga', 'الاستشارات الطبية الدولية', 'ዓለም አቀፍ የህክምና አማካሪ')}
+                      </span>
+                      <span className="hidden sm:inline text-sky-200/70" aria-hidden="true"> · </span>
+                      <span className="block sm:inline text-[11px] sm:text-[13px] text-sky-200/80 mt-0.5 sm:mt-0">
+                        {tr('Hargeisa · Mogadishu · Addis Ababa · Nairobi · Istanbul · Dubai · New Delhi', 'Hargeysa · Muqdisho · Addis Ababa · Nayroobi · Istanbuul · Dubai · New Delhi', 'هرجيسا · مقديشو · أديس أبابا · نيروبي · إسطنبول · دبي · نيودلهي', 'ሃርጌሳ · ሞቃዲሾ · አዲስ አበባ · ናይሮቢ · ኢስታንቡል · ዱባይ · ኒው ዴሊ')}
+                      </span>
                     </p>
                     <div className="hidden sm:block shrink-0">
                       <PWAInstallButton lang={lang} />
@@ -1066,8 +1091,8 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
 
                   {/* Stacked Weight-Contrasted Display Headline */}
                   <h1
-                    className="font-display tracking-tight text-white leading-[1.12] max-w-2xl"
-                    style={{ fontSize: 'clamp(2rem, 3.65vw, 3.25rem)', textWrap: 'balance' }}
+                    className="font-display tracking-tight text-white leading-[1.14] max-w-2xl"
+                    style={{ fontSize: 'clamp(1.75rem, 4.2vw, 3.25rem)', textWrap: 'balance' }}
                   >
                     <span className="block font-normal text-white/90">
                       {tr('Connecting', 'Isku-xirka', 'نربط', 'በማገናኘት')}
@@ -1080,7 +1105,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                     </span>
                   </h1>
 
-                  <p className="text-sm sm:text-[15px] text-slate-100/85 leading-relaxed max-w-xl">
+                  <p className="text-[13.5px] sm:text-[15px] text-slate-100/85 leading-relaxed max-w-xl">
                     {tr(
                       'Physician-led dossier triage, certified medical translation, and priority hospital placement across Addis Ababa, Nairobi, Istanbul, and Dubai—with continuous follow-up.',
                       'Qiimeynta faylka ee dhakhaatiirta takhasuska leh, turjumaadda saxda ah ee warqadaha, iyo ballamo degdeg ah oo isbitaallada Addis Ababa, Nayroobi, Istanbuul, iyo Dubai ah.',
@@ -1090,10 +1115,10 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                   </p>
 
                   {/* Primary CTA + Secondary Portal Button */}
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
                     <a
                       href="#referral-request"
-                      className="h-12 px-7 rounded-full bg-[#e0a229] hover:bg-[#cf921d] text-slate-950 text-sm font-bold tracking-tight shadow-lg shadow-slate-950/25 transition-all active:scale-[0.98] inline-flex items-center gap-2.5 whitespace-nowrap"
+                      className="w-full sm:w-auto h-12 px-6 sm:px-7 rounded-full bg-[#e0a229] hover:bg-[#cf921d] text-slate-950 text-sm font-bold tracking-tight shadow-lg shadow-slate-950/25 transition-all active:scale-[0.98] inline-flex items-center justify-center gap-2.5 whitespace-nowrap"
                     >
                       <span>{tr('Request Medical Referral', 'Codso Qiimeyn & Gudbin', 'طلب استشارة أو إحالة طبية', 'የህክምና ሪፈራል ይጠይቁ')}</span>
                       <ArrowRight size={16} className={isRTL ? 'rotate-180' : ''} />
@@ -1101,7 +1126,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                     <button
                       type="button"
                       onClick={onLogin}
-                      className="h-12 px-5 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-white text-sm font-semibold backdrop-blur-xs transition-colors inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                      className="w-full sm:w-auto h-11 sm:h-12 px-5 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-white text-sm font-semibold backdrop-blur-xs transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
                     >
                       <span>{tr('Staff & Clinician Portal', 'Xafiiska Shaqaalaha', 'بوابة الأطباء والكادر', 'የሐኪሞች መግቢያ')}</span>
                     </button>
@@ -1110,7 +1135,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                   {/* Compact Inline Referral Status Lookup */}
                   <form
                     onSubmit={handleHeroLookup}
-                    className="max-w-lg pt-1 flex flex-col sm:flex-row gap-2"
+                    className="w-full max-w-lg pt-1 flex flex-col sm:flex-row gap-2"
                   >
                     <div className="relative flex-1">
                       <Search
@@ -1134,7 +1159,7 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
                     </div>
                     <button
                       type="submit"
-                      className="h-11 px-5 rounded-xl bg-slate-950/75 hover:bg-slate-950 border border-white/20 text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      className="w-full sm:w-auto h-11 px-5 rounded-xl bg-slate-950/75 hover:bg-slate-950 border border-white/20 text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                     >
                       {tr('Track Referral', 'Hubi Kiiska', 'متابعة الملف', 'ሁኔታውን ይዩ')}
                     </button>
@@ -2533,29 +2558,11 @@ export const Landing: React.FC<LandingProps> = ({ onLogin }) => {
               </div>
             </div>
 
-            {/* Bottom Institutional Copyright & Direct Portal Actions */}
-            <div className="pt-7 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+            {/* Bottom Institutional Copyright */}
+            <div className="pt-7 flex items-center justify-center text-center text-xs text-slate-500 dark:text-slate-400">
               <p>
-                © {new Date().getFullYear()} {brandName}. {tr('All rights reserved.', 'Dhammaan xuquuqdu way dhowran tahay.', 'جميع الحقوق محفوظة.', 'መብቱ በህግ የተጠበቀ ነው።')}
+                © {currentYear} MAM Medical Consultancy. {tr('All rights reserved.', 'Dhammaan xuquuqdu way dhowran tahay.', 'جميع الحقوق محفوظة.', 'መብቱ በህግ የተጠበቀ ነው።')}
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 font-medium">
-                <button
-                  type="button"
-                  onClick={() => setIsLookupModalOpen(true)}
-                  className="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:underline underline-offset-4 transition-colors cursor-pointer"
-                >
-                  {tr('Track Patient Referral', 'Hubi Kiiska Bukaanka', 'متابعة ملف الإحالة', 'የታካሚ ሪፈራል ይከታተሉ')}
-                </button>
-                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-                <button
-                  type="button"
-                  onClick={onLogin}
-                  className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:underline underline-offset-4 transition-colors cursor-pointer"
-                >
-                  <Lock size={12} style={{ color: accentColor }} />
-                  <span>{tr('Staff & Clinician Portal', 'Xafiiska Shaqaalaha', 'بوابة الأطباء والكادر', 'የሰራተኞች መግቢያ')}</span>
-                </button>
-              </div>
             </div>
           </div>
         </footer>

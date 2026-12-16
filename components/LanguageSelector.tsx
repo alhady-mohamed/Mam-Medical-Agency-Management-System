@@ -91,7 +91,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = 'd
 
   const buttonClasses =
     variant === 'hero'
-      ? `h-10 min-w-[44px] inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold rounded-xl transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer whitespace-nowrap shrink-0 ${
+      ? `h-8 min-w-[40px] inline-flex items-center justify-center gap-1.5 px-2.5 text-xs font-semibold rounded-full transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer whitespace-nowrap shrink-0 ${
           isOpen ? 'bg-white/25 text-white shadow-xs' : 'text-white hover:bg-white/15 active:scale-[0.97]'
         }`
       : variant === 'dock'

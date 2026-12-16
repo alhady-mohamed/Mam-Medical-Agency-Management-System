@@ -1701,16 +1701,15 @@ const LayoutContent = () => {
   const { isAuthenticated, theme, isLandingPageEnabled } = useData();
   const [showLogin, setShowLogin] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
-  const [, startTransition] = useTransition();
 
   const handleOpenLogin = () => {
     window.scrollTo({ top: 0, behavior: 'auto' });
-    startTransition(() => setShowLogin(true));
+    setShowLogin(true);
   };
 
   const handleBackToLanding = () => {
     window.scrollTo({ top: 0, behavior: 'auto' });
-    startTransition(() => setShowLogin(false));
+    setShowLogin(false);
   };
 
   if (!isAuthenticated) {
@@ -1718,12 +1717,15 @@ const LayoutContent = () => {
       <>
         <OfflineStatusBanner lang={theme.language} />
         {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
-        {(!isLandingPageEnabled || showLogin) ? (
+        {isLandingPageEnabled && (
+          <div style={{ display: showLogin ? 'none' : undefined }} aria-hidden={showLogin}>
+            <Suspense fallback={<RouteFallback />}>
+              <Landing onLogin={handleOpenLogin} />
+            </Suspense>
+          </div>
+        )}
+        {(!isLandingPageEnabled || showLogin) && (
           <Login onBack={isLandingPageEnabled ? handleBackToLanding : undefined} />
-        ) : (
-          <Suspense fallback={<RouteFallback />}>
-            <Landing onLogin={handleOpenLogin} />
-          </Suspense>
         )}
       </>
     );

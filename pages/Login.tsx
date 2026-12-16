@@ -100,7 +100,8 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       mobileHeroLead: 'Gal si aad ',
       mobileHeroAccent: 'ula socoto ',
       mobileHeroEnd: 'xaaladaha bukaannada.',
-      mobileFormTitle: 'Login',
+      mobileFormTitle: 'Welcome Back',
+      mobileSubmitBtn: 'Login',
       mobileFormSubtitle: 'Mam Medical Consultancy'
     },
     en: {
@@ -142,7 +143,8 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       mobileHeroLead: 'Log In to ',
       mobileHeroAccent: 'stay on top of ',
       mobileHeroEnd: 'your clinical cases.',
-      mobileFormTitle: 'Login',
+      mobileFormTitle: 'Welcome Back',
+      mobileSubmitBtn: 'Login',
       mobileFormSubtitle: 'Mam Medical Consultancy'
     },
     ar: {
@@ -184,7 +186,8 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       mobileHeroLead: 'سجّل الدخول ',
       mobileHeroAccent: 'لمتابعة ',
       mobileHeroEnd: 'ملفات المرضى.',
-      mobileFormTitle: 'تسجيل الدخول',
+      mobileFormTitle: 'أهلاً بعودتك',
+      mobileSubmitBtn: 'تسجيل الدخول',
       mobileFormSubtitle: 'Mam Medical Consultancy'
     },
     am: {
@@ -226,7 +229,8 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       mobileHeroLead: 'የታካሚ ',
       mobileHeroAccent: 'ጉዳዮችን ',
       mobileHeroEnd: 'ለመከታተል ይግቡ።',
-      mobileFormTitle: 'መግቢያ',
+      mobileFormTitle: 'እንኳን በደህና ተመለሱ',
+      mobileSubmitBtn: 'መግቢያ',
       mobileFormSubtitle: 'Mam Medical Consultancy'
     }
   };
@@ -260,41 +264,97 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
       <div className="flex flex-col min-h-[100dvh] w-full">
         {/* Top System-Themed Hero Banner */}
         <section
-          className="relative overflow-hidden pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-16 sm:pb-20 px-5 sm:px-8 shrink-0"
+          className="relative overflow-hidden pt-[max(0.85rem,env(safe-area-inset-top,0px))] pb-12 sm:pb-14 px-5 sm:px-8 shrink-0"
           style={{
             backgroundColor: primaryColor,
-            backgroundImage: `linear-gradient(135deg, ${primaryColor} 0%, color-mix(in srgb, ${primaryColor} 78%, #0f172a) 58%, color-mix(in srgb, ${primaryColor} 56%, #020617) 100%)`
+            backgroundImage: `linear-gradient(135deg, ${primaryColor} 0%, color-mix(in srgb, ${primaryColor} 80%, #0f172a) 55%, color-mix(in srgb, ${primaryColor} 58%, #020617) 100%)`
           }}
         >
-          {/* Dark Mode atmospheric scrim preserving div:nth-of-type indices */}
+          {/* Dark Mode atmospheric scrim */}
           <span aria-hidden="true" className="hidden dark:block pointer-events-none absolute inset-0 bg-slate-950/60 z-0" />
+
+          {/* Soft Radial Ambient Accent */}
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute -top-12 ${isRTL ? '-left-12' : '-right-12'} w-52 h-52 rounded-full bg-white/10 blur-2xl z-0`}
+          />
 
           {/* Decorative Soft Concentric Rings */}
           <svg
             aria-hidden="true"
             viewBox="0 0 220 220"
-            className={`pointer-events-none absolute z-10 -top-10 ${isRTL ? '-left-10' : '-right-10'} w-56 h-56 text-white/15`}
+            className={`pointer-events-none absolute z-10 -top-12 ${isRTL ? '-left-10' : '-right-10'} w-52 h-52 text-white/12`}
             fill="none"
           >
-            <circle cx="110" cy="110" r="88" stroke="currentColor" strokeWidth="1.5" />
-            <circle cx="110" cy="110" r="56" stroke="currentColor" strokeWidth="1.5" />
+            <circle cx="110" cy="110" r="88" stroke="currentColor" strokeWidth="1.25" />
+            <circle cx="110" cy="110" r="56" stroke="currentColor" strokeWidth="1.25" />
           </svg>
 
-          {/* Subtle Translucent Medical Icons on Bottom Start */}
-          <div aria-hidden="true" className={`pointer-events-none absolute z-10 bottom-10 ${isRTL ? 'right-6' : 'left-6'} flex items-end gap-2 text-white/20`}>
-            <Stethoscope size={38} strokeWidth={1.6} />
-            <HeartPulse size={26} strokeWidth={1.6} className="mb-4" />
+          {/* Top Bar Controls inside Hero */}
+          <div className="relative z-40 flex items-center justify-between gap-3 pb-3 mb-4 sm:mb-5 border-b border-white/15">
+            <div className="flex items-center min-w-0">
+              {onBack ? (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  title={curr.backHome}
+                  aria-label={curr.backHome}
+                  className="min-h-[44px] inline-flex items-center justify-start active:scale-[0.97] hover:opacity-90 transition-all duration-75 touch-manipulation cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 rounded-lg shrink-0"
+                >
+                  <span className="relative mt-[9px] h-[60px] sm:h-[68px] w-[164px] sm:w-[188px] overflow-hidden flex items-center justify-start shrink-0">
+                    <img
+                      src="/assets/BLACK.webp"
+                      alt="Mam Medical Consultancy"
+                      decoding="async"
+                      className="w-[156px] h-[156px] sm:w-[180px] sm:h-[180px] max-w-none shrink-0 object-contain drop-shadow-[0_1px_3px_rgba(2,6,23,0.4)]"
+                    />
+                  </span>
+                </button>
+              ) : (
+                <div className="min-h-[44px] inline-flex items-center justify-start shrink-0">
+                  <span className="relative mt-[9px] h-[60px] sm:h-[68px] w-[164px] sm:w-[188px] overflow-hidden flex items-center justify-start shrink-0">
+                    <img
+                      src="/assets/BLACK.webp"
+                      alt="Mam Medical Consultancy"
+                      decoding="async"
+                      className="w-[156px] h-[156px] sm:w-[180px] sm:h-[180px] max-w-none shrink-0 object-contain drop-shadow-[0_1px_3px_rgba(2,6,23,0.4)]"
+                    />
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="inline-flex items-center p-1 rounded-full bg-white/15 border border-white/25 backdrop-blur-md shadow-xs shrink-0">
+              <LanguageSelector variant="hero" />
+              <span aria-hidden="true" className="w-px h-4 bg-white/20 mx-0.5" />
+              <ThemeDropdown variant="hero" />
+            </div>
           </div>
 
-          {/* Peeking Clinical Preview Card on Bottom End */}
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute z-10 -bottom-2 ${isRTL ? 'left-4 sm:left-10' : 'right-4 sm:right-10'} w-32 sm:w-44 rounded-t-[24px] sm:rounded-t-[26px] border-[4px] border-slate-900/85 bg-white dark:bg-slate-800 shadow-xl overflow-hidden`}
-          >
-            <div className="flex items-center justify-center pt-1.5 pb-1 bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-700">
-              <span className="w-8 h-1.5 rounded-full bg-slate-900/80 dark:bg-slate-600" />
+          {/* Hero Banner Row: Concise Copy + Compact Editorial Banner Thumbnail */}
+          <div className="relative z-20 flex items-center justify-between gap-4 sm:gap-6 max-w-2xl mx-auto">
+            <div className="min-w-0 flex-1 space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/75">
+                {lang === 'so' ? 'Adeegga Caafimaadka' : lang === 'ar' ? 'البوابة الطبية' : lang === 'am' ? 'የህክምና ፖርታል' : 'Clinical Portal'}
+              </p>
+              <h1 className="text-[20px] sm:text-[26px] font-extrabold leading-[1.2] tracking-tight [text-wrap:balance]">
+                <span className="text-white">{curr.mobileHeroLead}</span>
+                <span className="text-white/80">{curr.mobileHeroAccent}</span>
+                <span className="text-white">{curr.mobileHeroEnd}</span>
+              </h1>
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-white/75 pt-0.5">
+                <ShieldCheck size={13} className="text-white/90 shrink-0" />
+                <span className="truncate">
+                  {lang === 'so' ? 'Amni Sare · 24/7 Diyaar ah' : lang === 'ar' ? 'تشفير طبي آمن · ٢٤/٧' : lang === 'am' ? 'የተጠበቀ መግቢያ · 24/7' : 'Encrypted Access · 24/7'}
+                </span>
+              </div>
             </div>
-            <div className="relative h-20 sm:h-28 bg-slate-100 dark:bg-slate-800 overflow-hidden">
+
+            {/* Clean Compact Banner Thumbnail */}
+            <div
+              aria-hidden="true"
+              className="relative w-24 h-28 sm:w-28 sm:h-32 rounded-[22px] overflow-hidden shrink-0 bg-white/10 ring-1 ring-white/30 shadow-[0_14px_30px_-8px_rgba(2,6,23,0.45)]"
+            >
               {!imgFailed ? (
                 <img
                   src={PRIMARY_DOCTOR_IMAGE}
@@ -305,72 +365,44 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                   className="w-full h-full object-cover object-top"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center bg-slate-100 dark:bg-slate-900 text-[var(--color-primary)] dark:text-sky-400">
-                  <Stethoscope size={28} />
+                <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-white/15 text-white">
+                  <HeartPulse size={26} />
                 </div>
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-transparent" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-white/10" />
+              <div className="pointer-events-none absolute inset-0 rounded-[22px] ring-1 ring-inset ring-white/25" />
             </div>
-          </div>
-
-          {/* Top Bar Controls inside Hero */}
-          <div className="relative z-40 flex items-center justify-between gap-3 pb-3.5 mb-5 sm:mb-7 border-b border-white/15">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {onBack && (
-                <button
-                  type="button"
-                  onClick={onBack}
-                  title={curr.backHome}
-                  aria-label={curr.backHome}
-                  className="h-10 min-w-[40px] px-2.5 sm:px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-[0.97] text-white border border-white/25 backdrop-blur-md font-semibold text-xs transition-all cursor-pointer shrink-0"
-                >
-                  <ArrowLeft size={15} className={`${isRTL ? 'rotate-180' : ''}`} />
-                  <span className="hidden sm:inline whitespace-nowrap">{lang === 'so' ? 'Dib u noqo' : lang === 'ar' ? 'رجوع' : lang === 'am' ? 'ተመለስ' : 'Back'}</span>
-                </button>
-              )}
-
-              <div className="inline-flex items-center gap-2.5 text-white min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/25 backdrop-blur-md flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
-                  {institutionLogo ? (
-                    <img src={institutionLogo} alt={institutionName} decoding="async" className="w-full h-full object-cover" />
-                  ) : (
-                    <Stethoscope size={16} className="text-white" />
-                  )}
-                </div>
-                <span className="font-bold text-[13px] sm:text-sm tracking-tight text-white truncate whitespace-nowrap">
-                  {institutionName}
-                </span>
-              </div>
-            </div>
-
-            <div className="inline-flex items-center p-1 rounded-2xl bg-white/15 border border-white/25 backdrop-blur-md shadow-xs shrink-0">
-              <LanguageSelector variant="hero" />
-              <span aria-hidden="true" className="w-px h-5 bg-white/20 mx-0.5" />
-              <ThemeDropdown variant="hero" />
-            </div>
-          </div>
-
-          {/* Bold Two-Tone Hero Copy */}
-          <div className="relative z-20 pe-36 sm:pe-52 max-w-xl pb-2">
-            <h1 className="text-[21px] sm:text-3xl font-extrabold leading-[1.2] tracking-tight">
-              <span className="text-white">{curr.mobileHeroLead}</span>
-              <span className="text-white/75">{curr.mobileHeroAccent}</span>
-              <span className="text-white">{curr.mobileHeroEnd}</span>
-            </h1>
           </div>
         </section>
 
         {/* Overlapping Rounded White / Dark Bottom Sheet */}
         <section className="-mt-8 relative z-30 flex-1 bg-white dark:bg-slate-900 rounded-t-[32px] sm:rounded-t-[36px] shadow-[0_-10px_28px_-12px_rgba(15,23,42,0.16)] flex flex-col">
-          <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-between px-6 sm:px-8 pt-7 sm:pt-9 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]">
+          <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-between px-6 sm:px-8 pt-4 sm:pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]">
             <div>
-              <div className="text-center space-y-1 mb-6">
-                <h2 className="text-2xl sm:text-[28px] font-extrabold text-slate-900 dark:text-white tracking-tight">
+              <div className="text-center pb-5 mb-6 border-b border-slate-100 dark:border-slate-800/80">
+                <span
+                  aria-hidden="true"
+                  className="block w-9 h-1 rounded-full bg-slate-200 dark:bg-slate-700 mx-auto mb-4"
+                />
+                <h2
+                  className={`text-[26px] sm:text-[30px] font-bold leading-[1.15] tracking-[-0.025em] dark:tracking-[-0.015em] text-slate-900 dark:text-white [text-wrap:balance] ${
+                    isRTL ? 'font-arabic' : "font-['Plus_Jakarta_Sans','DM_Sans',sans-serif]"
+                  }`}
+                >
                   {curr.mobileFormTitle}
                 </h2>
-                <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 font-medium">
+                <p
+                  className={`mt-1.5 text-[13px] sm:text-sm font-medium leading-relaxed text-slate-500 dark:text-slate-400 ${
+                    isRTL ? 'font-arabic' : "font-['DM_Sans',sans-serif]"
+                  }`}
+                >
                   {curr.mobileFormSubtitle}
                 </p>
+                <span
+                  aria-hidden="true"
+                  className="block w-8 h-0.5 rounded-full mx-auto mt-3.5 opacity-85"
+                  style={{ backgroundColor: primaryColor }}
+                />
               </div>
 
               {error && (
@@ -468,7 +500,7 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
                       <span>{curr.authenticating}</span>
                     </span>
                   ) : (
-                    <span>{curr.mobileFormTitle}</span>
+                    <span>{curr.mobileSubmitBtn}</span>
                   )}
                 </button>
               </form>
