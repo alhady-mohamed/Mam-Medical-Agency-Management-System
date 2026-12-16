@@ -1082,65 +1082,7 @@ export const INITIAL_AUDIT_LOGS: AuditLog[] = [
   }
 ];
 
-const TODAY_ISO_DATE = new Date().toISOString().split('T')[0];
-
-export const INITIAL_STAFF_ATTENDANCE: StaffAttendanceRecord[] = [
-  {
-    id: 'att-staff-1',
-    staffId: 'doc-1',
-    staffName: 'Dr. Emre Yilmaz',
-    staffRole: 'Cardiology & Cardiac Surgery',
-    department: 'Cardiology',
-    date: TODAY_ISO_DATE,
-    shiftName: 'Morning Clinical Shift',
-    checkInTime: `${TODAY_ISO_DATE}T08:02:00.000Z`,
-    status: 'On Shift',
-    notes: 'Cardiology triage & pre-op board review',
-    source: 'HR Manual Log'
-  },
-  {
-    id: 'att-staff-2',
-    staffId: 'doc-2',
-    userId: 'cmo-1',
-    staffName: 'Prof. Dr. Hodan Duale',
-    staffRole: 'Chief Medical Officer',
-    department: 'Neurology',
-    date: TODAY_ISO_DATE,
-    shiftName: 'Morning Clinical Shift',
-    checkInTime: `${TODAY_ISO_DATE}T07:55:00.000Z`,
-    status: 'On Shift',
-    notes: 'Clinical board supervision & MRI spine triage',
-    source: 'Profile Shift Control'
-  },
-  {
-    id: 'att-staff-3',
-    staffId: 'trn-1',
-    staffName: 'Hamse CabdiQaadir',
-    staffRole: 'Medical Interpreter (Somali/Turkish)',
-    department: 'Medical Translation',
-    date: TODAY_ISO_DATE,
-    shiftName: 'Morning Clinical Shift',
-    checkInTime: `${TODAY_ISO_DATE}T08:15:00.000Z`,
-    checkOutTime: `${TODAY_ISO_DATE}T13:30:00.000Z`,
-    totalMinutes: 315,
-    status: 'Completed',
-    notes: 'Completed live Acibadem Istanbul tele-consult translations',
-    source: 'HR Manual Log'
-  },
-  {
-    id: 'att-staff-4',
-    staffId: 'trn-2',
-    staffName: 'Nasteexo Maxamuud',
-    staffRole: 'Senior Clinical Translator (Somali/English)',
-    department: 'Medical Translation',
-    date: TODAY_ISO_DATE,
-    shiftName: 'Morning Clinical Shift',
-    checkInTime: `${TODAY_ISO_DATE}T08:40:00.000Z`,
-    status: 'Late',
-    notes: 'Arrived 25m after start due to urgent dossier intake',
-    source: 'HR Manual Log'
-  }
-];
+export const INITIAL_STAFF_ATTENDANCE: StaffAttendanceRecord[] = [];
 
 export const INITIAL_CERTIFICATES: Certificate[] = [];
 export const INITIAL_CERTIFICATE_TEMPLATES: CertificateTemplate[] = [];

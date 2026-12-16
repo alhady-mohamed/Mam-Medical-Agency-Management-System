@@ -112,6 +112,10 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create, update, delete: if isSignedIn() && isValidId(recordId);
     }
+    match /employees/{employeeId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isValidId(employeeId);
+    }
     match /instructors/{instructorId} {
       allow read: if isSignedIn();
       allow create, update, delete: if isSignedIn() && isValidId(instructorId);

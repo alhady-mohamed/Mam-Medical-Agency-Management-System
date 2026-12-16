@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useData } from '../services/dataService';
 import { HeaderBannerImage, HeaderBannerWatermarkBg } from '../components/HeaderBannerImage';
@@ -29,11 +29,11 @@ const PIE_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
 
 export const HR = () => {
   const { 
-    instructors, leaveRequests, jobVacancies, staffAttendance, activeUserShift,
+    instructors, systemUsers, doctors, translators, leaveRequests, jobVacancies, staffAttendance, activeUserShift,
     canAccessTab, canPerformAction,
     addLeaveRequest, updateLeaveRequest,
     addJobVacancy, updateJobVacancy,
-    addStaffAttendance, updateStaffAttendance,
+    addStaffAttendance, updateStaffAttendance, deleteStaffAttendance,
     startUserShift, endUserShift,
     addTransaction, addInstructor, updateInstructor, transactions, deletionRequests,
     logAction, theme, t, userProfile, currentUser, addNotification, financeSettings
@@ -571,6 +571,53 @@ export const HR = () => {
       })
       .sort((a, b) => new Date(b.checkInTime || b.date).getTime() - new Date(a.checkInTime || a.date).getTime());
   }, [staffAttendance, attendanceSearchQuery, attendanceStatusFilter, attendanceDateFilter]);
+
+  const [isCleanUnregisteredModalOpen, setIsCleanUnregisteredModalOpen] = useState(false);
+
+  const isRegisteredAttendanceRecord = useCallback((rec: StaffAttendanceRecord): boolean => {
+    const idSet = new Set<string>();
+    const nameSet = new Set<string>();
+
+    (instructors || []).forEach(emp => {
+      if (emp.id) idSet.add(emp.id);
+      const full = `${emp.firstName || ''} ${emp.lastName || ''}`.trim().toLowerCase();
+      const disp = getEmployeeDisplayName(emp).trim().toLowerCase();
+      if (full) nameSet.add(full);
+      if (disp) nameSet.add(disp);
+    });
+    (systemUsers || []).forEach(u => {
+      if (u.id) idSet.add(u.id);
+      const full = (u.fullName || '').trim().toLowerCase();
+      if (full) nameSet.add(full);
+    });
+    (doctors || []).forEach(d => {
+      if (d.id) idSet.add(d.id);
+      const full = `${d.firstName || ''} ${d.lastName || ''}`.trim().toLowerCase();
+      if (full) nameSet.add(full);
+    });
+    (translators || []).forEach(trItem => {
+      if (trItem.id) idSet.add(trItem.id);
+      const full = `${trItem.firstName || ''} ${trItem.lastName || ''}`.trim().toLowerCase();
+      if (full) nameSet.add(full);
+    });
+
+    if (rec.staffId && idSet.has(rec.staffId)) return true;
+    if (rec.userId && idSet.has(rec.userId)) return true;
+    const recName = (rec.staffName || '').trim().toLowerCase();
+    return Boolean(recName && nameSet.has(recName));
+  }, [instructors, systemUsers, doctors, translators]);
+
+  const unregisteredAttendanceRecords = useMemo(
+    () => (staffAttendance || []).filter(rec => !isRegisteredAttendanceRecord(rec)),
+    [staffAttendance, isRegisteredAttendanceRecord]
+  );
+
+  const handleConfirmCleanUnregistered = () => {
+    unregisteredAttendanceRecords.forEach(rec => {
+      deleteStaffAttendance(rec.id);
+    });
+    setIsCleanUnregisteredModalOpen(false);
+  };
 
   const attendanceStats = useMemo(() => {
     const today = new Date().toISOString().split('T')[0];
@@ -3049,7 +3096,25 @@ export const HR = () => {
                   </select>
                </div>
 
-               <div className="flex items-center gap-2 shrink-0">
+               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {canWriteCurrent && unregisteredAttendanceRecords.length > 0 && (
+                     <button
+                        type="button"
+                        onClick={() => setIsCleanUnregisteredModalOpen(true)}
+                        className="h-10 px-3 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer whitespace-nowrap"
+                        title={tr('Remove attendance entries whose staff/user record is no longer registered', 'Ka saar diiwaannada aan ku jirin shaqaalaha ama isticmaalayaasha diiwaangashan', 'إزالة سجلات الحضور غير المرتبطة بموظف مسجل', 'ያልተመዘገቡ የመገኘት መዝገቦችን አጽዳ')}
+                     >
+                        <Trash2 size={14} />
+                        <span>
+                           {tr(
+                              `Clean Unregistered (${unregisteredAttendanceRecords.length})`,
+                              `Nadiifi Aan Diiwaangashanayn (${unregisteredAttendanceRecords.length})`,
+                              `تنظيف غير المسجلين (${unregisteredAttendanceRecords.length})`,
+                              `ያልተመዘገቡ አጽዳ (${unregisteredAttendanceRecords.length})`
+                           )}
+                        </span>
+                     </button>
+                  )}
                   {canExportCurrent && (
                      <>
                         <button
@@ -3120,7 +3185,14 @@ export const HR = () => {
                                              {(rec.staffName || 'S').split(/\s+/).map(p => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()}
                                           </div>
                                           <div className="min-w-0">
-                                             <p className="font-bold text-slate-900 dark:text-white truncate">{rec.staffName}</p>
+                                             <div className="flex items-center gap-1.5 flex-wrap">
+                                                <p className="font-bold text-slate-900 dark:text-white truncate">{rec.staffName}</p>
+                                                {!isRegisteredAttendanceRecord(rec) && (
+                                                   <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
+                                                      {tr('Not in Registry', 'Kuma jiro Diiwaanka', 'غير مسجل', 'ያልተመዘገበ')}
+                                                   </span>
+                                                )}
+                                             </div>
                                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                                                 {rec.staffRole || tr('Clinical Staff', 'Shaqaale Caafimaad', 'كادر طبي', 'ሰራተኛ')}
                                              </p>
@@ -6329,6 +6401,40 @@ export const HR = () => {
                </Button>
             </div>
          </form>
+      </Modal>
+
+      <Modal
+         isOpen={isCleanUnregisteredModalOpen}
+         onClose={() => setIsCleanUnregisteredModalOpen(false)}
+         title={tr('Remove Unregistered Attendance Logs', 'Ka Saar Diiwaannada Aan Diiwaangashanayn', 'إزالة سجلات الحضور غير المسجلة', 'ያልተመዘገቡ የመገኘት መዝገቦችን አስወግድ')}
+         size="sm"
+      >
+         <div className="space-y-4">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+               {tr(
+                  `${unregisteredAttendanceRecords.length} attendance record(s) belong to accounts not found in your registered HR Employees, System Users, Doctors, or Translators. Remove them from Attendance?`,
+                  `${unregisteredAttendanceRecords.length} diiwaan joogitaan ah ayaan ku jirin liiska Shaqaalaha HR, System Users, Dhakhaatiirta, ama Turjubaannada kuu diiwaangashan. Ma ka saartaa Attendance-ka?`,
+                  `${unregisteredAttendanceRecords.length} سجل حضور لا يرتبط بأي موظف أو مستخدم مسجل حالياً. هل تريد إزالتها؟`,
+                  `${unregisteredAttendanceRecords.length} የመገኘት መዝገብ በተመዘገቡ ሰራተኞች ውስጥ አልተገኘም። ይሰረዙ?`
+               )}
+            </p>
+            <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-700/70 bg-slate-50 dark:bg-slate-900/60">
+               {unregisteredAttendanceRecords.map(rec => (
+                  <div key={rec.id} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                     <span className="font-bold text-slate-800 dark:text-slate-200 truncate">{rec.staffName}</span>
+                     <span className="font-mono text-[11px] text-slate-500 shrink-0">{rec.date}</span>
+                  </div>
+               ))}
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+               <Button type="button" variant="ghost" onClick={() => setIsCleanUnregisteredModalOpen(false)}>
+                  {tr('Cancel', 'Jooji', 'إلغاء', 'ሰርዝ')}
+               </Button>
+               <Button type="button" onClick={handleConfirmCleanUnregistered} className="bg-rose-600 hover:bg-rose-700 text-white font-bold">
+                  {tr('Remove Unregistered', 'Ka Saar Dhammaan', 'إزالة الكل', 'ሁሉንም አስወግድ')}
+               </Button>
+            </div>
+         </div>
       </Modal>
 
       <DeletionAuditModal

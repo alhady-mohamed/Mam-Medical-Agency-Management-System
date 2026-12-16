@@ -109,9 +109,9 @@
       },
       "required": ["staffId", "staffName", "date", "checkInTime", "status"]
     },
-    "instructor": {
+    "employee": {
       "title": "HR Employee & Staff Member",
-      "description": "HR personnel directory record including role, compensation, legal credentials, and uploaded documents",
+      "description": "HR personnel directory record including role, department, compensation, legal credentials, and uploaded documents",
       "type": "object",
       "properties": {
         "title": { "type": "string", "maxLength": 40 },
@@ -120,14 +120,21 @@
         "lastName": { "type": "string", "maxLength": 100 },
         "email": { "type": "string", "maxLength": 150 },
         "subject": { "type": "string", "maxLength": 150 },
+        "faculty": { "type": "string", "maxLength": 150 },
+        "program": { "type": "string", "maxLength": 150 },
         "phone": { "type": "string", "maxLength": 60 },
         "status": { "type": "string", "enum": ["Active", "On Leave", "Terminated"] },
         "salary": { "type": "number" },
         "joinDate": { "type": "string", "maxLength": 30 },
+        "avatarUrl": { "type": "string" },
         "nationalIdOrPassport": { "type": "string", "maxLength": 100 },
         "licenseNumber": { "type": "string", "maxLength": 100 },
+        "issuingAuthority": { "type": "string", "maxLength": 150 },
+        "licenseIssueDate": { "type": "string", "maxLength": 30 },
+        "licenseExpiryDate": { "type": "string", "maxLength": 30 },
         "workAuthorizationStatus": { "type": "string", "enum": ["Verified", "Pending Verification", "Expired", "Exempt"] },
         "contractType": { "type": "string", "maxLength": 80 },
+        "complianceNotes": { "type": "string", "maxLength": 2000 },
         "documents": { "type": "array", "description": "Uploaded legal and compliance employee documents" }
       },
       "required": ["firstName", "lastName", "email", "status"]
@@ -175,7 +182,7 @@
     "leaveRequests": { "schema": "any", "description": "Leave requests" },
     "jobVacancies": { "schema": "any", "description": "Job vacancies" },
     "staffAttendance": { "schema": { "$ref": "#/entities/staffAttendance" }, "description": "Stores employee attendance logs and active shift sessions" },
-    "instructors": { "schema": { "$ref": "#/entities/instructor" }, "description": "Stores HR personnel directory, compensation, and compliance documents" },
+    "employees": { "schema": { "$ref": "#/entities/employee" }, "description": "Stores HR personnel directory, compensation, credentials, and compliance documents" },
     "notes": { "schema": { "$ref": "#/entities/userNote" }, "description": "Stores user notes, reminders, follow-ups, and checklists" },
     "financeSettings": { "schema": "any", "description": "Finance settings" },
     "settings": { "schema": "any", "description": "System settings" }

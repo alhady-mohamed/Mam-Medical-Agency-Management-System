@@ -66,7 +66,7 @@ export interface Notification {
 
 export interface DeletionRequest {
   id: string;
-  entityType: 'Patient' | 'PatientCaseGroup' | 'PatientAttachment' | 'Doctor' | 'Translator' | 'Hospital' | 'Appointment' | 'DiagnosticReport' | 'Student' | 'Instructor' | 'Finance' | 'Course' | 'Class' | 'Room' | 'Shift' | 'Exam' | 'Attendance' | 'StaffAttendance' | 'ExamResult' | 'Faculty' | 'LeaveRequest' | 'JobVacancy' | 'Certificate' | 'SystemUser' | 'RoleDefinition' | 'BehaviorRecord';
+  entityType: 'Patient' | 'PatientCaseGroup' | 'PatientAttachment' | 'Doctor' | 'Translator' | 'Hospital' | 'Appointment' | 'DiagnosticReport' | 'Student' | 'Instructor' | 'Employee' | 'Finance' | 'Course' | 'Class' | 'Room' | 'Shift' | 'Exam' | 'Attendance' | 'StaffAttendance' | 'ExamResult' | 'Faculty' | 'LeaveRequest' | 'JobVacancy' | 'Certificate' | 'SystemUser' | 'RoleDefinition' | 'BehaviorRecord';
   entityName: string;
   entityId: string;
   parentEntityId?: string;

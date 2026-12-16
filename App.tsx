@@ -36,7 +36,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Notes } from './pages/Notes';
 import { Patients } from './pages/Patients';
 import { Appointments } from './pages/Appointments';
-import { DoctorsTranslators } from './pages/DoctorsTranslators';
+import { DoctorsTranslators } from './pages/Translators';
 import { Hospitals } from './pages/Hospitals';
 import { Finance } from './pages/Finance';
 import { Settings } from './pages/Settings';

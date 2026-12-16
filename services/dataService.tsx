@@ -1,13 +1,16 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef, useMemo } from 'react';
 
-import { collection, doc, getDoc, setDoc, deleteDoc, onSnapshot, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { enqueuePatientAction } from './offlineSyncService';
 import { deleteLocalAttachmentBlob } from './patientFileStorage';
 
 const LOCAL_CACHE_PREFIX = 'edubahsane_cache_';
 const LOCAL_SEEDED_PREFIX = 'edubahsane_seeded_';
+const LOCAL_MIGRATED_PREFIX = 'edubahsane_migrated_';
+
+const legacyMigrationPromises: Record<string, Promise<void>> = {};
 
 let seededCollectionsPromise: Promise<Record<string, boolean>> | null = null;
 const seededCollectionsCache: Record<string, boolean> = {};
@@ -121,14 +124,110 @@ function sanitizeForFirestore<T>(value: T): T {
   return value;
 }
 
+function migrateLocalCollectionCache(fromCollection: string, toCollection: string): void {
+  if (typeof window === 'undefined' || !fromCollection || !toCollection) return;
+  try {
+    const existingTarget = readExistingLocalCacheArray(toCollection);
+    const legacyData = readExistingLocalCacheArray(fromCollection);
+    if (existingTarget === null && legacyData !== null) {
+      setCachedData(toCollection, legacyData);
+    }
+    if (!isLocallyMarkedSeeded(toCollection) && isLocallyMarkedSeeded(fromCollection)) {
+      markLocallySeeded(toCollection);
+    }
+  } catch {}
+}
+
+async function ensureLegacyCollectionMigrated(fromCollection: string, toCollection: string): Promise<void> {
+  if (!fromCollection || !toCollection) return;
+  const migrationKey = `${toCollection}_from_${fromCollection}`;
+  const localFlagKey = `${LOCAL_MIGRATED_PREFIX}${migrationKey}_v1`;
+
+  if (typeof window !== 'undefined') {
+    try {
+      if (localStorage.getItem(localFlagKey) === '1') {
+        return;
+      }
+    } catch {}
+  }
+
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return;
+  }
+
+  if (!legacyMigrationPromises[migrationKey]) {
+    legacyMigrationPromises[migrationKey] = (async () => {
+      try {
+        const migDocRef = doc(db, 'settings', 'migrations');
+        const migSnap = await getDoc(migDocRef);
+        if (migSnap.exists() && migSnap.data()?.[migrationKey] === true) {
+          if (typeof window !== 'undefined') {
+            try { localStorage.setItem(localFlagKey, '1'); } catch {}
+          }
+          markLocallySeeded(toCollection);
+          seededCollectionsCache[toCollection] = true;
+          return;
+        }
+
+        const [oldSnap, newSnap, serverSeededMap] = await Promise.all([
+          getDocs(collection(db, fromCollection)),
+          getDocs(collection(db, toCollection)),
+          getServerSeededCollections(),
+        ]);
+
+        const existingIds = new Set(newSnap.docs.map(d => d.id));
+        const docsToCopy = oldSnap.docs.filter(d => !existingIds.has(d.id));
+
+        for (let i = 0; i < docsToCopy.length; i += 400) {
+          const chunk = docsToCopy.slice(i, i + 400);
+          const batch = writeBatch(db);
+          chunk.forEach(d => {
+            batch.set(doc(db, toCollection, d.id), sanitizeForFirestore({ ...d.data(), id: d.id }));
+          });
+          await batch.commit();
+        }
+
+        if (!oldSnap.empty || !newSnap.empty || serverSeededMap[fromCollection]) {
+          markServerCollectionSeeded(toCollection);
+        }
+
+        await setDoc(
+          migDocRef,
+          {
+            [migrationKey]: true,
+            [`${migrationKey}_at`]: new Date().toISOString(),
+            [`${migrationKey}_count`]: docsToCopy.length,
+          },
+          { merge: true }
+        );
+
+        if (typeof window !== 'undefined') {
+          try { localStorage.setItem(localFlagKey, '1'); } catch {}
+        }
+      } catch (err) {
+        console.warn(`Migration notice (${fromCollection} -> ${toCollection}):`, err);
+        delete legacyMigrationPromises[migrationKey];
+      }
+    })();
+  }
+
+  await legacyMigrationPromises[migrationKey];
+}
+
 function useFirestoreSync<T extends { id?: string }>(
   collectionName: string, 
   initialData: T[] = [],
   priority: boolean = false,
-  localOnly: boolean = false
+  localOnly: boolean = false,
+  legacyCollectionName?: string
 ) {
-  // Read immediately from local storage cache: 0ms startup without database lag!
-  const [data, setData] = useState<T[]>(() => getCachedData(collectionName, initialData));
+  // Read immediately from local storage cache (migrating any legacy local cache synchronously): 0ms startup!
+  const [data, setData] = useState<T[]>(() => {
+    if (legacyCollectionName) {
+      migrateLocalCollectionCache(legacyCollectionName, collectionName);
+    }
+    return getCachedData(collectionName, initialData);
+  });
   const [isLoaded, setIsLoaded] = useState(localOnly);
   const seededRef = useRef(isLocallyMarkedSeeded(collectionName));
   const seedingInFlightRef = useRef(false);
@@ -145,7 +244,15 @@ function useFirestoreSync<T extends { id?: string }>(
     let unsubscribe: (() => void) | undefined;
     let timerId: any;
 
-    const startSync = () => {
+    const startSync = async () => {
+      if (legacyCollectionName) {
+        await ensureLegacyCollectionMigrated(legacyCollectionName, collectionName);
+        if (cancelled) return;
+        if (isLocallyMarkedSeeded(collectionName) || seededCollectionsCache[collectionName]) {
+          seededRef.current = true;
+        }
+      }
+
       const colRef = collection(db, collectionName);
 
       unsubscribe = onSnapshot(colRef, async (snapshot) => {
@@ -260,7 +367,7 @@ function useFirestoreSync<T extends { id?: string }>(
       if (timerId) clearTimeout(timerId);
       if (unsubscribe) unsubscribe();
     };
-  }, [collectionName, priority, localOnly]);
+  }, [collectionName, priority, localOnly, legacyCollectionName]);
 
   const add = (item: T) => {
     if ((item as any)?.id) {
@@ -4722,7 +4829,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const { data: diagnosticReports, add: adddiagnosticReportsDb, update: updatediagnosticReportsDb, remove: removediagnosticReportsDb, isLoaded: diagnosticsLoaded } = useFirestoreSync<DiagnosticReport>('diagnosticReports', INITIAL_DIAGNOSTIC_REPORTS, true);
 
   const { data: students, add: addstudentsDb, update: updatestudentsDb, remove: removestudentsDb, setData: setStudents, isLoaded: studentsLoaded } = useFirestoreSync<Student>('students', INITIAL_STUDENTS, false, true);
-  const { data: instructors, add: addinstructorsDb, update: updateinstructorsDb, remove: removeinstructorsDb, setData: setInstructors, isLoaded: instructorsLoaded } = useFirestoreSync<Instructor>('instructors', INITIAL_INSTRUCTORS, true);
+  const { data: instructors, add: addinstructorsDb, update: updateinstructorsDb, remove: removeinstructorsDb, setData: setInstructors, isLoaded: instructorsLoaded } = useFirestoreSync<Instructor>('employees', INITIAL_INSTRUCTORS, true, false, 'instructors');
   const { data: courses, add: addcoursesDb, update: updatecoursesDb, remove: removecoursesDb, setData: setCourses, isLoaded: coursesLoaded } = useFirestoreSync<Course>('courses', INITIAL_COURSES, false, true);
   const { data: exams, add: addexamsDb, update: updateexamsDb, remove: removeexamsDb, setData: setExams } = useFirestoreSync<Exam>('exams', INITIAL_EXAMS, false, true);
   const { data: examResults, add: addexamResultsDb, update: updateexamResultsDb, remove: removeexamResultsDb, setData: setExamResults } = useFirestoreSync<ExamResult>('examResults', INITIAL_EXAM_RESULTS, false, true);
@@ -4842,6 +4949,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       { name: 'Turjubaannada', loaded: translatorsLoaded },
       { name: 'Ballamaha', loaded: appointmentsLoaded },
       { name: 'Baadhitaanada', loaded: diagnosticsLoaded },
+      { name: 'Shaqaalaha HR', loaded: instructorsLoaded },
       { name: 'Isticmaaleyaasha', loaded: systemUsersLoaded },
       { name: 'Habeynta Xarunta', loaded: universityLoaded },
       { name: 'Habeynta Nidaamka', loaded: systemPrefsLoaded },
@@ -4864,7 +4972,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setDbSyncStage('Dhammaan Nidaamyada Caafimaadka Waa Diyaar · Medi-Bridge Active');
       setIsDatabaseReady(true);
     }
-  }, [patientsLoaded, doctorsLoaded, hospitalsLoaded, translatorsLoaded, appointmentsLoaded, diagnosticsLoaded, systemUsersLoaded, universityLoaded, systemPrefsLoaded]);
+  }, [patientsLoaded, doctorsLoaded, hospitalsLoaded, translatorsLoaded, appointmentsLoaded, diagnosticsLoaded, instructorsLoaded, systemUsersLoaded, universityLoaded, systemPrefsLoaded]);
 
   // If slow internet detected, update status, and guarantee fallback if offline
   useEffect(() => {
@@ -4898,7 +5006,87 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const { data: leaveRequests, add: addleaveRequestsDb, update: updateleaveRequestsDb, remove: removeleaveRequestsDb, setData: setLeaveRequests } = useFirestoreSync<any>('leaveRequests', INITIAL_LEAVE_REQUESTS);
 
   const { data: jobVacancies, add: addjobVacanciesDb, update: updatejobVacanciesDb, remove: removejobVacanciesDb, setData: setJobVacancies } = useFirestoreSync<any>('jobVacancies', INITIAL_JOB_VACANCIES);
-  const { data: staffAttendance, add: addstaffAttendanceDb, update: updatestaffAttendanceDb, remove: removestaffAttendanceDb } = useFirestoreSync<StaffAttendanceRecord>('staffAttendance', INITIAL_STAFF_ATTENDANCE, true);
+  const { data: rawStaffAttendance, add: addstaffAttendanceDb, update: updatestaffAttendanceDb, remove: removestaffAttendanceDb, isLoaded: staffAttendanceLoaded } = useFirestoreSync<StaffAttendanceRecord>('staffAttendance', INITIAL_STAFF_ATTENDANCE, true);
+  const purgedLegacyAttendanceRef = useRef<Set<string>>(new Set());
+
+  const registeredStaffKeys = useMemo(() => {
+    const idSet = new Set<string>();
+    const nameSet = new Set<string>();
+
+    (instructors || []).forEach(emp => {
+      if (emp.id) idSet.add(emp.id);
+      const full = `${emp.firstName || ''} ${emp.lastName || ''}`.trim().toLowerCase();
+      const disp = [emp.title, emp.firstName, emp.middleName, emp.lastName].filter(Boolean).join(' ').trim().toLowerCase();
+      if (full) nameSet.add(full);
+      if (disp) nameSet.add(disp);
+    });
+    (systemUsers || []).forEach((u: any) => {
+      if (u.id) idSet.add(u.id);
+      const full = (u.fullName || '').trim().toLowerCase();
+      if (full) nameSet.add(full);
+    });
+    (doctors || []).forEach(d => {
+      if (d.id) idSet.add(d.id);
+      const full = `${d.firstName || ''} ${d.lastName || ''}`.trim().toLowerCase();
+      const disp = [d.title, d.firstName, d.lastName].filter(Boolean).join(' ').trim().toLowerCase();
+      if (full) nameSet.add(full);
+      if (disp) nameSet.add(disp);
+    });
+    (translators || []).forEach(trItem => {
+      if (trItem.id) idSet.add(trItem.id);
+      const full = `${trItem.firstName || ''} ${trItem.lastName || ''}`.trim().toLowerCase();
+      const disp = [trItem.title, trItem.firstName, trItem.lastName].filter(Boolean).join(' ').trim().toLowerCase();
+      if (full) nameSet.add(full);
+      if (disp) nameSet.add(disp);
+    });
+
+    return { idSet, nameSet };
+  }, [instructors, systemUsers, doctors, translators]);
+
+  const isRecordInRegistry = useCallback((r: StaffAttendanceRecord): boolean => {
+    if (r.staffId && registeredStaffKeys.idSet.has(r.staffId)) return true;
+    if (r.userId && registeredStaffKeys.idSet.has(r.userId)) return true;
+    const rName = (r.staffName || '').trim().toLowerCase();
+    return Boolean(rName && registeredStaffKeys.nameSet.has(rName));
+  }, [registeredStaffKeys]);
+
+  const allStaffRegistriesLoaded = Boolean(
+    instructorsLoaded &&
+    systemUsersLoaded &&
+    doctorsLoaded &&
+    translatorsLoaded &&
+    (instructors.length > 0 || systemUsers.length > 0 || doctors.length > 0 || translators.length > 0)
+  );
+
+  const staffAttendance = useMemo(() => {
+    const legacyIds = new Set(['att-staff-1', 'att-staff-2', 'att-staff-3', 'att-staff-4']);
+    return rawStaffAttendance.filter(r => {
+      if (legacyIds.has(r.id)) return false;
+      if (registeredStaffKeys.idSet.size > 0 || registeredStaffKeys.nameSet.size > 0) {
+        return isRecordInRegistry(r);
+      }
+      return false;
+    });
+  }, [rawStaffAttendance, registeredStaffKeys, isRecordInRegistry]);
+
+  useEffect(() => {
+    const legacyIds = new Set(['att-staff-1', 'att-staff-2', 'att-staff-3', 'att-staff-4']);
+    const cached = readExistingLocalCacheArray<StaffAttendanceRecord>('staffAttendance');
+    if (cached && cached.some(r => legacyIds.has(r.id) || (allStaffRegistriesLoaded && !isRecordInRegistry(r)))) {
+      setCachedData(
+        'staffAttendance',
+        cached.filter(r => !legacyIds.has(r.id) && (!allStaffRegistriesLoaded || isRecordInRegistry(r)))
+      );
+    }
+    if (!staffAttendanceLoaded) return;
+    rawStaffAttendance.forEach(r => {
+      const isOrphan = allStaffRegistriesLoaded && !isRecordInRegistry(r);
+      if ((legacyIds.has(r.id) || isOrphan) && !purgedLegacyAttendanceRef.current.has(r.id)) {
+        purgedLegacyAttendanceRef.current.add(r.id);
+        removestaffAttendanceDb(r.id);
+      }
+    });
+  }, [staffAttendanceLoaded, rawStaffAttendance, allStaffRegistriesLoaded, isRecordInRegistry]);
   const { data: deletionRequests, add: adddeletionRequestsDb, update: updatedeletionRequestsDb, remove: removedeletionRequestsDb, setData: setDeletionRequests } = useFirestoreSync<any>('deletionRequests', [], true);
   const { data: certificates, add: addCertificateDb, update: updateCertificateDb, remove: removeCertificateDb, setData: setCertificates } = useFirestoreSync<Certificate>('certificates', INITIAL_CERTIFICATES, false, true);
   const { data: certificateTemplates, add: addCertificateTemplateDb, update: updateCertificateTemplateDb, remove: removeCertificateTemplateDb, setData: setCertificateTemplates } = useFirestoreSync<CertificateTemplate>('certificateTemplates', INITIAL_CERTIFICATE_TEMPLATES, false, true);
@@ -5665,9 +5853,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const updateStudent = (s: Student) => { updatestudentsDb(s); logAction('UPDATE', 'Student', `Updated ${s.firstName}`, 'Students -> Registry'); };
   const deleteStudent = (id: string) => { removestudentsDb(id); logAction('DELETE', 'Student', `Removed ID: ${id}`, 'Students -> Registry'); };
   
-  const addInstructor = (i: Instructor) => { addinstructorsDb(i); logAction('CREATE', 'Instructor', `Added ${i.firstName}`, 'Instructors -> Registry'); };
-  const updateInstructor = (i: Instructor) => { updateinstructorsDb(i); logAction('UPDATE', 'Instructor', `Updated ${i.firstName}`, 'Instructors -> Registry'); };
-  const deleteInstructor = (id: string) => { removeinstructorsDb(id); logAction('DELETE', 'Instructor', `Removed ID: ${id}`, 'Instructors -> Registry'); };
+  const addInstructor = (i: Instructor) => { addinstructorsDb(i); logAction('CREATE', 'Employee', `Added ${i.firstName} ${i.lastName}`, 'HR -> Employees'); };
+  const updateInstructor = (i: Instructor) => { updateinstructorsDb(i); logAction('UPDATE', 'Employee', `Updated ${i.firstName} ${i.lastName}`, 'HR -> Employees'); };
+  const deleteInstructor = (id: string) => { removeinstructorsDb(id); logAction('DELETE', 'Employee', `Removed ID: ${id}`, 'HR -> Employees'); };
   
   const addCourse = (c: Course) => { addcoursesDb(c); logAction('CREATE', 'Course', `Added ${c.code}`, 'Courses -> Catalog'); };
   const updateCourse = (c: Course) => { updatecoursesDb(c); logAction('UPDATE', 'Course', `Updated ${c.code}`, 'Courses -> Catalog'); };
@@ -5823,7 +6011,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (req.entityType === 'Appointment') deleteAppointment(req.entityId);
     if (req.entityType === 'DiagnosticReport') deleteDiagnosticReport(req.entityId);
     if (req.entityType === 'Student') deleteStudent(req.entityId);
-    if (req.entityType === 'Instructor') deleteInstructor(req.entityId);
+    if (req.entityType === 'Instructor' || req.entityType === 'Employee') deleteInstructor(req.entityId);
     if (req.entityType === 'Finance') deleteTransaction(req.entityId);
     if (req.entityType === 'LeaveRequest') deleteLeaveRequest(req.entityId);
     if (req.entityType === 'JobVacancy') deleteJobVacancy(req.entityId);
@@ -5935,9 +6123,13 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const normalizedEmail = (userProfile?.email || currentUser?.email || '').trim().toLowerCase();
     const normalizedName = (userProfile?.name || currentUser?.fullName || '').trim().toLowerCase();
     const matchedStaff = instructors.find(
-      inst =>
-        (normalizedEmail && (inst.email || '').trim().toLowerCase() === normalizedEmail) ||
-        normalizedName.includes(`${inst.firstName} ${inst.lastName}`.trim().toLowerCase())
+      inst => {
+        const instFull = `${inst.firstName || ''} ${inst.lastName || ''}`.trim().toLowerCase();
+        return (
+          (normalizedEmail && (inst.email || '').trim().toLowerCase() === normalizedEmail) ||
+          (instFull.length > 0 && normalizedName.includes(instFull))
+        );
+      }
     );
 
     const newShift: StaffAttendanceRecord = {
