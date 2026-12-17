@@ -41,16 +41,32 @@ export const Login: React.FC<LoginProps> = ({ onBack }) => {
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const [isDesktopView, setIsDesktopView] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : false
   );
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mql = window.matchMedia('(min-width: 1024px)');
     const handleChange = (e: MediaQueryListEvent) => setIsDesktopView(e.matches);
     setIsDesktopView(mql.matches);
-    mql.addEventListener('change', handleChange);
-    return () => mql.removeEventListener('change', handleChange);
+    try {
+      mql.addEventListener('change', handleChange);
+    } catch {
+      try {
+        mql.addListener(handleChange);
+      } catch {}
+    }
+    return () => {
+      try {
+        mql.removeEventListener('change', handleChange);
+      } catch {
+        try {
+          mql.removeListener(handleChange);
+        } catch {}
+      }
+    };
   }, []);
 
   const institutionName = getUniversityDisplayName(universityInfo, theme.language) || 'Mam Medical Consultancy';

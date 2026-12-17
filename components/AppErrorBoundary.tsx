@@ -15,6 +15,21 @@ function isChunkLoadError(error: unknown): boolean {
 
 async function clearPwaCachesAndReload() {
   try {
+    [
+      'audit_logs',
+      'role_definitions',
+      'system_users',
+      'notifications',
+      'deletion_requests',
+      'university_transactions',
+      'accounting_periods',
+      'leave_requests',
+      'job_vacancies',
+    ].forEach(key => {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {}
+    });
     if ('caches' in window) {
       const keys = await caches.keys();
       await Promise.all(keys.map(key => caches.delete(key)));
@@ -98,6 +113,12 @@ export class AppErrorBoundary extends React.Component<
             <RefreshCw size={16} />
             <span>Dib u fur App-ka / Reload App</span>
           </button>
+
+          {this.state.errorMessage && (
+            <p className="text-[11px] font-mono text-slate-400 dark:text-slate-500 break-words pt-1">
+              {this.state.errorMessage}
+            </p>
+          )}
         </div>
       </div>
     );

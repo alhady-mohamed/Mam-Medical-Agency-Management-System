@@ -10,6 +10,60 @@ const LOCAL_CACHE_PREFIX = 'edubahsane_cache_';
 const LOCAL_SEEDED_PREFIX = 'edubahsane_seeded_';
 const LOCAL_MIGRATED_PREFIX = 'edubahsane_migrated_';
 
+const LEGACY_DUPLICATE_STORAGE_KEYS = [
+  'audit_logs',
+  'role_definitions',
+  'system_users',
+  'notifications',
+  'deletion_requests',
+  'university_transactions',
+  'accounting_periods',
+  'leave_requests',
+  'job_vacancies',
+];
+
+function safeStorageGet(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key: string, value: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Ignore QuotaExceededError / SecurityError on mobile Safari/PWA
+  }
+}
+
+function safeStorageRemove(key: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {}
+}
+
+function safeRandomUUID(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      bytes[6] = (bytes[6] & 0x0f) | 0x40;
+      bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+      return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    }
+  } catch {}
+  return `id_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+}
+
 const legacyMigrationPromises: Record<string, Promise<void>> = {};
 
 let seededCollectionsPromise: Promise<Record<string, boolean>> | null = null;
@@ -4720,7 +4774,7 @@ export const getDeviceMacAddress = (seed?: string): string => {
   }
 
   if (typeof window === 'undefined') return 'F4:D4:88:5A:19:2C';
-  const cached = localStorage.getItem('system_device_mac_address');
+  const cached = safeStorageGet('system_device_mac_address');
   if (cached && /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/.test(cached)) {
     return cached.toUpperCase();
   }
@@ -4737,7 +4791,7 @@ export const getDeviceMacAddress = (seed?: string): string => {
     .map(b => b.toString(16).padStart(2, '0').toUpperCase())
     .join(':');
   
-  localStorage.setItem('system_device_mac_address', mac);
+  safeStorageSet('system_device_mac_address', mac);
   return mac;
 };
 
@@ -4758,7 +4812,7 @@ export const resolveDeviceMacForLog = (
     return log.macAddress.toUpperCase();
   }
 
-  const clientMac = currentClientMac || (typeof window !== 'undefined' ? (localStorage.getItem('system_device_mac_address') || getDeviceMacAddress()) : 'F4:D4:88:5A:19:2C');
+  const clientMac = currentClientMac || (typeof window !== 'undefined' ? (safeStorageGet('system_device_mac_address') || getDeviceMacAddress()) : 'F4:D4:88:5A:19:2C');
 
   // If this log belongs to the user currently operating this client device,
   // it is their device MAC!
@@ -5095,7 +5149,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // User Profile is strictly scoped to the active session user (currentUser),
   // NEVER shared globally across different users via Firestore singleton!
   const [currentUser, setCurrentUser] = useState<SystemUser | null>(() => {
-    const saved = typeof window !== 'undefined' ? localStorage.getItem('current_user') : null;
+    const saved = safeStorageGet('current_user');
     if (!saved) return null;
     try {
       const parsed = JSON.parse(saved);
@@ -5109,7 +5163,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return typeof window !== 'undefined' && localStorage.getItem('auth_session') === 'true';
+    return safeStorageGet('auth_session') === 'true';
   });
 
   // User-scoped Theme & Preferences helper (Individual user preferences, NOT global singleton)
@@ -5119,21 +5173,21 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const userPref = user?.preferences;
       let localUserPref: Partial<AppTheme> = {};
       try {
-        const raw = typeof window !== 'undefined' ? localStorage.getItem(`user_pref_${userId}`) : null;
+        const raw = safeStorageGet(`user_pref_${userId}`);
         if (raw) localUserPref = JSON.parse(raw);
       } catch {}
 
       return {
-        mode: userPref?.mode || localUserPref.mode || (typeof window !== 'undefined' ? (localStorage.getItem(`theme_mode_${userId}`) as any) : null) || 'system',
-        primaryColor: userPref?.primaryColor || localUserPref.primaryColor || (typeof window !== 'undefined' ? localStorage.getItem(`theme_color_${userId}`) : null) || COLOR_PRESETS[0].color,
-        language: userPref?.language || localUserPref.language || (typeof window !== 'undefined' ? (localStorage.getItem(`theme_lang_${userId}`) as any) : null) || 'en',
+        mode: userPref?.mode || localUserPref.mode || (safeStorageGet(`theme_mode_${userId}`) as any) || 'system',
+        primaryColor: userPref?.primaryColor || localUserPref.primaryColor || safeStorageGet(`theme_color_${userId}`) || COLOR_PRESETS[0].color,
+        language: userPref?.language || localUserPref.language || (safeStorageGet(`theme_lang_${userId}`) as any) || 'en',
       };
     }
 
     // Guest / Pre-login / Device fallback
-    const guestMode = typeof window !== 'undefined' ? ((localStorage.getItem('guest_theme_mode') || localStorage.getItem('theme_mode')) as any) : null;
-    const guestColor = typeof window !== 'undefined' ? (localStorage.getItem('guest_theme_primary_color') || localStorage.getItem('theme_primary_color')) : null;
-    const guestLang = typeof window !== 'undefined' ? ((localStorage.getItem('guest_app_language') || localStorage.getItem('app_language')) as any) : null;
+    const guestMode = (safeStorageGet('guest_theme_mode') || safeStorageGet('theme_mode')) as any;
+    const guestColor = safeStorageGet('guest_theme_primary_color') || safeStorageGet('theme_primary_color');
+    const guestLang = (safeStorageGet('guest_app_language') || safeStorageGet('app_language')) as any;
 
     return {
       mode: guestMode || 'system',
@@ -5145,7 +5199,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // Theme state is strictly personal to the active user (or local guest device)
   const [theme, setTheme] = useState<AppTheme>(() => {
     try {
-      const savedUserRaw = typeof window !== 'undefined' ? localStorage.getItem('current_user') : null;
+      const savedUserRaw = safeStorageGet('current_user');
       const initialUser = savedUserRaw ? JSON.parse(savedUserRaw) : null;
       return getUserThemePreferences(initialUser);
     } catch {
@@ -5196,7 +5250,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           JSON.stringify(freshUser.preferences) !== JSON.stringify(currentUser.preferences)
         ) {
           setCurrentUser(freshUser);
-          localStorage.setItem('current_user', JSON.stringify(freshUser));
+          safeStorageSet('current_user', JSON.stringify(freshUser));
         }
       }
     }
@@ -5204,7 +5258,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   // Stable Device MAC and Client IP Address
   const deviceMac = useRef<string>(getDeviceMacAddress());
-  const sessionIp = useRef<string>(typeof window !== 'undefined' ? (localStorage.getItem('system_cached_ip') || ('192.168.1.' + Math.floor(Math.random() * 253 + 2))) : '127.0.0.1');
+  const sessionIp = useRef<string>(safeStorageGet('system_cached_ip') || ('192.168.1.' + Math.floor(Math.random() * 253 + 2)));
 
   // Asynchronously resolve external public client IP
   useEffect(() => {
@@ -5214,7 +5268,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       .then(data => {
         if (active && data?.ip) {
           sessionIp.current = data.ip;
-          localStorage.setItem('system_cached_ip', data.ip);
+          safeStorageSet('system_cached_ip', data.ip);
         }
       })
       .catch(() => {
@@ -5234,23 +5288,18 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // Track failed login attempts in memory
   const failedLoginAttempts = useRef<Record<string, number>>({});
 
-  useEffect(() => { localStorage.setItem('audit_logs', JSON.stringify(auditLogs)); }, [auditLogs]);
-  useEffect(() => { localStorage.setItem('role_definitions', JSON.stringify(roleDefinitions)); }, [roleDefinitions]);
-  useEffect(() => { localStorage.setItem('system_users', JSON.stringify(systemUsers)); }, [systemUsers]);
-  useEffect(() => { localStorage.setItem('notifications', JSON.stringify(notifications)); }, [notifications]);
-  useEffect(() => { localStorage.setItem('deletion_requests', JSON.stringify(deletionRequests)); }, [deletionRequests]);
-  useEffect(() => { localStorage.setItem('university_transactions', JSON.stringify(transactions)); }, [transactions]);
-  useEffect(() => { localStorage.setItem('accounting_periods', JSON.stringify(accountingPeriods)); }, [accountingPeriods]);
-  useEffect(() => { localStorage.setItem('leave_requests', JSON.stringify(leaveRequests)); }, [leaveRequests]);
-  useEffect(() => { localStorage.setItem('job_vacancies', JSON.stringify(jobVacancies)); }, [jobVacancies]);
+  // Purge unused legacy duplicate localStorage mirrors once on mount to keep mobile Safari/PWA well under its 5MB quota
+  useEffect(() => {
+    LEGACY_DUPLICATE_STORAGE_KEYS.forEach(safeStorageRemove);
+  }, []);
 
   useEffect(() => {
     const root = window.document.documentElement;
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const mediaQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
     
     const applyTheme = () => {
       const mode = theme.mode || 'system';
-      const isSystemDark = mediaQuery.matches;
+      const isSystemDark = !!mediaQuery?.matches;
       
       if (mode === 'dark') {
         root.classList.add('dark');
@@ -5276,10 +5325,14 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
     };
 
-    try {
-      mediaQuery.addEventListener('change', handleChange);
-    } catch {
-      mediaQuery.addListener(handleChange);
+    if (mediaQuery) {
+      try {
+        mediaQuery.addEventListener('change', handleChange);
+      } catch {
+        try {
+          mediaQuery.addListener(handleChange);
+        } catch {}
+      }
     }
 
     const primary = theme.primaryColor || '#1e40af';
@@ -5322,10 +5375,14 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
 
     return () => {
-      try {
-        mediaQuery.removeEventListener('change', handleChange);
-      } catch {
-        mediaQuery.removeListener(handleChange);
+      if (mediaQuery) {
+        try {
+          mediaQuery.removeEventListener('change', handleChange);
+        } catch {
+          try {
+            mediaQuery.removeListener(handleChange);
+          } catch {}
+        }
       }
     };
   }, [theme]);
@@ -5343,7 +5400,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     );
 
     const newLog: AuditLog = {
-      id: crypto.randomUUID(),
+      id: safeRandomUUID(),
       userId: currentUser?.id || 'SYSTEM_GUEST',
       username: currentUser?.username || 'ANONYMOUS',
       action,
@@ -5362,7 +5419,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   // Translation Function
   const t = useCallback((key: string, params?: Record<string, string | number>): string => {
     const lang = theme.language || 'en';
-    const dict = TRANSLATIONS[lang] as Record<string, string>;
+    const dict = ((TRANSLATIONS as Record<string, Record<string, string>>)[lang] || TRANSLATIONS['en']) as Record<string, string>;
     let str = dict[key] || TRANSLATIONS['en'][key as keyof typeof TRANSLATIONS['en']] || key;
     if (params) {
       Object.entries(params).forEach(([paramKey, paramVal]) => {
@@ -5379,7 +5436,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (targetUser) {
       if (targetUser.status === 'Locked') {
         const lockedLog: AuditLog = {
-          id: crypto.randomUUID(),
+          id: safeRandomUUID(),
           userId: targetUser.id,
           username: targetUser.username,
           action: 'SECURITY_EVENT',
@@ -5406,8 +5463,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
         setIsAuthenticated(true);
         setCurrentUser(targetUser);
-        localStorage.setItem('auth_session', 'true');
-        localStorage.setItem('current_user', JSON.stringify(targetUser));
+        safeStorageSet('auth_session', 'true');
+        safeStorageSet('current_user', JSON.stringify(targetUser));
         
         // Immediately load and apply this user's personal theme preferences
         const userPrefs = getUserThemePreferences(targetUser);
@@ -5416,7 +5473,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         // Use timeout to ensure logAction sees updated state or pass params directly
         // We will call logAction explicitly here without relying on currentUser state being updated immediately in closure
         const successLog: AuditLog = {
-            id: crypto.randomUUID(),
+            id: safeRandomUUID(),
             userId: targetUser.id,
             username: targetUser.username,
             action: 'LOGIN',
@@ -5443,7 +5500,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
            setSystemUsers(prev => prev.map(u => u.id === targetUser.id ? updatedUser : u));
            
            const lockLog: AuditLog = {
-              id: crypto.randomUUID(),
+              id: safeRandomUUID(),
               userId: targetUser.id,
               username: targetUser.username,
               action: 'ACCOUNT_LOCK',
@@ -5459,7 +5516,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         } else {
            // Log Failure
            const failLog: AuditLog = {
-              id: crypto.randomUUID(),
+              id: safeRandomUUID(),
               userId: targetUser.id,
               username: targetUser.username,
               action: 'SECURITY_EVENT',
@@ -5477,7 +5534,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
     } else {
         const anonLog: AuditLog = {
-            id: crypto.randomUUID(),
+            id: safeRandomUUID(),
             userId: 'ANONYMOUS',
             username: username,
             action: 'SECURITY_EVENT',
@@ -5499,8 +5556,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (currentUser) logAction('LOGOUT', 'System', `${currentUser.fullName} disconnected.`);
     setIsAuthenticated(false);
     setCurrentUser(null);
-    localStorage.removeItem('auth_session');
-    localStorage.removeItem('current_user');
+    safeStorageRemove('auth_session');
+    safeStorageRemove('current_user');
 
     // Immediately restore guest / device theme preferences
     const guestPrefs = getUserThemePreferences(null);
@@ -6350,7 +6407,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         avatarUrl: sanitizedProfile.avatarUrl
       };
       setCurrentUser(updatedUser);
-      localStorage.setItem('current_user', JSON.stringify(updatedUser));
+      safeStorageSet('current_user', JSON.stringify(updatedUser));
       updatesystemUsersDb(updatedUser);
       logAction('UPDATE', 'User Profile', `Updated profile avatar and information for ${profile.name}`);
     }
