@@ -57,7 +57,7 @@ export default defineConfig(({ mode }) => {
             navigateFallback: '/index.html',
             navigateFallbackDenylist: [/^\/api\//],
             globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2}', 'pwa-*.png', 'apple-touch-icon.png'],
-            globIgnores: ['**/assets/aistudio/image_*.png', '**/*.map'],
+            globIgnores: ['**/*.map'],
             runtimeCaching: [
               {
                 urlPattern: ({ url, request }) =>

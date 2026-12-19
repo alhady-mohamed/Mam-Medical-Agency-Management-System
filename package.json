@@ -1,7 +1,11 @@
 {
-  "name": "edubahsane-management-system",
+  "name": "mam-medical-consultancy",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Enterprise Medical Referral Facilitation & Clinical Management Platform (Medi-Bridge Enterprise)",
+  "author": "Eng Mohamed Alhady <https://mohamedalhady.com>",
+  "homepage": "https://mohamedalhady.com",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
